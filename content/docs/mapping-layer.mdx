@@ -1,0 +1,16 @@
+---
+title: Mapping Layer
+description: Symbol mapping and reflection bridge.
+---
+
+# Mapping Layer
+
+Live2D Cubism Editor ships with obfuscated class and method names. The mapping layer resolves these symbols through version-aware profiles.
+
+Each profile maps:
+
+- Obfuscated class names to stable names.
+- Obfuscated method signatures to stable APIs.
+- Field offsets and types when reflection is needed.
+
+Plugins rarely touch the mapping layer directly. It is used by the Cubism Adaptation Layer to provide the Host API.

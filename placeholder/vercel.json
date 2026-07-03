@@ -1,0 +1,6 @@
+{
+  "buildCommand": "echo 'static placeholder'",
+  "outputDirectory": ".",
+  "installCommand": "echo 'no install needed'",
+  "framework": null
+}

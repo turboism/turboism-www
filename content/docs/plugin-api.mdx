@@ -1,0 +1,35 @@
+---
+title: Plugin API
+description: Build plugins on top of Turboism framework services.
+---
+
+# Plugin API
+
+Plugins are Java modules loaded by the Turboism plugin framework.
+
+## Lifecycle
+
+- `onLoad`: initialize the plugin and register services.
+- `onEnable`: the plugin is active.
+- `onDisable`: cleanup before shutdown.
+
+## Services
+
+Plugins can interact with:
+
+- EventBus to publish and subscribe to editor events.
+- ContextService to access runtime state.
+- Host API for high-level Cubism operations.
+
+## Manifest
+
+A minimal `plugin.json`:
+
+```json
+{
+  "id": "example-plugin",
+  "name": "Example Plugin",
+  "version": "0.1.0",
+  "main": "com.example.Plugin"
+}
+```

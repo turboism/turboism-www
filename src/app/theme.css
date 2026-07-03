@@ -1,0 +1,78 @@
+/* Theme tokens — centralized color and effect variables.
+ * Edit this file to change the site-wide color palette.
+ * These variables are mapped to Tailwind utilities in globals.css.
+ */
+
+:root,
+.dark {
+  /* Base brand palette */
+  --blue: oklch(0.55 0.22 264);
+  --blue-dim: oklch(0.45 0.18 264);
+  --blue-glow: oklch(0.55 0.22 264 / 0.4);
+  --deep: oklch(0.08 0.02 260);
+  --surface: oklch(0.15 0.03 260);
+  --foreground-base: oklch(0.95 0.01 260);
+
+  /* shadcn/ui semantic colors */
+  --background: var(--deep);
+  --foreground: var(--foreground-base);
+  --card: oklch(0.12 0.03 260 / 0.6);
+  --card-foreground: var(--foreground-base);
+  --popover: oklch(0.12 0.03 260 / 0.95);
+  --popover-foreground: var(--foreground-base);
+  --primary: var(--blue);
+  --primary-foreground: var(--foreground-base);
+  --secondary: var(--surface);
+  --secondary-foreground: var(--foreground-base);
+  --muted: var(--surface);
+  --muted-foreground: oklch(0.65 0.05 260);
+  --accent: oklch(0.2 0.08 264);
+  --accent-foreground: var(--foreground-base);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.95 0.01 260 / 0.1);
+  --input: oklch(0.95 0.01 260 / 0.15);
+  --ring: var(--blue);
+  --chart-1: var(--blue);
+  --chart-2: var(--blue-dim);
+  --chart-3: oklch(0.35 0.16 264);
+  --chart-4: oklch(0.65 0.18 264);
+  --chart-5: oklch(0.75 0.15 264);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.1 0.02 260);
+  --sidebar-foreground: var(--foreground-base);
+  --sidebar-primary: var(--blue);
+  --sidebar-primary-foreground: var(--foreground-base);
+  --sidebar-accent: var(--surface);
+  --sidebar-accent-foreground: var(--foreground-base);
+  --sidebar-border: oklch(0.95 0.01 260 / 0.1);
+  --sidebar-ring: var(--blue);
+
+  /* Extended surface tokens (alpha variants) */
+  --surface-glass: oklch(0.12 0.03 260 / 0.5);
+  --surface-glass-hover: oklch(0.12 0.03 260 / 0.7);
+  --surface-glass-weak: oklch(0.12 0.03 260 / 0.4);
+  --surface-glass-strong: oklch(0.12 0.03 260 / 0.6);
+  --surface-glass-opaque: oklch(0.12 0.03 260 / 0.9);
+  --surface-glass-solid: oklch(0.12 0.03 260 / 0.95);
+  --surface-code: oklch(0.08 0.02 260 / 0.8);
+  --surface-footer: oklch(0.08 0.02 260 / 0.8);
+
+  /* Extended border tokens */
+  --border-subtle: oklch(0.95 0.01 260 / 0.1);
+  --border-soft: oklch(0.95 0.01 260 / 0.15);
+  --border-medium: oklch(0.95 0.01 260 / 0.2);
+
+  /* Glow / shadow color tokens */
+  --glow-blue-subtle: oklch(0.55 0.22 264 / 0.1);
+  --glow-blue-soft: oklch(0.55 0.22 264 / 0.12);
+  --glow-blue-medium: oklch(0.55 0.22 264 / 0.15);
+  --glow-blue-base: oklch(0.55 0.22 264 / 0.3);
+  --glow-blue-button: oklch(0.55 0.22 264 / 0.35);
+  --glow-blue-strong: oklch(0.55 0.22 264 / 0.5);
+  --glow-blue-ambient: oklch(0.55 0.22 264 / 0.12);
+
+  /* Misc tokens */
+  --grid-line: oklch(0.55 0.22 264 / 0.06);
+  --code-string: oklch(0.75 0.12 145);
+  --line-number: oklch(0.65 0.01 260 / 0.5);
+}
