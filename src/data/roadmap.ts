@@ -10,7 +10,7 @@ export const roadmap = {
     "Runtime inspector",
   ],
   later: [
-    "Plugin marketplace",
+    "Plugin Directory",
     "MCP integration",
     "AI-assisted Cubism operation",
   ],

@@ -5,8 +5,8 @@ The website for Turboism, a Java Agent & Plugin Framework for Live2D Cubism Edit
 ## Language
 
 **Iteration Scope**:
-The current phase of work: polish the existing site without changing routes or content architecture. Focus on upgrading visual treatments, colors, typography, spacing, and module styling.
-_Avoid_: Redesign, restructure, refactor, full rebuild
+The product site retains its visual-polish focus while Turboism documentation and plugin-directory content move to their own authoritative subdomains. `www.turboism.dev` remains a product introduction site rather than the owner of those content areas.
+_Avoid_: Retaining a parallel docs or market site on `www`, all-in-one site, full rebuild
 
 **Visual Direction**:
 The site's aesthetic identity: cyber/tech, dark-first, with neon accents and runtime/agent motifs. Conveys a serious, capable developer tool.

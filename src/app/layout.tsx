@@ -16,6 +16,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.turboism.dev"),
   title: siteConfig.name,
   description: siteConfig.description,
 };
@@ -30,7 +31,7 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col relative">
+      <body className="relative flex min-h-full flex-col">
         <div className="pointer-events-none fixed inset-0 -z-10 bg-cyber-grid" />
         <div className="pointer-events-none fixed inset-0 -z-10 bg-ambient-glow" />
         <SiteHeader />

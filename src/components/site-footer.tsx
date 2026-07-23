@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { siteConfig } from "@/data/site";
 
 export function SiteFooter() {
@@ -12,21 +11,19 @@ export function SiteFooter() {
             <span>© {new Date().getFullYear()} Preview build.</span>
           </div>
           <div className="flex items-center gap-6 text-sm text-muted-foreground">
-            <Link href="/docs" className="transition-colors hover:text-foreground">
+            <a href={siteConfig.links.docs} className="transition-colors hover:text-foreground">
               Docs
-            </Link>
-            <Link href="/download" className="transition-colors hover:text-foreground">
-              Download
-            </Link>
-            <Link href="/roadmap" className="transition-colors hover:text-foreground">
-              Roadmap
-            </Link>
-            <a
-              href={siteConfig.links.github}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="transition-colors hover:text-foreground"
-            >
+            </a>
+            <a href={siteConfig.links.plugins} className="transition-colors hover:text-foreground">
+              Plugins
+            </a>
+            <a href={siteConfig.links.learn} className="transition-colors hover:text-foreground">
+              Learn
+            </a>
+            <a href={siteConfig.links.chat} className="transition-colors hover:text-foreground">
+              Chat
+            </a>
+            <a href={siteConfig.links.github} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-foreground">
               GitHub
             </a>
           </div>

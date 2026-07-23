@@ -62,7 +62,7 @@ export function Hero() {
               variant="outline"
               size="lg"
               className="border-border-medium bg-surface-glass-weak text-foreground hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
-              render={<Link href="/docs" />}
+              render={<a href={siteConfig.links.docs} />}
             >
               View Docs
             </Button>
