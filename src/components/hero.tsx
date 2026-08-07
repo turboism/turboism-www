@@ -1,114 +1,85 @@
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/data/site";
+import { translations, Language } from "@/lib/i18n";
 
-const codeSnippet = `import dev.turboism.Turboism;
-import dev.turboism.plugin.Plugin;
+const codeHtml = `<div class="w-full rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl overflow-hidden font-mono text-[13px] md:text-sm">
+    <!-- Window Header -->
+    <div class="flex items-center justify-between px-4 py-3 bg-slate-950/80 border-b border-slate-800 text-slate-400 backdrop-blur-sm">
+        <div class="flex items-center space-x-2.5">
+            <div class="w-3 h-3 rounded-full bg-red-500/80"></div>
+            <div class="w-3 h-3 rounded-full bg-amber-500/80"></div>
+            <div class="w-3 h-3 rounded-full bg-emerald-500/80"></div>
+        </div>
+        <div class="text-xs tracking-widest text-slate-500 uppercase font-sans font-semibold">PluginSnippet.java</div>
+        <div class="w-12"></div>
+    </div>
 
-public class MyPlugin extends Plugin {
-    @Override
-    public void onAttach() {
-        HostAPI api = Turboism.getHost();
-        api.onSelectionChanged(this::syncParams);
+    <!-- Code Body -->
+    <div class="p-6 md:p-8 overflow-x-auto text-slate-200 leading-[1.7]">
+        <pre class="whitespace-pre-wrap break-all"><code class="language-java"><span class="text-slate-400 font-medium">@Override</span>
+<span class="text-sky-400 font-semibold">public float</span> <span class="text-amber-300">beforeSetParameterValue</span>(<span class="text-purple-400">final</span> <span class="text-teal-300">Parameter</span> parameter, <span class="text-sky-400 font-semibold">float</span> value) {
+    <span class="text-purple-400 font-semibold">if</span> (<span class="text-emerald-300">"ParamMouthOpen"</span>.<span class="text-amber-200">equals</span>(parameter.<span class="text-amber-200">id</span>().<span class="text-amber-200">value</span>())) {
+        <span class="text-purple-400 font-semibold">return</span> value &gt; <span class="text-orange-400">1f</span> ? <span class="text-orange-400">1f</span> : Math.<span class="text-amber-200">max</span>(<span class="text-orange-400">0f</span>, value);
     }
+    <span class="text-purple-400 font-semibold">return</span> value;
+}
 
-    private void syncParams(Model model) {
-        model.parameter(" mouth ").set(model.parameter(" LipSync ").value());
-    }
-}`;
+<span class="text-sky-400 font-semibold">public void</span> <span class="text-amber-300">demo</span>(<span class="text-teal-300">PluginContext</span> context) {
+    <span class="text-sky-400 font-semibold">var</span> model = context.<span class="text-amber-200">cubism</span>().<span class="text-amber-200">activeModel</span>().<span class="text-amber-200">orElseThrow</span>();
+    <span class="text-sky-400 font-semibold">var</span> mouth = model.<span class="text-amber-200">parameters</span>().<span class="text-amber-200">findById</span>(<span class="text-emerald-300">"ParamMouthOpen"</span>).<span class="text-amber-200">orElseThrow</span>();
+    <span class="text-sky-400 font-semibold">float</span> next = mouth.<span class="text-amber-200">getValue</span>() &gt; <span class="text-orange-400">0.5f</span> ? <span class="text-orange-400">0f</span> : <span class="text-orange-400">1f</span>;
+    mouth.<span class="text-amber-200">setValue</span>(next);
+    model.<span class="text-amber-200">update</span>();
+    context.<span class="text-amber-200">logger</span>().<span class="text-amber-200">info</span>(<span class="text-emerald-300">"Turboism value -&gt; "</span> + next);
+}</code></pre>
+    </div>
+</div>`;
 
-export function Hero() {
+export function Hero({ lang }: { lang: Language }) {
+  const t = translations[lang].hero;
+
   return (
-    <section className="container mx-auto flex min-h-screen flex-col justify-center px-4 py-24 md:py-32">
-      <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2 translate-y-16 md:translate-y-20">
-        <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
-          <div className="mb-6 flex flex-wrap items-center justify-center gap-2">
-            <Badge className="border-primary/30 bg-primary/10 text-primary hover:bg-primary/15">
-              Preview
-            </Badge>
-            <Badge variant="outline" className="border-border-soft text-muted-foreground">
-              Java Agent
-            </Badge>
-            <Badge variant="outline" className="border-border-soft text-muted-foreground">
-              Plugin Framework
-            </Badge>
-            <Badge variant="outline" className="border-border-soft text-muted-foreground">
-              Live2D Cubism
-            </Badge>
-          </div>
-
-          <h1 className="max-w-4xl text-4xl font-bold tracking-tight font-mono glow-text-blue sm:text-5xl md:text-6xl">
-            Extend and automate{" "}
-            <span className="text-primary">Live2D Cubism Editor</span>
-            <br className="hidden sm:block" /> with Java plugins
+    <section className="container mx-auto flex flex-col justify-center px-4 md:px-8 mt-12 md:mt-20">
+      <div className="grid grid-cols-1 items-center gap-16 lg:grid-cols-2">
+        <div className="flex flex-col items-center text-center lg:items-start lg:text-left z-10">
+          <h1 className="max-w-4xl text-5xl font-extrabold tracking-tight text-slate-900 sm:text-6xl md:text-7xl leading-[1.1]">
+            {t.title1}<br/>
+            <span className="text-orange-500">
+              {t.title2}
+            </span>
           </h1>
 
-          <p className="mt-6 max-w-2xl text-lg text-muted-foreground sm:text-xl">
-            Turboism is a Java Agent & Plugin Framework for Live2D Cubism Editor.
-            Build, inspect, and automate editor workflows through a modular
-            runtime architecture.
-          </p>
+          <div className="mt-10 max-w-xl text-slate-500 relative">
+            <p className="text-xl md:text-2xl font-light italic leading-relaxed text-slate-600/90">
+              "{t.description}"
+            </p>
+            <p className="mt-4 text-sm font-medium tracking-wide text-slate-400">
+              {t.author}
+            </p>
+          </div>
 
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
+          <div className="mt-14 flex flex-wrap items-center justify-center lg:justify-start gap-4">
             <Button
               size="lg"
-              className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-glow-blue-button hover:shadow-glow-blue-button-hover"
+              className="bg-blue-600 text-white rounded-full px-8 py-7 text-lg hover:bg-blue-700 shadow-lg shadow-blue-500/20 transition-all hover:-translate-y-1 hover:shadow-blue-500/30 font-medium"
               render={<Link href="/download" />}
             >
-              Download Preview
+              {t.download}
             </Button>
             <Button
               variant="outline"
               size="lg"
-              className="border-border-medium bg-surface-glass-weak text-foreground hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
+              className="rounded-full px-8 py-7 text-lg border-slate-200 bg-white/50 backdrop-blur-sm text-slate-700 hover:border-slate-300 hover:bg-white transition-all hover:-translate-y-1 font-medium shadow-sm"
               render={<a href={siteConfig.links.docs} />}
             >
-              View Docs
-            </Button>
-            <Button
-              variant="ghost"
-              size="lg"
-              className="text-muted-foreground hover:text-foreground hover:bg-secondary"
-              render={
-                <a
-                  href={siteConfig.links.github}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                />
-              }
-            >
-              GitHub
+              {t.docs}
             </Button>
           </div>
         </div>
 
-        <div className="w-full overflow-hidden rounded-xl border border-border-soft bg-surface-code shadow-glow-blue-hero backdrop-blur-sm">
-          <div className="flex items-center gap-2 border-b border-border-subtle bg-surface-glass-strong px-4 py-2">
-            <div className="h-3 w-3 rounded-full bg-red-500/80" />
-            <div className="h-3 w-3 rounded-full bg-yellow-500/80" />
-            <div className="h-3 w-3 rounded-full bg-green-500/80" />
-            <span className="ml-2 text-xs text-muted-foreground font-mono">MyPlugin.java</span>
-          </div>
-          <pre className="overflow-x-auto p-4 text-left text-sm font-mono leading-relaxed">
-            <code className="language-java">
-              {codeSnippet.split("\n").map((line, i) => (
-                <span key={i} className="block">
-                  <span className="select-none text-line-number mr-4">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <span
-                    dangerouslySetInnerHTML={{
-                      __html: line
-                        .replace(/(import|public|class|extends|void|return|if|else|for|while|new|this|private|final|static)/g, '<span class="text-primary">$1</span>')
-                        .replace(/(".*?")/g, '<span class="text-code-string">$1</span>')
-                        .replace(/(\/\/.*$)/g, '<span class="text-muted-foreground">$1</span>')
-                    }}
-                  />
-                </span>
-              ))}
-            </code>
-          </pre>
+        <div className="w-full lg:pl-10 z-10 float-element">
+          <div dangerouslySetInnerHTML={{ __html: codeHtml }} />
         </div>
       </div>
     </section>

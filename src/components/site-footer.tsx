@@ -1,31 +1,16 @@
-import { siteConfig } from "@/data/site";
+import Link from "next/link";
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border-subtle bg-surface-footer py-8">
-      <div className="container mx-auto px-4">
-        <div className="flex flex-col items-center justify-between gap-4 md:flex-row">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span className="font-mono font-semibold text-foreground">Turboism</span>
-            <span className="h-1 w-1 rounded-full bg-primary" />
-            <span>© {new Date().getFullYear()} Preview build.</span>
-          </div>
-          <div className="flex items-center gap-6 text-sm text-muted-foreground">
-            <a href={siteConfig.links.docs} className="transition-colors hover:text-foreground">
-              Docs
-            </a>
-            <a href={siteConfig.links.plugins} className="transition-colors hover:text-foreground">
-              Plugins
-            </a>
-            <a href={siteConfig.links.learn} className="transition-colors hover:text-foreground">
-              Learn
-            </a>
-            <a href={siteConfig.links.chat} className="transition-colors hover:text-foreground">
-              Chat
-            </a>
-            <a href={siteConfig.links.github} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-foreground">
-              GitHub
-            </a>
+    <footer className="relative z-10 border-t border-white/20 bg-white/20 backdrop-blur-sm py-12">
+      <div className="container mx-auto px-6 max-w-7xl">
+        <div className="flex flex-col items-center justify-center">
+          <div className="flex items-center gap-3 text-sm text-slate-500/80">
+            <Link href="/" className="font-sans font-medium text-slate-600 hover:text-slate-900 transition-colors">
+               Turboism
+            </Link>
+            <span className="text-slate-300">|</span>
+            <span className="font-light">© {new Date().getFullYear()}</span>
           </div>
         </div>
       </div>

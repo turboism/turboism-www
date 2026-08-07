@@ -1,147 +1,46 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "./theme.css";
-
-@custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  /* Fonts */
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-
-  /* Radius */
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-
-  /* shadcn/ui semantic colors */
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-
-  /* Sidebar */
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-
-  /* Brand palette */
-  --color-blue: var(--blue);
-  --color-blue-dim: var(--blue-dim);
-  --color-blue-glow: var(--blue-glow);
-  --color-deep: var(--deep);
-  --color-surface: var(--surface);
-  --color-foreground-base: var(--foreground-base);
-
-  /* Extended surfaces */
-  --color-surface-glass: var(--surface-glass);
-  --color-surface-glass-hover: var(--surface-glass-hover);
-  --color-surface-glass-weak: var(--surface-glass-weak);
-  --color-surface-glass-strong: var(--surface-glass-strong);
-  --color-surface-glass-opaque: var(--surface-glass-opaque);
-  --color-surface-glass-solid: var(--surface-glass-solid);
-  --color-surface-code: var(--surface-code);
-  --color-surface-footer: var(--surface-footer);
-
-  /* Extended borders */
-  --color-border-subtle: var(--border-subtle);
-  --color-border-soft: var(--border-soft);
-  --color-border-medium: var(--border-medium);
-
-  /* Glow colors */
-  --color-glow-blue-subtle: var(--glow-blue-subtle);
-  --color-glow-blue-soft: var(--glow-blue-soft);
-  --color-glow-blue-medium: var(--glow-blue-medium);
-  --color-glow-blue-base: var(--glow-blue-base);
-  --color-glow-blue-button: var(--glow-blue-button);
-  --color-glow-blue-strong: var(--glow-blue-strong);
-  --color-glow-blue-ambient: var(--glow-blue-ambient);
-
-  /* Misc */
-  --color-grid-line: var(--grid-line);
-  --color-code-string: var(--code-string);
-  --color-line-number: var(--line-number);
-
-  /* Shadow effects */
-  --shadow-glow-blue: 0 0 20px var(--glow-blue-base), 0 0 40px var(--glow-blue-soft);
-  --shadow-glow-blue-button: 0 0 16px var(--glow-blue-button);
-  --shadow-glow-blue-button-hover: 0 0 24px var(--glow-blue-button);
-  --shadow-glow-blue-outline-hover: 0 0 16px var(--glow-blue-medium);
-  --shadow-glow-blue-header: 0 0 20px var(--glow-blue-subtle);
-  --shadow-glow-blue-hero: 0 0 20px var(--glow-blue-button), 0 0 30px var(--glow-blue-strong);
-  --shadow-glow-blue-card: 0 0 30px var(--glow-blue-soft);
-  --shadow-glow-blue-architecture: 0 0 24px var(--glow-blue-subtle);
-  --shadow-glow-blue-placeholder: 0 0 30px var(--glow-blue-soft);
-  --shadow-glow-blue-ambient: 0 0 40px var(--glow-blue-ambient);
+  --color-primary: #2563EB;
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-white text-slate-900;
   }
   html {
     @apply font-sans;
   }
 }
 
-/* Cyber/tech background grid */
-.bg-cyber-grid {
-  background-image:
-    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 40px 40px;
-  mask-image: radial-gradient(ellipse at center, black 30%, transparent 80%);
+/* Holy / Sacred dynamic texture */
+.sacred-texture {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: 
+    radial-gradient(circle at 50% 0%, rgba(248, 250, 252, 1) 0%, rgba(255, 255, 255, 0) 70%),
+    url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.015' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='1 0 0 0 0, 0 1 0 0 0, 0 0 1 0 0, 0 0 0 0.03 0' /%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23noise)' /%3E%3C/svg%3E");
+  background-size: cover, 400px 400px;
+  background-repeat: no-repeat, repeat;
+  opacity: 0.6;
+  pointer-events: none;
+  animation: breathe 15s ease-in-out infinite alternate;
 }
 
-/* Ambient top glow */
-.bg-ambient-glow {
-  background: radial-gradient(circle at 50% 0%, var(--glow-blue-ambient), transparent 50%);
+@keyframes breathe {
+  0% { transform: scale(1); opacity: 0.5; }
+  100% { transform: scale(1.02); opacity: 0.8; }
 }
 
-/* Neon glow utilities */
-.glow-blue {
-  box-shadow: var(--shadow-glow-blue);
+/* Floating animation for the code block */
+.float-element {
+  animation: float 8s ease-in-out infinite;
 }
 
-.glow-text-blue {
-  text-shadow: 0 0 20px var(--glow-blue-base);
-}
-
-/* Glass surface */
-.glass {
-  background: var(--surface-glass);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--border-subtle);
+@keyframes float {
+  0% { transform: translateY(0px); }
+  50% { transform: translateY(-15px); }
+  100% { transform: translateY(0px); }
 }

@@ -4,63 +4,78 @@ import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { siteConfig } from "@/data/site";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { Language, translations } from "@/lib/i18n";
 
-const networkItems = [
-  { title: "Product", href: "https://www.turboism.dev", key: "product" },
-  { title: "Docs", href: siteConfig.links.docs, key: "docs" },
-  { title: "Plugins", href: siteConfig.links.plugins, key: "plugins" },
-  { title: "Learn", href: siteConfig.links.learn, key: "learn" },
-  { title: "Chat", href: siteConfig.links.chat, key: "chat" },
-  { title: "GitHub", href: siteConfig.links.github, key: "github" },
-] as const;
-
-function NetworkLinks({ mobile = false }: { mobile?: boolean }) {
-  return (
-    <nav
-      aria-label="Turboism network"
-      className={mobile ? "grid grid-cols-3 gap-1 border-t border-border-soft px-3 py-3 md:hidden" : "hidden min-w-0 items-center gap-1 md:flex"}
-    >
-      {networkItems.map((item) => (
-        <a
-          className={`rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${
-            item.key === "product"
-              ? "bg-primary/10 text-foreground"
-              : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-          }`}
-          href={item.href}
-          key={item.key}
-          rel={item.key === "github" ? "noreferrer" : undefined}
-          target={item.key === "github" ? "_blank" : undefined}
-        >
-          {item.title}
-        </a>
-      ))}
-    </nav>
-  );
-}
-
-export function SiteHeader() {
+export function SiteHeader({ lang, setLang }: { lang: Language, setLang: (l: Language) => void }) {
   const [open, setOpen] = useState(false);
+  const t = translations[lang].nav;
+
+  const navItems = [
+    { title: t.home, href: "/", current: true },
+    { title: t.features, href: "#features" },
+    { title: t.docs, href: siteConfig.links.docs },
+    { title: "SDK", href: `${siteConfig.links.docs}/api/sdk/index.html` },
+    { title: t.plugins, href: siteConfig.links.plugins },
+    { title: t.learn, href: siteConfig.links.learn },
+    { title: t.chat, href: siteConfig.links.chat },
+    { title: t.download, href: `${siteConfig.links.github}/turboism/releases` },
+    { title: t.github, href: siteConfig.links.github },
+  ];
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border-soft bg-surface-glass-strong/95 backdrop-blur-xl">
-      <div className="mx-auto flex min-h-[4.25rem] w-full max-w-[1240px] items-center gap-4 px-4">
-        <Link href="/" className="mr-auto flex shrink-0 items-center gap-2 font-mono text-sm font-semibold tracking-tight">
-          <span className="grid size-7 place-items-center rounded-md border border-primary/50 text-primary shadow-glow-blue-header">T</span>
-          <span>Turboism <em className="font-normal not-italic text-primary">Product</em></span>
-        </Link>
-        <NetworkLinks />
+    <header className="fixed top-0 inset-x-0 z-50 transition-all duration-300 bg-white/40 backdrop-blur-md border-b border-white/20">
+      <div className="flex h-20 w-full items-center pl-4 pr-6">
+        <div className="flex shrink-0 items-center">
+          <Link href="/" className="flex shrink-0 items-center font-sans text-2xl font-bold tracking-tight bg-gradient-to-r from-blue-600 to-amber-400 bg-clip-text text-transparent">
+            Turboism
+          </Link>
+        </div>
+        
+        <nav className="hidden min-w-0 flex-1 items-center justify-center gap-5 md:flex lg:gap-6">
+          {navItems.map((item) => (
+            <a
+              key={item.title}
+              href={item.href}
+              className="text-sm font-medium text-slate-600 hover:text-blue-600 transition-colors"
+            >
+              {item.title}
+            </a>
+          ))}
+        </nav>
+
+        <div className="hidden shrink-0 items-center justify-end md:flex">
+          <LanguageSwitcher language={lang} onLanguageChange={setLang} />
+        </div>
+
         <button
           aria-expanded={open}
           aria-label="Toggle navigation"
-          className="grid size-8 place-items-center rounded-md border border-border-soft text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground md:hidden"
+          className="md:hidden ml-auto flex items-center justify-center h-10 w-10 text-slate-500 hover:bg-slate-50/50 rounded-lg"
           onClick={() => setOpen((current) => !current)}
           type="button"
         >
-          {open ? <X className="size-4" /> : <Menu className="size-4" />}
+          {open ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
       </div>
-      {open && <NetworkLinks mobile />}
+      
+      {open && (
+        <div className="md:hidden border-t border-white/20 bg-white/80 backdrop-blur-xl px-6 py-6 space-y-4 shadow-xl">
+          <nav className="flex flex-col space-y-4">
+             {navItems.map((item) => (
+                <a
+                  key={item.title}
+                  href={item.href}
+                  className="text-lg font-medium text-slate-700 hover:text-blue-600"
+                >
+                  {item.title}
+                </a>
+              ))}
+              <div className="h-px bg-slate-200/50 my-2"></div>
+              <LanguageSwitcher language={lang} onLanguageChange={setLang} />
+          </nav>
+        </div>
+      )}
     </header>
   );
 }
