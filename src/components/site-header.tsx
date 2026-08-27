@@ -18,7 +18,7 @@ export function SiteHeader({ lang, setLang }: { lang: Language, setLang: (l: Lan
     { title: t.plugins, href: siteConfig.links.plugins },
     { title: t.learn, href: siteConfig.links.learn },
     { title: t.chat, href: siteConfig.links.chat },
-    { title: t.download, href: `${siteConfig.links.github}/turboism/releases` },
+    { title: t.download, href: "/download" },
     { title: t.github, href: siteConfig.links.github },
   ];
 

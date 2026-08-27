@@ -1,5 +1,7 @@
 # Turboism Site 开发文档
 
+> Historical prototype document. It is retained for design history only. Its Vercel, DNS, repository, release-data, and manual deployment sections are retired. Use the root `README.md`, `wrangler.jsonc`, and `.github/workflows/deploy-production.yml` for current production operations.
+
 ## 1. 项目定位
 
 `turboism.dev` 是 Turboism 的官方产品页与开发者文档站，面向 Live2D Cubism Editor 的高级用户、插件开发者与开源贡献者。

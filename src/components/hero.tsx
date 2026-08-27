@@ -52,7 +52,7 @@ export function Hero({ lang }: { lang: Language }) {
 
           <div className="mt-10 max-w-xl text-slate-500 relative">
             <p className="text-xl md:text-2xl font-light italic leading-relaxed text-slate-600/90">
-              "{t.description}"
+              &ldquo;{t.description}&rdquo;
             </p>
             <p className="mt-4 text-sm font-medium tracking-wide text-slate-400">
               {t.author}
