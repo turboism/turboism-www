@@ -12,7 +12,7 @@
     "start": "next start",
     "test": "tsx --test tests/**/*.test.ts",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit && tsc --noEmit open-next.config.ts --module esnext --moduleResolution bundler --target es2022 --skipLibCheck"
+    "typecheck": "fumadocs-mdx && tsc --noEmit && tsc --noEmit open-next.config.ts --module esnext --moduleResolution bundler --target es2022 --skipLibCheck"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
