@@ -74,6 +74,7 @@ async function verifyPublicSite() {
     requireIncludes(download.text, asset.url, `release asset URL ${asset.name}`);
     requireIncludes(download.text, asset.sha256, `release asset SHA-256 ${asset.name}`);
   }
+  console.log(`RELEASE_MANIFEST_URL=${pointer.releaseManifest}`);
 }
 
 function parseStablePointer(text) {

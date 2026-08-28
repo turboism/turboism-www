@@ -8,6 +8,7 @@
     "global_fetch_strictly_public"
   ],
   "workers_dev": false,
+  "preview_urls": true,
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"

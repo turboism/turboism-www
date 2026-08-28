@@ -38,14 +38,17 @@ npm run build:cloudflare
 
 ## Production deployment
 
-`.github/workflows/deploy-production.yml` is the only production deployment path. It runs only after a push to `main`, uses the protected `production` GitHub environment, serializes deployments, deploys the `turboism-www` Worker, and verifies the public site.
+`.github/workflows/deploy-production.yml` is the only production deployment path. It runs only after a push to `main` and serializes deployments. The credential-free `build` job runs `npm ci`, tests, type-checking, lint, and OpenNext, then uploads the reviewed `.open-next` bundle. The `stage` job receives Cloudflare credentials only for the upload-and-verification step, publishes an immutable Worker version with a `workers.dev` preview URL, and verifies `/` and `/download` before any production cutover. The separately protected `production-cutover` environment gates the final promotion and rollback path.
 
-The environment must define:
+The `production-preview` and `production-cutover` environments must define:
 
 - environment variable `CLOUDFLARE_ACCOUNT_ID`
+- environment variable `CLOUDFLARE_WORKERS_SUBDOMAIN` on `production-preview`
 - environment secret `CLOUDFLARE_API_TOKEN`
 
-The Cloudflare account must already contain the R2 bucket named `turboism-www-next-cache`. The Worker configuration claims the custom domain `www.turboism.dev`; remove any conflicting DNS record before the first deployment.
+The Cloudflare account must already contain the R2 bucket named `turboism-www-next-cache`. Keep the active Vercel CNAME in place while the build and `workers.dev` verification run. For the first approved cutover only, remove the conflicting CNAME immediately before approving `production-cutover`; Cloudflare creates the Worker Custom Domain record during promotion. If that first promotion fails, the rollback step detaches the Custom Domain and an operator must immediately restore the recorded Vercel CNAME. Later failures roll back to the previous Worker version automatically.
+
+Record and review the existing DNS target and TTL before the first cutover. Do not start the cutover unless the reviewer has Cloudflare DNS access and the old CNAME restoration command ready.
 
 The `/download` route consumes and verifies:
 
@@ -62,7 +65,8 @@ The production workflow verifies that:
 - `/` returns the product site, links to `/download`, and is not the retired placeholder;
 - `/download` never exposes the old preview release;
 - if the stable pointer is absent, `/download` displays the fail-closed unavailable state;
-- if the stable pointer exists, its immutable manifest digest matches and `/download` renders all eight canonical assets, URLs, and SHA-256 values.
+- if the stable pointer exists, its immutable manifest digest matches and `/download` renders all eight canonical assets, URLs, and SHA-256 values;
+- all eight immutable assets support exact byte ranges, match their declared sizes, and stream to the published SHA-256 digest without buffering whole installers in memory.
 
 The standalone verifier can also be run with explicit origins:
 
