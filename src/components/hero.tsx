@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/data/site";
 import { translations, Language } from "@/lib/i18n";
@@ -63,7 +62,11 @@ export function Hero({ lang }: { lang: Language }) {
             <Button
               size="lg"
               className="bg-blue-600 text-white rounded-full px-8 py-7 text-lg hover:bg-blue-700 shadow-lg shadow-blue-500/20 transition-all hover:-translate-y-1 hover:shadow-blue-500/30 font-medium"
-              render={<Link href="/download" />}
+              render={<a
+                href={`${siteConfig.links.github}/Turboism/releases`}
+                target="_blank"
+                rel="noopener noreferrer"
+              />}
             >
               {t.download}
             </Button>

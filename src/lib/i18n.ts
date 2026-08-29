@@ -1,5 +1,49 @@
 export type Language = "en" | "zh" | "ja";
 
+export const DEFAULT_LANGUAGE: Language = "en";
+export const LANGUAGE_COOKIE = "turboism-language";
+export const LANGUAGE_STORAGE_KEY = LANGUAGE_COOKIE;
+export const LANGUAGE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+const languages: readonly Language[] = ["en", "zh", "ja"];
+
+export function isLanguage(value: string | null | undefined): value is Language {
+  return languages.includes(value as Language);
+}
+
+export function readStoredLanguage(): Language | null {
+  if (typeof window === "undefined") return null;
+
+  const cookieLanguage = document.cookie
+    .split("; ")
+    .find((cookie) => cookie.startsWith(`${LANGUAGE_COOKIE}=`))
+    ?.split("=")[1];
+  if (isLanguage(cookieLanguage)) return cookieLanguage;
+
+  try {
+    const storedLanguage = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    return isLanguage(storedLanguage) ? storedLanguage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function persistLanguage(language: Language): void {
+  if (typeof window === "undefined") return;
+
+  const sharedDomain = window.location.hostname.endsWith(".turboism.dev")
+    ? "; Domain=.turboism.dev"
+    : "";
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${LANGUAGE_COOKIE}=${language}; Path=/; Max-Age=${LANGUAGE_COOKIE_MAX_AGE}; SameSite=Lax${sharedDomain}${secure}`;
+
+  try {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+  } catch {
+    // Cookies remain the cross-subdomain source of truth when storage is unavailable.
+  }
+}
+
 export const translations = {
   en: {
     hero: {
@@ -7,7 +51,7 @@ export const translations = {
       title2: "Live2D Cubism",
       description: "There's a lot of automation that can happen that isn't a replacement of humans, but of mind-numbing behavior.",
       author: "— Stewart Butterfield",
-      download: "Download Preview",
+      download: "Download",
       docs: "Documentation",
     },
     nav: {
@@ -19,6 +63,7 @@ export const translations = {
       chat: "Chat",
       download: "Download",
       github: "GitHub",
+      contact: "Contact",
     }
   },
   zh: {
@@ -27,7 +72,7 @@ export const translations = {
       title2: "Live2D Cubism",
       description: "许多自动化并非为了取代人类，而是为了消除那些令人麻木的重复劳动。",
       author: "— Stewart Butterfield",
-      download: "下载预览",
+      download: "下载",
       docs: "查看文档",
     },
     nav: {
@@ -39,6 +84,7 @@ export const translations = {
       chat: "聊天",
       download: "下载",
       github: "GitHub",
+      contact: "联系我们",
     }
   },
   ja: {
@@ -59,6 +105,7 @@ export const translations = {
       chat: "チャット",
       download: "ダウンロード",
       github: "GitHub",
+      contact: "お問い合わせ",
     }
   }
 };
