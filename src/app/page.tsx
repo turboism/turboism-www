@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Hero } from "@/components/hero";
 import {
   DEFAULT_LANGUAGE,
@@ -12,11 +12,12 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 
 export default function HomePage() {
-  const [lang, setLang] = useState<Language>(() => {
+  const [lang, setLang] = useState<Language>(() => readStoredLanguage() ?? DEFAULT_LANGUAGE);
+
+  useEffect(() => {
     const storedLanguage = readStoredLanguage();
     if (storedLanguage) persistLanguage(storedLanguage);
-    return storedLanguage ?? DEFAULT_LANGUAGE;
-  });
+  }, []);
 
   function changeLanguage(language: Language) {
     setLang(language);
