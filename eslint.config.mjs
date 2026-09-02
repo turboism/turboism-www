@@ -10,9 +10,12 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     ".open-next/**",
+    ".vercel/**",
     "out/**",
     "build/**",
     ".source/**",
+    ".claude/**",
+    ".codegraph/**",
     "next-env.d.ts",
   ]),
 ]);

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { siteConfig } from "@/data/site";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { ThanksStarLink } from "@/components/thanks-star-link";
 import { Language, translations } from "@/lib/i18n";
 
 export function SiteHeader({ lang, setLang }: { lang: Language, setLang: (l: Language) => void }) {
@@ -29,6 +30,7 @@ export function SiteHeader({ lang, setLang }: { lang: Language, setLang: (l: Lan
           <Link href="/" className="flex shrink-0 items-center font-sans text-2xl font-bold tracking-tight bg-gradient-to-r from-blue-600 to-amber-400 bg-clip-text text-transparent">
             Turboism
           </Link>
+          <ThanksStarLink />
         </div>
         
         <nav className="hidden min-w-0 flex-1 items-center justify-center gap-5 md:flex lg:gap-6">

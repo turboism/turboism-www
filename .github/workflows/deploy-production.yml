@@ -31,17 +31,11 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Test
-        run: npm test
-
-      - name: Type-check
-        run: npm run typecheck
-
-      - name: Lint
-        run: npm run lint
+      - name: Run release checks
+        run: npm run release:check
 
       - name: Build Worker
-        run: npm run build:cloudflare
+        run: npm run release:build
 
       - name: Upload reviewed Worker bundle
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -95,7 +89,7 @@ jobs:
           printf 'preview_origin=%s\n' "$preview_origin" >> "$GITHUB_OUTPUT"
           SITE_ORIGIN="$preview_origin" \
           UPDATES_ORIGIN=https://updates.turboism.dev \
-            node scripts/verify-production.mjs
+            npm run verify:deployment
 
   promote:
     needs: stage

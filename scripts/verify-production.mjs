@@ -30,6 +30,20 @@ async function verifyPublicSite() {
   requireIncludes(home.text, "/download", "home page download link");
   rejectIncludes(home.text, "Full site coming soon", "retired placeholder");
 
+  const mountedSites = [
+    { path: "/docs", marker: "Turboism Docs" },
+    { path: "/plugins", marker: "Turboism Plugin Directory" },
+    { path: "/learn", marker: "Turboism Learning" },
+    { path: "/thanks", marker: "Turboism Thanks" },
+  ];
+  for (const site of mountedSites) {
+    const mounted = await fetchText(`${SITE_ORIGIN}${site.path}`);
+    if (!mounted.response.url.startsWith(`${SITE_ORIGIN}${site.path}`)) {
+      throw new Error(`${site.path} escaped the canonical apex path.`);
+    }
+    requireIncludes(mounted.text, site.marker, `${site.path} mounted site`);
+  }
+
   const download = await fetchText(`${SITE_ORIGIN}/download`);
   rejectIncludes(download.text, "0.1.0-preview", "retired preview release");
 

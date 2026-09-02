@@ -41,6 +41,10 @@
   ],
   "routes": [
     {
+      "pattern": "turboism.dev",
+      "custom_domain": true
+    },
+    {
       "pattern": "www.turboism.dev",
       "custom_domain": true
     }

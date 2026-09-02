@@ -5,9 +5,9 @@ export const siteConfig = {
     "A Java Agent & Plugin Framework for Live2D Cubism Editor.",
   links: {
     github: "https://github.com/turboism",
-    docs: "https://docs.turboism.dev",
-    plugins: "https://plugin.turboism.dev",
-    learn: "https://learn.turboism.dev",
+    docs: "https://turboism.dev/docs",
+    plugins: "https://turboism.dev/plugins",
+    learn: "https://turboism.dev/learn",
     chat: "https://chat.turboism.dev",
   },
 };

@@ -12,7 +12,11 @@
     "start": "next start",
     "test": "tsx --test tests/**/*.test.ts",
     "lint": "eslint",
-    "typecheck": "fumadocs-mdx && tsc --noEmit && tsc --noEmit open-next.config.ts --module esnext --moduleResolution bundler --target es2022 --skipLibCheck"
+    "typecheck": "fumadocs-mdx && tsc --noEmit && tsc --noEmit open-next.config.ts --module esnext --moduleResolution bundler --target es2022 --skipLibCheck",
+    "release:check": "npm test && npm run typecheck && npm run lint",
+    "release:build": "npm run build:cloudflare",
+    "verify:deployment": "node scripts/verify-production.mjs",
+    "verify:production": "SITE_ORIGIN=https://turboism.dev UPDATES_ORIGIN=https://updates.turboism.dev npm run verify:deployment"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

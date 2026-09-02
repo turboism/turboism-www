@@ -3,7 +3,7 @@ import { appendFileSync } from "node:fs";
 
 const API_ORIGIN = "https://api.cloudflare.com/client/v4";
 const WORKER_NAME = "turboism-www";
-const HOSTNAME = "www.turboism.dev";
+const HOSTNAME = "turboism.dev";
 
 if (import.meta.url === new URL(process.argv[1], "file:").href) {
   const command = process.argv[2];
