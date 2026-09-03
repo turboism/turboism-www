@@ -8,7 +8,7 @@ Canonical public routes:
 - Documentation: <https://turboism.dev/docs>
 - Plugin directory: <https://turboism.dev/plugins>
 - Learning resources: <https://turboism.dev/learn>
-- Acknowledgements: <https://turboism.dev/thanks>
+- Acknowledgements: <https://thanks.turboism.dev/thanks> (`/thanks` on the apex redirects here)
 
 Independent services remain on subdomains:
 
@@ -90,7 +90,7 @@ npm run verify:deployment
 - `/docs/*` documentation, proxied to the independent docs deployment
 - `/plugins/*` plugin directory, proxied to the independent plugin deployment
 - `/learn/*` learning resources, proxied to the independent learn deployment
-- `/thanks/*` acknowledgements, proxied to the independent thanks deployment
+- `/thanks/*` permanent redirect to the independent thanks deployment at `thanks.turboism.dev`
 - `/market/*` permanent compatibility redirect to `/plugins/*`
 
 `PROTOTYPE-NOTES.md`, `docs/prototype.md`, and `placeholder/` are retained only as historical design material. They are not deployment instructions and must not be used for the canonical `turboism.dev` deployment.

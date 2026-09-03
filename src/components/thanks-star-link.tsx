@@ -3,7 +3,7 @@ export function ThanksStarLink() {
     <a
       aria-label="Turboism thanks"
       className="thanks-star-link ml-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-full text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 focus-visible:ring-offset-2"
-      href="https://turboism.dev/thanks"
+      href="https://thanks.turboism.dev/thanks"
       title="Thanks"
     >
       <svg

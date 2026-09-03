@@ -1,14 +1,16 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "rewrites": [
+  "redirects": [
     {
       "source": "/thanks/:path*",
-      "destination": "https://thanks.turboism.dev/thanks/:path*"
+      "destination": "https://thanks.turboism.dev/thanks/:path*",
+      "permanent": true
     },
     {
       "source": "/thanks",
-      "destination": "https://thanks.turboism.dev/thanks"
+      "destination": "https://thanks.turboism.dev/thanks",
+      "permanent": true
     }
   ]
 }
