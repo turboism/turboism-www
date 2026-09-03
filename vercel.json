@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "rewrites": [
+    {
+      "source": "/thanks/:path*",
+      "destination": "https://thanks.turboism.dev/thanks/:path*"
+    },
+    {
+      "source": "/thanks",
+      "destination": "https://thanks.turboism.dev/thanks"
+    }
+  ]
+}

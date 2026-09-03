@@ -33,30 +33,6 @@ const config = {
       },
     ];
   },
-  async rewrites() {
-    return {
-      beforeFiles: [
-        {
-          source: "/plugins/:path*",
-          destination: `${origins.plugins}/plugins/:path*?__turboism_gateway=1`,
-        },
-        {
-          source: "/docs/:path*",
-          destination: `${origins.docs}/docs/:path*?__turboism_gateway=1`,
-        },
-        {
-          source: "/learn/:path*",
-          destination: `${origins.learn}/learn/:path*?__turboism_gateway=1`,
-        },
-        {
-          source: "/thanks/:path*",
-          destination: `${origins.thanks}/thanks/:path*?__turboism_gateway=1`,
-        },
-      ],
-      afterFiles: [],
-      fallback: [],
-    };
-  },
 };
 
 const withMDX = createMDX();
