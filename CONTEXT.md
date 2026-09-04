@@ -5,7 +5,7 @@ The website for Turboism, a Java Agent & Plugin Framework for Live2D Cubism Edit
 ## Language
 
 **Iteration Scope**:
-The product site retains its visual-polish focus while Turboism documentation, SDK reference, plugin-directory content, and learning resources remain independently deployed but are canonically mounted at `/docs`, `/docs/sdk`, `/plugins`, and `/learn` on `turboism.dev`. The apex application is the gateway, not the owner of those content areas.
+The product site retains its visual-polish focus while Turboism documentation, SDK reference, plugin-directory content, and learning resources remain independently deployed but are canonically mounted at `/docs`, `/sdk`, `/plugins`, and `/learn` on `turboism.dev`. The apex application is the gateway, not the owner of those content areas.
 _Avoid_: Retaining parallel apex-owned copies, exposing subdomains as canonical browser URLs, all-in-one runtime coupling, full rebuild
 
 **Visual Direction**:

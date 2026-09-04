@@ -13,6 +13,10 @@ const nextConfig = {
         destination: "https://docs.turboism.dev/docs/:path*?__turboism_gateway=1",
       },
       {
+        source: "/sdk/:path+",
+        destination: "https://docs.turboism.dev/docs/sdk/:path*?__turboism_gateway=1",
+      },
+      {
         source: "/plugins",
         destination: "https://plugin.turboism.dev/plugins?__turboism_gateway=1",
       },
@@ -33,13 +37,28 @@ const nextConfig = {
   async redirects() {
     return [
       {
+        source: "/sdk",
+        destination: "/sdk/index.html",
+        permanent: true,
+      },
+      {
         source: "/api/sdk",
-        destination: "/docs/sdk",
+        destination: "/sdk/index.html",
         permanent: true,
       },
       {
         source: "/api/sdk/:path+",
-        destination: "/docs/sdk/:path*",
+        destination: "/sdk/:path*",
+        permanent: true,
+      },
+      {
+        source: "/docs/sdk",
+        destination: "/sdk/index.html",
+        permanent: true,
+      },
+      {
+        source: "/docs/sdk/:path+",
+        destination: "/sdk/:path*",
         permanent: true,
       },
       {

@@ -6,7 +6,7 @@ Canonical public routes:
 
 - Product: <https://turboism.dev>
 - Documentation: <https://turboism.dev/docs>
-- SDK API reference: <https://turboism.dev/docs/sdk>
+- SDK API reference: <https://turboism.dev/sdk>
 - Plugin directory: <https://turboism.dev/plugins>
 - Learning resources: <https://turboism.dev/learn>
 - Acknowledgements: <https://thanks.turboism.dev/thanks> (`/thanks` on the apex redirects here)
@@ -89,7 +89,7 @@ npm run verify:deployment
 - `/changelog` release notes
 - `/roadmap` roadmap
 - `/docs/*` documentation, proxied to the independent docs deployment
-- `/docs/sdk/*` generated SDK API reference, served through the docs deployment
+- `/sdk/*` generated SDK API reference, served through the docs deployment
 - `/plugins/*` plugin directory, proxied to the independent plugin deployment
 - `/learn/*` learning resources, proxied to the independent learn deployment
 - `/thanks/*` permanent redirect to the independent thanks deployment at `thanks.turboism.dev`

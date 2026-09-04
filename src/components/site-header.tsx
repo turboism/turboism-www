@@ -15,7 +15,7 @@ export function SiteHeader({ lang, setLang }: { lang: Language, setLang: (l: Lan
   const navItems = [
     { title: t.home, href: "/", current: true },
     { title: t.docs, href: siteConfig.links.docs },
-    { title: "SDK", href: `${siteConfig.links.docs}/sdk/index.html` },
+    { title: "SDK", href: "/sdk/index.html" },
     { title: t.plugins, href: siteConfig.links.plugins },
     { title: t.learn, href: siteConfig.links.learn },
     { title: t.chat, href: siteConfig.links.chat },

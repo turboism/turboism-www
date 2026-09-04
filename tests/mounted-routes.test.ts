@@ -16,6 +16,10 @@ test("apex routes proxy to matching paths on independent services", async () => 
       destination: "https://docs.turboism.dev/docs/:path*?__turboism_gateway=1",
     },
     {
+      source: "/sdk/:path+",
+      destination: "https://docs.turboism.dev/docs/sdk/:path*?__turboism_gateway=1",
+    },
+    {
       source: "/plugins",
       destination: "https://plugin.turboism.dev/plugins?__turboism_gateway=1",
     },
@@ -34,7 +38,7 @@ test("apex routes proxy to matching paths on independent services", async () => 
   ]);
 });
 
-test("legacy SDK URLs redirect to the canonical docs mount", async () => {
+test("legacy SDK URLs redirect to the canonical SDK mount", async () => {
   const redirects = await nextConfig.redirects?.();
 
   assert.ok(Array.isArray(redirects));
@@ -42,7 +46,7 @@ test("legacy SDK URLs redirect to the canonical docs mount", async () => {
     redirects.some(
       (redirect) =>
         redirect.source === "/api/sdk/:path+"
-        && redirect.destination === "/docs/sdk/:path*"
+        && redirect.destination === "/sdk/:path*"
         && redirect.permanent === true,
     ),
   );
