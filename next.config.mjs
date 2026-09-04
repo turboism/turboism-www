@@ -1,14 +1,5 @@
-import { createMDX } from "fumadocs-mdx/next";
-
-const origins = {
-  docs: process.env.DOCS_ORIGIN ?? "https://docs.turboism.dev",
-  plugins: process.env.PLUGIN_ORIGIN ?? "https://plugin.turboism.dev",
-  learn: process.env.LEARN_ORIGIN ?? "https://learn.turboism.dev",
-  thanks: process.env.THANKS_ORIGIN ?? "https://thanks.turboism.dev",
-};
-
 /** @type {import("next").NextConfig} */
-const config = {
+const nextConfig = {
   reactStrictMode: true,
   turbopack: { root: import.meta.dirname },
   // Fix HMR blocking for Cloudflare tunnels by allowing wildcards explicitly correctly
@@ -16,25 +7,8 @@ const config = {
   allowedDevOrigins: [
     "localhost",
     "fotos-media-uri-twice.trycloudflare.com",
-    "*.trycloudflare.com"
+    "*.trycloudflare.com",
   ],
-  async redirects() {
-    return [
-      {
-        source: "/:path*",
-        destination: "https://turboism.dev/:path*",
-        permanent: true,
-        has: [{ type: "host", value: "www.turboism.dev" }],
-      },
-      {
-        source: "/market/:path*",
-        destination: "/plugins/:path*",
-        permanent: true,
-      },
-    ];
-  },
 };
 
-const withMDX = createMDX();
-
-export default withMDX(config);
+export default nextConfig;
