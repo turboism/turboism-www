@@ -3,23 +3,41 @@
   "framework": "nextjs",
   "rewrites": [
     {
-      "source": "/docs/:path+",
-      "destination": "https://docs.turboism.dev/en/docs/:path*?__turboism_gateway=1"
-    },
-    {
       "source": "/docs",
-      "destination": "https://docs.turboism.dev/en/docs?__turboism_gateway=1"
+      "destination": "https://docs.turboism.dev/docs?__turboism_gateway=1"
     },
     {
-      "source": "/api/sdk/:path+",
-      "destination": "https://docs.turboism.dev/api/sdk/:path*?__turboism_gateway=1"
+      "source": "/docs/:path+",
+      "destination": "https://docs.turboism.dev/docs/:path*?__turboism_gateway=1"
     },
     {
-      "source": "/api/sdk",
-      "destination": "https://docs.turboism.dev/api/sdk?__turboism_gateway=1"
+      "source": "/plugins",
+      "destination": "https://plugin.turboism.dev/plugins?__turboism_gateway=1"
+    },
+    {
+      "source": "/plugins/:path+",
+      "destination": "https://plugin.turboism.dev/plugins/:path*?__turboism_gateway=1"
+    },
+    {
+      "source": "/learn",
+      "destination": "https://learn.turboism.dev/learn?__turboism_gateway=1"
+    },
+    {
+      "source": "/learn/:path+",
+      "destination": "https://learn.turboism.dev/learn/:path*?__turboism_gateway=1"
     }
   ],
   "redirects": [
+    {
+      "source": "/api/sdk",
+      "destination": "/docs/sdk",
+      "permanent": true
+    },
+    {
+      "source": "/api/sdk/:path+",
+      "destination": "/docs/sdk/:path*",
+      "permanent": true
+    },
     {
       "source": "/thanks/:path*",
       "destination": "https://thanks.turboism.dev/thanks/:path*",
@@ -32,7 +50,7 @@
     },
     {
       "source": "/market/:path*",
-      "destination": "https://turboism.dev/plugins/:path*",
+      "destination": "/plugins/:path*",
       "permanent": true
     }
   ]

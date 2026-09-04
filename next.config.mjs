@@ -2,6 +2,63 @@
 const nextConfig = {
   reactStrictMode: true,
   turbopack: { root: import.meta.dirname },
+  async rewrites() {
+    return [
+      {
+        source: "/docs",
+        destination: "https://docs.turboism.dev/docs?__turboism_gateway=1",
+      },
+      {
+        source: "/docs/:path+",
+        destination: "https://docs.turboism.dev/docs/:path*?__turboism_gateway=1",
+      },
+      {
+        source: "/plugins",
+        destination: "https://plugin.turboism.dev/plugins?__turboism_gateway=1",
+      },
+      {
+        source: "/plugins/:path+",
+        destination: "https://plugin.turboism.dev/plugins/:path*?__turboism_gateway=1",
+      },
+      {
+        source: "/learn",
+        destination: "https://learn.turboism.dev/learn?__turboism_gateway=1",
+      },
+      {
+        source: "/learn/:path+",
+        destination: "https://learn.turboism.dev/learn/:path*?__turboism_gateway=1",
+      },
+    ];
+  },
+  async redirects() {
+    return [
+      {
+        source: "/api/sdk",
+        destination: "/docs/sdk",
+        permanent: true,
+      },
+      {
+        source: "/api/sdk/:path+",
+        destination: "/docs/sdk/:path*",
+        permanent: true,
+      },
+      {
+        source: "/thanks",
+        destination: "https://thanks.turboism.dev/thanks",
+        permanent: true,
+      },
+      {
+        source: "/thanks/:path+",
+        destination: "https://thanks.turboism.dev/thanks/:path*",
+        permanent: true,
+      },
+      {
+        source: "/market/:path*",
+        destination: "/plugins/:path*",
+        permanent: true,
+      },
+    ];
+  },
   // Fix HMR blocking for Cloudflare tunnels by allowing wildcards explicitly correctly
   // per next.js 15+ restrictions (can't wildcard .trycloudflare.com alone).
   allowedDevOrigins: [

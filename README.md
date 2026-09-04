@@ -6,6 +6,7 @@ Canonical public routes:
 
 - Product: <https://turboism.dev>
 - Documentation: <https://turboism.dev/docs>
+- SDK API reference: <https://turboism.dev/docs/sdk>
 - Plugin directory: <https://turboism.dev/plugins>
 - Learning resources: <https://turboism.dev/learn>
 - Acknowledgements: <https://thanks.turboism.dev/thanks> (`/thanks` on the apex redirects here)
@@ -19,7 +20,7 @@ Independent services remain on subdomains:
 
 - Next.js 16 and React 19
 - TypeScript and Tailwind CSS
-- Fumadocs for the remaining local reference content
+- Independent docs, plugin, and learning services mounted through path-preserving rewrites
 - Cloudflare Workers through OpenNext
 - R2-backed incremental cache and a Durable Object revalidation queue
 
@@ -88,6 +89,7 @@ npm run verify:deployment
 - `/changelog` release notes
 - `/roadmap` roadmap
 - `/docs/*` documentation, proxied to the independent docs deployment
+- `/docs/sdk/*` generated SDK API reference, served through the docs deployment
 - `/plugins/*` plugin directory, proxied to the independent plugin deployment
 - `/learn/*` learning resources, proxied to the independent learn deployment
 - `/thanks/*` permanent redirect to the independent thanks deployment at `thanks.turboism.dev`

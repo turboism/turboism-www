@@ -5,8 +5,8 @@ The website for Turboism, a Java Agent & Plugin Framework for Live2D Cubism Edit
 ## Language
 
 **Iteration Scope**:
-The product site retains its visual-polish focus while Turboism documentation and plugin-directory content move to their own authoritative subdomains. `www.turboism.dev` remains a product introduction site rather than the owner of those content areas.
-_Avoid_: Retaining a parallel docs or market site on `www`, all-in-one site, full rebuild
+The product site retains its visual-polish focus while Turboism documentation, SDK reference, plugin-directory content, and learning resources remain independently deployed but are canonically mounted at `/docs`, `/docs/sdk`, `/plugins`, and `/learn` on `turboism.dev`. The apex application is the gateway, not the owner of those content areas.
+_Avoid_: Retaining parallel apex-owned copies, exposing subdomains as canonical browser URLs, all-in-one runtime coupling, full rebuild
 
 **Visual Direction**:
 The site's aesthetic identity: minimalist, artistic, and deeply elegant light-mode design. Conveys a high-end, sophisticated, and polished developer tool focusing on ample whitespace, clean typography, and purposeful blue accents.

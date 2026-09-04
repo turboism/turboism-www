@@ -12,7 +12,7 @@ async function verifyWithRetry() {
   for (let attempt = 1; attempt <= RETRY_ATTEMPTS; attempt += 1) {
     try {
       await verifyPublicSite();
-      console.log(`Verified ${SITE_ORIGIN}/ and ${SITE_ORIGIN}/download.`);
+      console.log(`Verified ${SITE_ORIGIN} navigation, mounted sites, and downloads.`);
       return;
     } catch (error) {
       lastError = error;
@@ -29,12 +29,15 @@ async function verifyPublicSite() {
   requireIncludes(home.text, "Turboism", "home page");
   requireIncludes(home.text, "/download", "home page download link");
   rejectIncludes(home.text, "Full site coming soon", "retired placeholder");
+  for (const href of ["/docs", "/docs/sdk/index.html", "/plugins", "/learn"]) {
+    requireIncludes(home.text, `href="${href}"`, `home navigation link ${href}`);
+  }
 
   const mountedSites = [
     { path: "/docs", marker: "Turboism Docs" },
+    { path: "/docs/sdk/index.html", marker: "dev.turboism.sdk" },
     { path: "/plugins", marker: "Turboism Plugin Directory" },
     { path: "/learn", marker: "Turboism Learning" },
-    { path: "/thanks", marker: "Turboism Thanks" },
   ];
   for (const site of mountedSites) {
     const mounted = await fetchText(`${SITE_ORIGIN}${site.path}`);
@@ -43,6 +46,12 @@ async function verifyPublicSite() {
     }
     requireIncludes(mounted.text, site.marker, `${site.path} mounted site`);
   }
+
+  const thanks = await fetchText(`${SITE_ORIGIN}/thanks`);
+  if (thanks.response.url !== "https://thanks.turboism.dev/thanks") {
+    throw new Error("/thanks did not redirect to its canonical subdomain.");
+  }
+  requireIncludes(thanks.text, "Turboism Thanks", "thanks redirect target");
 
   const download = await fetchText(`${SITE_ORIGIN}/download`);
   rejectIncludes(download.text, "0.1.0-preview", "retired preview release");
