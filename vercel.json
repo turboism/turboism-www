@@ -3,15 +3,7 @@
   "framework": "nextjs",
   "rewrites": [
     {
-      "source": "/docs/:lang(en|zh|ja)/:path*",
-      "destination": "https://docs.turboism.dev/:lang/docs/:path*?__turboism_gateway=1"
-    },
-    {
-      "source": "/docs/:lang(en|zh|ja)",
-      "destination": "https://docs.turboism.dev/:lang/docs?__turboism_gateway=1"
-    },
-    {
-      "source": "/docs/:path*",
+      "source": "/docs/:path+",
       "destination": "https://docs.turboism.dev/en/docs/:path*?__turboism_gateway=1"
     },
     {
@@ -19,7 +11,7 @@
       "destination": "https://docs.turboism.dev/en/docs?__turboism_gateway=1"
     },
     {
-      "source": "/api/sdk/:path*",
+      "source": "/api/sdk/:path+",
       "destination": "https://docs.turboism.dev/api/sdk/:path*?__turboism_gateway=1"
     },
     {
