@@ -31,7 +31,7 @@ export function readStoredLanguage(): Language | null {
 export function persistLanguage(language: Language): void {
   if (typeof window === "undefined") return;
 
-  const sharedDomain = window.location.hostname.endsWith(".turboism.dev")
+  const sharedDomain = (window.location.hostname === "turboism.dev" || window.location.hostname.endsWith(".turboism.dev"))
     ? "; Domain=.turboism.dev"
     : "";
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
