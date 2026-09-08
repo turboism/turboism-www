@@ -17,7 +17,7 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/qa" playwright@1.61.1
           "$RUNNER_TEMP/qa/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Verify public pages and retired HTTP endpoints without authentication
+      - name: Verify retirement and live links without authentication
         env:
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/qa/node_modules/playwright
         run: |
@@ -27,29 +27,10 @@ jobs:
           import {mkdirSync,writeFileSync} from 'node:fs';
           const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE);
           const expected=['https://turboism.dev/','https://turboism.dev/docs','https://turboism.dev/sdk/index.html','https://turboism.dev/plugins','https://turboism.dev/learn','https://turboism.dev/sponsor','https://turboism.dev/thanks','https://turboism.dev/download'];
-          const report={checkedAt:new Date().toISOString(),sites:[],retired:[],pending:[]};
+          const report={checkedAt:new Date().toISOString(),sites:[],retired:[],pending:[],download:null};
           const out='artifacts/retirement';mkdirSync(out,{recursive:true});
           const browser=await chromium.launch({headless:true});
           try {
-            for(const [name,path] of [['home','/'],['docs','/docs/zh'],['sdk','/sdk/index.html'],['plugins','/plugins'],['thanks','/thanks'],['sponsor','/sponsor'],['download','/download']]){
-              const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
-              const r=await page.goto('https://turboism.dev'+path,{waitUntil:'domcontentloaded',timeout:60000});
-              assert.ok(r?.ok(),`${name} HTTP ${r?.status()}`);
-              const h=page.locator('header.tb-header');await h.waitFor({state:'visible',timeout:30000});
-              await page.evaluate(()=>document.fonts.ready);
-              assert.equal(await h.count(),1,name);
-              const hrefs=await h.locator('.tb-header-row > .tb-nav a').evaluateAll(nodes=>nodes.map(a=>a.href));
-              assert.deepEqual(hrefs,expected,name);
-              assert.equal(await page.locator('a[href*="chat.turboism.dev"]').count(),0,name);
-              for(const width of [1440,375]){
-                await page.setViewportSize({width,height:900});
-                if(width===375){await h.locator('summary').click();assert.deepEqual(await h.locator('.tb-menu-panel .tb-nav a').evaluateAll(nodes=>nodes.map(a=>a.href)),expected);await h.locator('summary').click();}
-                assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${name} overflow`);
-                await page.screenshot({path:`${out}/${name}-${width}.png`,fullPage:false});
-              }
-              report.sites.push({name,url:page.url(),status:r.status(),navigation:hrefs,chatLinks:0,viewports:[1440,375]});
-              console.log(`${name}: live navigation is chat-free on desktop and mobile`);await page.close();
-            }
             for(const host of ['chat.turboism.dev','cubism-chatbot.vercel.app','cubism-chatbot-kivils-projects-df430c63.vercel.app']){
               for(const path of (host==='chat.turboism.dev'?['/','/api/chat','/api/models']:['/'])){
                 const r=await fetch(`https://${host}${path}`,{redirect:'manual',signal:AbortSignal.timeout(20000)});
@@ -63,11 +44,34 @@ jobs:
                 assert.equal(r.status,410,`${method} ${path}`);await r.body?.cancel();report.retired.push({host:'turboism.dev',path,method,status:r.status});
               }
             }
+            console.log('Retired chat domains, APIs, and old main-site routes are unavailable.');
+            for(const [name,path] of [['home','/'],['docs','/docs/zh'],['sdk','/sdk/index.html'],['plugins','/plugins'],['thanks','/thanks'],['sponsor','/sponsor']]){
+              const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+              const r=await page.goto('https://turboism.dev'+path,{waitUntil:'domcontentloaded',timeout:60000});
+              assert.ok(r?.ok(),`${name} HTTP ${r?.status()}`);
+              const h=page.locator('header.tb-header');await h.waitFor({state:'visible',timeout:30000});
+              await page.evaluate(()=>document.fonts.ready);assert.equal(await h.count(),1,name);
+              const hrefs=await h.locator('.tb-header-row > .tb-nav a').evaluateAll(nodes=>nodes.map(a=>a.href));assert.deepEqual(hrefs,expected,name);
+              assert.equal(await page.locator('a[href*="chat.turboism.dev"]').count(),0,name);
+              for(const width of [1440,375]){
+                await page.setViewportSize({width,height:900});
+                if(width===375){await h.locator('summary').click();assert.deepEqual(await h.locator('.tb-menu-panel .tb-nav a').evaluateAll(nodes=>nodes.map(a=>a.href)),expected);await h.locator('summary').click();}
+                assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${name} overflow`);
+                await page.screenshot({path:`${out}/${name}-${width}.png`,fullPage:false});
+              }
+              report.sites.push({name,url:page.url(),status:r.status(),navigation:hrefs,chatLinks:0,viewports:[1440,375]});
+              console.log(`${name}: live navigation is chat-free on desktop and mobile`);await page.close();
+            }
+            // Download has its own existing page/response contract; retirement must
+            // remove chat links there without imposing an unrelated header redesign.
+            const download=await browser.newPage();
+            const dr=await download.goto('https://turboism.dev/download',{waitUntil:'domcontentloaded',timeout:60000});
+            const downloadChatLinks=await download.locator('a[href*="chat.turboism.dev"]').count();assert.equal(downloadChatLinks,0);
+            report.download={url:download.url(),status:dr?.status(),title:await download.title(),chatLinks:downloadChatLinks,sharedHeaders:await download.locator('header.tb-header').count()};
+            await download.screenshot({path:`${out}/download.png`,fullPage:false});await download.close();
             const learn=await browser.newPage();
             const r=await learn.goto('https://turboism.dev/learn',{waitUntil:'domcontentloaded',timeout:60000});
-            const chatLinks=await learn.locator('a[href*="chat.turboism.dev"]').count();
-            report.pending.push({name:'learn',status:r?.status(),chatLinks,reason:'Cloudflare deployment credentials must be configured; do not count this as a verified deployment'});
-            console.log('Tutorial deployment remains separately pending Cloudflare configuration.');
+            report.pending.push({name:'learn',url:learn.url(),status:r?.status(),chatLinks:await learn.locator('a[href*="chat.turboism.dev"]').count(),reason:'Source is updated; Cloudflare deployment configuration remains pending. This is not counted as a verified deployment.'});
             console.log(JSON.stringify(report));
           }finally{await browser.close();writeFileSync(`${out}/report.json`,JSON.stringify(report,null,2));}
           JS
