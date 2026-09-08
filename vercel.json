@@ -31,7 +31,7 @@
       "destination": "https://learn.turboism.dev/learn/:path*?__turboism_gateway=1"
     },
     {
-      "source": "/thanks/:path*",
+      "source": "/thanks/:path+",
       "destination": "https://thanks.turboism.dev/thanks/:path*"
     },
     {
