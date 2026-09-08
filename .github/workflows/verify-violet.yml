@@ -1,7 +1,7 @@
 name: Verify Violet integration
 on:
   push:
-    branches: ['style/violet-unified-20260908']
+    branches: ['style/violet-unified-20260908', 'fix/violet-typography-20260908']
   pull_request:
     branches: [main]
 permissions:
@@ -33,6 +33,7 @@ jobs:
         run: |
           npm run start > "$RUNNER_TEMP/violet-next.log" 2>&1 &
           node scripts/verify-violet-browser.mjs
+          node scripts/verify-violet-typography.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
