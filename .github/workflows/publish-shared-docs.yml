@@ -1,0 +1,94 @@
+name: Publish unified docs and SDK
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-shared-docs.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: turboism-docs-vercel-production
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment:
+      name: production-cutover
+      url: https://turboism.dev/docs
+    env:
+      VERCEL_ORG_ID: team_KfiQPAOrIG5fPMlTHxbRdahS
+      VERCEL_PROJECT_ID: prj_YjglQRPBihdoEvQepYieH4K8Xyfy
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_TELEMETRY_DISABLED: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - name: Check publishing authorization
+        run: test -n "$VERCEL_TOKEN"
+      - name: Check out the exact reviewed and merged docs source
+        run: |
+          set -euo pipefail
+          git init docs
+          git -C docs fetch --depth=1 https://github.com/turboism/turboism-docs.git bbd166bcb2e494ab386466d0538d4976c8a3b52b
+          git -C docs checkout --detach FETCH_HEAD
+          test "$(git -C docs rev-parse HEAD)" = bbd166bcb2e494ab386466d0538d4976c8a3b52b
+      - name: Check and build the existing docs project
+        working-directory: docs
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run release:check
+          npm install --global vercel@59.10.0
+          vercel pull --yes --environment=production
+          vercel build --prod
+      - name: Verify rendered navigation, locales, fonts and SDK
+        working-directory: docs
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/brand-qa/node_modules/playwright
+          BRAND_SITE: docs
+          BRAND_ROUTE: /docs/en
+          BRAND_SDK_ROUTE: /docs/sdk/index.html
+        run: |
+          npm install --prefix "$RUNNER_TEMP/brand-qa" playwright@1.61.1
+          "$RUNNER_TEMP/brand-qa/node_modules/.bin/playwright" install --with-deps chromium
+          npm start > "$RUNNER_TEMP/docs.log" 2>&1 &
+          node brand/verify-browser.mjs
+      - name: Stage, verify and promote with guarded rollback
+        working-directory: docs
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {execFileSync} from 'node:child_process';
+          import {writeFileSync} from 'node:fs';
+          const team=process.env.VERCEL_ORG_ID,project=process.env.VERCEL_PROJECT_ID;
+          const cli=(args,capture=false)=>execFileSync('vercel',args,{encoding:'utf8',stdio:capture?['ignore','pipe','inherit']:'inherit',timeout:600000,maxBuffer:16777216});
+          async function current(){const response=await fetch(`https://api.vercel.com/v13/deployments/docs.turboism.dev?teamId=${team}`,{headers:{Authorization:`Bearer ${process.env.VERCEL_TOKEN}`},signal:AbortSignal.timeout(30000)});assert.ok(response.ok,`Deployment lookup failed: ${response.status}`);const d=await response.json();assert.equal(d.projectId??d.project?.id,project);assert.match(d.id,/^dpl_[A-Za-z0-9]+$/);return d;}
+          const previous=await current();let staged=null,promoting=false;
+          async function verify(origin,authenticated){
+           const read=async path=>{if(authenticated)return cli(['curl',path,'--deployment',origin,'--','--fail','--silent','--show-error','--max-time','45'],true);const res=await fetch(new URL(path,origin),{cache:'no-store',signal:AbortSignal.timeout(45000)});assert.ok(res.ok,`${path}: HTTP ${res.status}`);assert.equal(new URL(res.url).origin,origin);return res.text();};
+           for(const lang of ['en','zh','ja']){const html=await read(`/docs/${lang}`);assert.ok(html.includes('data-turboism-brand="1.1.0"'));assert.ok(html.includes('https://turboism.dev/thanks'));assert.ok(html.includes('Turboism Discord'));}
+           const sdk=await read(authenticated?'/docs/sdk/index.html':'/sdk/index.html');assert.ok(sdk.includes('data-turboism-brand="1.1.0"'));assert.ok(sdk.includes('turboism-fonts.css'));assert.ok(sdk.includes('https://chat.turboism.dev'));
+           const fonts=await read(authenticated?'/docs/sdk/turboism-fonts.css':'/sdk/turboism-fonts.css');assert.ok(fonts.includes('@font-face'));assert.ok(fonts.includes('--font-violet-zh'));assert.match(fonts,/--font-sans:[^;}]*Geist/i);
+           console.log(`Verified all docs locales, SDK navigation and generated webfont definitions at ${origin}`);
+          }
+          try{
+           staged=cli(['deploy','--prebuilt','--prod','--skip-domain','--yes'],true).trim();const url=new URL(staged);assert.equal(url.protocol,'https:');assert.ok(url.hostname.endsWith('.vercel.app'));
+           await verify(url.origin,true);
+           assert.equal((await current()).id,previous.id,'Another production deployment occurred; do not overwrite it');
+           promoting=true;cli(['promote',staged,'--yes']);
+           await verify('https://turboism.dev',false);
+           writeFileSync('artifacts/brand/deployment.json',JSON.stringify({project,source:'bbd166bcb2e494ab386466d0538d4976c8a3b52b',staged,previous:previous.id,verified:true},null,2));
+          }catch(error){
+           if(promoting&&staged){const actual=await current();if(actual.url===new URL(staged).hostname)cli(['rollback',previous.id,'--yes']);}
+           throw error;
+          }
+          JS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: docs-production-brand-checks
+          path: docs/artifacts/brand
