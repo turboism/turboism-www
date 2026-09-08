@@ -1,0 +1,44 @@
+name: Verify live sponsor and chat retirement
+on:
+  push:
+    branches: [chore/retire-chat-sponsor-20260909]
+    paths: [.github/workflows/verify-live-retirement.yml]
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - name: Install browser verifier
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa" playwright@1.61.1
+          "$RUNNER_TEMP/qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify public pages and retired service without credentials
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/qa/node_modules/playwright
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createRequire} from 'node:module';
+          import {mkdirSync,writeFileSync} from 'node:fs';
+          const require=createRequire(import.meta.url),{chromium}=require(process.env.PLAYWRIGHT_MODULE);
+          const directory='artifacts/live-retirement';mkdirSync(directory,{recursive:true});const results=[];
+          const urls=['https://turboism.dev/','https://turboism.dev/sponsor','https://turboism.dev/docs/en','https://turboism.dev/sdk/index.html','https://turboism.dev/plugins','https://turboism.dev/thanks','https://plugin.turboism.dev/plugins','https://thanks.turboism.dev/thanks'];
+          for(const url of urls){const r=await fetch(url,{signal:AbortSignal.timeout(45000)}),html=await r.text();const record={url,status:r.status,brand:html.includes('data-turboism-brand="1.2.0"'),sponsor:html.includes('https://turboism.dev/sponsor'),chat:html.includes('https://chat.turboism.dev')};results.push(record);assert.ok(r.ok,url);assert.ok(record.brand&&record.sponsor&&!record.chat,JSON.stringify(record));}
+          for(const path of ['/chat','/chat/old','/api/chat','/api/chat/old'])for(const method of ['GET','POST']){const url='https://turboism.dev'+path,r=await fetch(url,{method,signal:AbortSignal.timeout(30000)});results.push({url,method,status:r.status});assert.equal(r.status,410);assert.match(r.headers.get('x-robots-tag'),/noindex/);}
+          for(const url of ['https://chat.turboism.dev/','https://chat.turboism.dev/api/chat','https://chat.turboism.dev/api/models','https://cubism-chatbot.vercel.app/']){const r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(30000)});results.push({url,status:r.status});assert.ok([401,403,404,410,503].includes(r.status),url);}
+          // Tutorial remains on its existing Worker until its owner provides Cloudflare credentials.
+          const tutorial=await fetch('https://turboism.dev/learn',{signal:AbortSignal.timeout(30000)});const html=await tutorial.text();results.push({url:'https://turboism.dev/learn',status:tutorial.status,brand:html.match(/data-turboism-brand="([^"]+)"/)?.[1]??null,chatLink:html.includes('https://chat.turboism.dev'),publicationPending:true});
+          const browser=await chromium.launch({headless:true});
+          try{const context=await browser.newContext({reducedMotion:'reduce'});const page=await context.newPage();await page.goto('https://turboism.dev/sponsor',{waitUntil:'domcontentloaded'});const header=page.locator('header.tb-header');await header.waitFor();for(const width of [1440,375]){await page.setViewportSize({width,height:900});for(const locale of ['en','zh','ja']){if(width<1200)await header.locator('summary').click();const group=header.locator(width<1200?'.tb-menu-panel .tb-locale':'.tb-header-row > .tb-language .tb-locale');await group.locator(`button[lang="${locale==='zh'?'zh-CN':locale}"]`).click();await page.waitForFunction(locale=>document.documentElement.lang===(locale==='zh'?'zh-CN':locale),locale);if(width<1200)await header.locator('summary').click();await page.evaluate(()=>document.fonts.ready);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);assert.equal(await page.locator('a[href="https://ifdian.net/a/raintrap341"]').count(),1);assert.equal(await header.locator('a[href*="chat.turboism.dev"]').count(),0);await page.screenshot({path:`${directory}/sponsor-${locale}-${width}.png`,fullPage:true});results.push({page:'sponsor',locale,width,passed:true});}}}finally{await browser.close();}
+          writeFileSync(directory+'/report.json',JSON.stringify({checkedAt:new Date().toISOString(),results},null,2));console.log(JSON.stringify(results,null,2));
+          JS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: live-sponsor-retirement-checks
+          path: artifacts/live-retirement
