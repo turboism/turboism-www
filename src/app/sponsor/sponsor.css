@@ -1,0 +1,17 @@
+.sponsor-site{min-height:100svh;display:flex;flex-direction:column;background:var(--tb-paper)}
+.sponsor-main{flex:1;display:grid;place-items:center;min-height:650px;padding:150px 28px 90px}
+.sponsor-copy{text-align:center;width:min(900px,100%)}
+.sponsor-eyebrow{font-size:10px;letter-spacing:.2em;color:var(--tb-violet);margin:0 0 34px}
+.sponsor-copy h1{font-family:var(--tb-display);font-size:clamp(44px,6.7vw,98px);font-weight:400;line-height:1.18;letter-spacing:-.055em;color:var(--tb-violet);margin:0}
+.sponsor-copy h1 span{position:relative;isolation:isolate;display:inline-block}
+.sponsor-copy h1 span::before{content:"";position:absolute;z-index:-1;bottom:.06em;left:.04em;right:0;height:.22em;transform:rotate(-2deg);background:var(--tb-yellow)}
+.sponsor-lead{font-size:18px;color:var(--tb-ink);margin:32px 0 12px}
+.sponsor-description{font-size:14px;line-height:1.8;color:var(--tb-muted);margin:0}
+.sponsor-actions{display:flex;justify-content:center;gap:16px;flex-wrap:wrap;margin:34px 0 19px}
+.sponsor-actions a{display:inline-flex;align-items:center;justify-content:center;gap:22px;min-height:49px;padding:12px 24px;border:1px solid var(--tb-border);border-radius:5px;color:var(--tb-violet);font-size:13px;text-decoration:none}
+.sponsor-actions a:hover{background:var(--tb-soft)}
+.sponsor-actions .sponsor-primary{background:var(--tb-violet);border-color:var(--tb-violet);color:white}
+.sponsor-actions .sponsor-primary:hover{background:var(--tb-deep)}
+.sponsor-note{font-size:11px;color:var(--tb-muted);line-height:1.8}
+.sponsor-more{border-top:1px solid var(--tb-border);padding-top:24px;margin:50px auto 0;max-width:600px;color:var(--tb-muted);font-size:12px;line-height:1.9}
+@media(max-width:700px){.sponsor-main{padding:145px 22px 70px;min-height:730px}.sponsor-copy h1{font-size:clamp(35px,8.6vw,58px)}.sponsor-lead{font-size:16px;line-height:1.7}.sponsor-description{font-size:13px}.sponsor-actions{gap:10px}.sponsor-actions a{font-size:12px;padding:12px 17px;gap:12px}.sponsor-note{max-width:290px;margin-inline:auto}}
