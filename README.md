@@ -13,7 +13,6 @@ Canonical public routes:
 
 Independent services remain on subdomains:
 
-- Chat: <https://chat.turboism.dev>
 - Release delivery: <https://updates.turboism.dev>
 
 ## Stack

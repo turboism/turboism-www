@@ -8,6 +8,5 @@ export const siteConfig = {
     docs: "/docs",
     plugins: "/plugins",
     learn: "/learn",
-    chat: "https://chat.turboism.dev",
   },
 };
