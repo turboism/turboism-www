@@ -90,34 +90,13 @@
       font-size: 0.875rem;
       color: var(--muted);
     }
-    .chat-link {
-      position: fixed;
-      top: 1.5rem;
-      right: 1.5rem;
-      color: var(--fg);
-      font-size: 0.9375rem;
-      font-weight: 500;
-      text-decoration: none;
-      padding: 0.5rem;
-      transition: opacity 0.2s;
-      z-index: 50;
-    }
-    .chat-link:hover { opacity: 0.75; }
     .hidden { display: none !important; }
     @media (prefers-reduced-motion: reduce) {
       * { animation: none !important; }
     }
-    @media (max-width: 640px) {
-      .chat-link {
-        top: 1rem;
-        right: 1rem;
-      }
-    }
   </style>
 </head>
 <body>
-  <a class="chat-link" href="https://chat.turboism.dev/" target="_blank" rel="noopener noreferrer">Chat</a>
-
   <div class="badge">Preview</div>
   <h1>Turboism</h1>
   <p>
