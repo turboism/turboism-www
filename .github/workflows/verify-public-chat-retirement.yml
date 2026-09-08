@@ -1,0 +1,78 @@
+name: Verify public chat retirement
+on:
+  push:
+    branches: [ops/remove-chat-navigation]
+    paths: [.github/workflows/verify-public-chat-retirement.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - name: Install browser tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa" playwright@1.61.1
+          "$RUNNER_TEMP/qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify public pages and retired HTTP endpoints without authentication
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/qa/node_modules/playwright
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createRequire} from 'node:module';
+          import {mkdirSync,writeFileSync} from 'node:fs';
+          const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE);
+          const expected=['https://turboism.dev/','https://turboism.dev/docs','https://turboism.dev/sdk/index.html','https://turboism.dev/plugins','https://turboism.dev/learn','https://turboism.dev/sponsor','https://turboism.dev/thanks','https://turboism.dev/download'];
+          const report={checkedAt:new Date().toISOString(),sites:[],retired:[],pending:[]};
+          const out='artifacts/retirement';mkdirSync(out,{recursive:true});
+          const browser=await chromium.launch({headless:true});
+          try {
+            for(const [name,path] of [['home','/'],['docs','/docs/zh'],['sdk','/sdk/index.html'],['plugins','/plugins'],['thanks','/thanks'],['sponsor','/sponsor'],['download','/download']]){
+              const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+              const r=await page.goto('https://turboism.dev'+path,{waitUntil:'domcontentloaded',timeout:60000});
+              assert.ok(r?.ok(),`${name} HTTP ${r?.status()}`);
+              const h=page.locator('header.tb-header');await h.waitFor({state:'visible',timeout:30000});
+              await page.evaluate(()=>document.fonts.ready);
+              assert.equal(await h.count(),1,name);
+              const hrefs=await h.locator('.tb-header-row > .tb-nav a').evaluateAll(nodes=>nodes.map(a=>a.href));
+              assert.deepEqual(hrefs,expected,name);
+              assert.equal(await page.locator('a[href*="chat.turboism.dev"]').count(),0,name);
+              for(const width of [1440,375]){
+                await page.setViewportSize({width,height:900});
+                if(width===375){await h.locator('summary').click();assert.deepEqual(await h.locator('.tb-menu-panel .tb-nav a').evaluateAll(nodes=>nodes.map(a=>a.href)),expected);await h.locator('summary').click();}
+                assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${name} overflow`);
+                await page.screenshot({path:`${out}/${name}-${width}.png`,fullPage:false});
+              }
+              report.sites.push({name,url:page.url(),status:r.status(),navigation:hrefs,chatLinks:0,viewports:[1440,375]});
+              console.log(`${name}: live navigation is chat-free on desktop and mobile`);await page.close();
+            }
+            for(const host of ['chat.turboism.dev','cubism-chatbot.vercel.app','cubism-chatbot-kivils-projects-df430c63.vercel.app']){
+              for(const path of (host==='chat.turboism.dev'?['/','/api/chat','/api/models']:['/'])){
+                const r=await fetch(`https://${host}${path}`,{redirect:'manual',signal:AbortSignal.timeout(20000)});
+                assert.ok([401,403,404,410,503].includes(r.status),`${host}${path}: ${r.status}`);await r.body?.cancel();
+                report.retired.push({host,path,status:r.status});
+              }
+            }
+            for(const path of ['/chat','/chat/example','/api/chat','/api/chat/example']){
+              for(const method of ['GET','POST']){
+                const r=await fetch('https://turboism.dev'+path,{method,redirect:'manual',signal:AbortSignal.timeout(20000)});
+                assert.equal(r.status,410,`${method} ${path}`);await r.body?.cancel();report.retired.push({host:'turboism.dev',path,method,status:r.status});
+              }
+            }
+            const learn=await browser.newPage();
+            const r=await learn.goto('https://turboism.dev/learn',{waitUntil:'domcontentloaded',timeout:60000});
+            const chatLinks=await learn.locator('a[href*="chat.turboism.dev"]').count();
+            report.pending.push({name:'learn',status:r?.status(),chatLinks,reason:'Cloudflare deployment credentials must be configured; do not count this as a verified deployment'});
+            console.log('Tutorial deployment remains separately pending Cloudflare configuration.');
+            console.log(JSON.stringify(report));
+          }finally{await browser.close();writeFileSync(`${out}/report.json`,JSON.stringify(report,null,2));}
+          JS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: live-chat-retirement-verification
+          path: artifacts/retirement
