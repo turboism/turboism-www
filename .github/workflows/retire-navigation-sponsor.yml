@@ -1,0 +1,150 @@
+name: Verify retired chat and integrated sponsor
+on:
+  push:
+    branches: [chore/retire-chat-sponsor-20260909]
+    paths: [.github/workflows/retire-navigation-sponsor.yml]
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: chore/retire-chat-sponsor-20260909
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - name: Regression test first, then apply the approved changes
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, subprocess
+          brand=Path('src/brand')
+          test=brand/'retirement.test.mjs'
+          test.write_text('''import test from 'node:test';
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          test('chat is absent and sponsorship is a route of www',()=>{
+            const nav=JSON.parse(readFileSync(new URL('navigation.json',import.meta.url),'utf8'));
+            assert.deepEqual(nav.links.map(([key])=>key),['home','docs','sdk','plugins','learn','sponsor','thanks','download']);
+            assert.equal(nav.links.find(([key])=>key==='sponsor')[1],'https://turboism.dev/sponsor');
+            assert.ok(!JSON.stringify(nav).includes('chat.turboism.dev'));
+            for(const locale of ['en','zh','ja']){assert.ok(nav.labels[locale].sponsor);assert.ok(!('chat' in nav.labels[locale]));}
+          });
+          ''')
+          before=subprocess.run(['node','--test',str(test)])
+          assert before.returncode!=0, 'Expected the retirement regression to reproduce before applying changes'
+          navfile=brand/'navigation.json';nav=json.loads(navfile.read_text());nav['version']='1.2.0'
+          nav['links']=[x for x in nav['links'] if x[0]!='chat']
+          nav['links'].insert(next(i for i,x in enumerate(nav['links']) if x[0]=='thanks'),['sponsor','https://turboism.dev/sponsor'])
+          for locale,label in [('en','Sponsor'),('zh','赞助'),('ja','支援')]:nav['labels'][locale].pop('chat',None);nav['labels'][locale]['sponsor']=label
+          navfile.write_text(json.dumps(nav,ensure_ascii=False,indent=2)+'\n')
+          p=brand/'shell.tsx';p.write_text(p.read_text().replace("| 'chat'", "| 'sponsor'"))
+          p=brand/'brand.test.mjs';p.write_text(p.read_text().replace("'learn','chat','thanks'","'learn','sponsor','thanks'"))
+          p=brand/'verify-browser.mjs';p.write_text(p.read_text().replace("waitUntil:'networkidle'","waitUntil:'domcontentloaded'"))
+          p=Path('src/data/site.ts');p.write_text(p.read_text().replace('chat: "https://chat.turboism.dev"','sponsor: "/sponsor"'))
+          p=Path('src/components/site-header.tsx');p.write_text(p.read_text().replace("pathname === '/download' ? 'download' : 'home'","pathname === '/sponsor' ? 'sponsor' : pathname === '/download' ? 'download' : 'home'"))
+          # Replace the obsolete publishing entry point with a no-op. Never unpause the retired service.
+          Path('.github/workflows/publish-shared-chat.yml').write_text('''name: Chat publishing retired
+          on:
+            workflow_dispatch:
+          permissions:
+            contents: read
+          jobs:
+            retired:
+              runs-on: ubuntu-24.04
+              steps:
+                - run: echo 'Chat has been retired by its owner. No deployment will be created.'
+          ''')
+          route='''const gone = () => new Response('Turboism Chat has been retired', {status: 410, headers: {'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow'}});
+          export const GET = gone;
+          export const POST = gone;
+          export const PUT = gone;
+          export const PATCH = gone;
+          export const DELETE = gone;
+          export const OPTIONS = gone;
+          export const HEAD = gone;
+          '''
+          for location in ['src/app/chat/[[...path]]/route.ts','src/app/api/chat/[[...path]]/route.ts']:
+            p=Path(location);p.parent.mkdir(parents=True,exist_ok=True);p.write_text(route)
+          p=Path('src/app/sponsor/page.tsx');p.parent.mkdir(parents=True,exist_ok=True)
+          p.write_text('''import type { Metadata } from 'next';
+          import { SponsorPage } from '@/components/sponsor-page';
+          export const metadata: Metadata = {title: 'Sponsor · Turboism', description: 'Support the development of Turboism', alternates: {canonical: '/sponsor'}};
+          export default function Page(){return <SponsorPage/>;}
+          ''')
+          Path('src/components/sponsor-page.tsx').write_text('''"use client";
+          import { useSyncExternalStore } from 'react';
+          import { SiteHeader } from '@/components/site-header';
+          import { SiteFooter } from '@/components/site-footer';
+          import { DEFAULT_LANGUAGE, type Language, persistLanguage, readStoredLanguage } from '@/lib/i18n';
+          import styles from './sponsor-page.module.css';
+          const copy = {
+            zh: {eyebrow:'MADE POSSIBLE BY YOU',first:'让创作',mark:'继续',end:'',lead:'喜欢 Turboism，也可以支持它继续生长',body:'每一份支持，都让这个项目多一点继续打磨的空间',button:'通过爱发电支持',note:'自愿支持，金额由你决定',thanks:'看看一起走来的人',other:'不止一种支持方式',contribute:'报告问题、分享想法，或贡献代码，同样珍贵',github:'前往 GitHub',footer:'感谢你，让更多可能慢慢发生'},
+            en: {eyebrow:'MADE POSSIBLE BY YOU',first:'Keep ',mark:'creating',end:'.',lead:'Enjoy Turboism? Help it keep growing',body:'Every contribution gives this project a little more room to improve',button:'Support on Afdian',note:'Voluntary support, at an amount you choose',thanks:'Meet the people behind it',other:'More than one way to help',contribute:'Report a bug, share an idea, or contribute code. It all matters',github:'Visit GitHub',footer:'Thank you for making more possibilities possible'},
+            ja: {eyebrow:'MADE POSSIBLE BY YOU',first:'創作を',mark:'これからも',end:'',lead:'Turboism の成長を、一緒に支えませんか',body:'一つひとつの応援が、プロジェクトを磨く時間につながります',button:'愛発電で支援する',note:'支援は任意です。金額はご自身で選べます',thanks:'支えてくださる皆さんへ',other:'支援のかたちは、ひとつではありません',contribute:'不具合の報告、アイデアの共有、コードの貢献も大切な支援です',github:'GitHub へ',footer:'新しい可能性を支えてくれて、ありがとうございます'}
+          };
+          function subscribe(callback:()=>void){window.addEventListener('turboism:language',callback);window.addEventListener('storage',callback);return()=>{window.removeEventListener('turboism:language',callback);window.removeEventListener('storage',callback);};}
+          const snapshot=()=>readStoredLanguage()??DEFAULT_LANGUAGE;
+          const serverSnapshot=()=>DEFAULT_LANGUAGE;
+          export function SponsorPage(){
+            const lang=useSyncExternalStore(subscribe,snapshot,serverSnapshot),text=copy[lang];
+            function changeLanguage(next:Language){persistLanguage(next);window.dispatchEvent(new Event('turboism:language'));}
+            return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
+              <section className={styles.hero} aria-labelledby="sponsor-title"><p className={styles.eyebrow}>{text.eyebrow}</p><h1 id="sponsor-title">{text.first}<em>{text.mark}</em>{text.end}</h1>
+                <p className={styles.lead}>{text.lead}</p><p className={styles.body}>{text.body}</p>
+                <a className={styles.primary} href="https://ifdian.net/a/raintrap341" target="_blank" rel="noopener noreferrer">{text.button}<span aria-hidden="true">↗</span></a>
+                <p className={styles.note}>{text.note}</p><a className={styles.link} href="/thanks">{text.thanks} <span aria-hidden="true">→</span></a>
+              </section><section className={styles.more} aria-labelledby="other-support"><h2 id="other-support">{text.other}</h2><p>{text.contribute}</p><a className={styles.link} href="https://github.com/turboism/Turboism" target="_blank" rel="noopener noreferrer">{text.github} ↗</a></section><p className={styles.closing}>{text.footer}</p>
+            </main><SiteFooter/></div>;
+          }
+          ''')
+          Path('src/components/sponsor-page.module.css').write_text('''.site{min-height:100svh;display:flex;flex-direction:column;background:var(--tb-paper)}
+          .main{flex:1;padding:150px 24px 48px;color:var(--tb-ink)}
+          .hero{max-width:900px;margin:auto;text-align:center}.eyebrow{color:var(--tb-violet);letter-spacing:.2em;font-size:10px;margin:0 0 34px}
+          .hero h1{font:400 clamp(52px,7.5vw,102px)/1.25 var(--tb-display);letter-spacing:-.04em;color:var(--tb-violet);margin:0 0 28px;text-wrap:balance}
+          .hero em{font-style:normal;position:relative;isolation:isolate;white-space:nowrap}.hero em::before{content:'';position:absolute;z-index:-1;left:0;right:-.04em;bottom:.03em;height:.24em;background:var(--tb-yellow);transform:rotate(-2deg)}
+          :global(html:lang(en)) .hero em{font-style:italic}.lead{font-size:17px;margin:0 0 14px;text-wrap:balance}.body{font-size:13px;line-height:1.9;color:var(--tb-muted);margin:0 auto;max-width:520px}
+          .primary{display:inline-flex;justify-content:center;align-items:center;gap:32px;background:var(--tb-violet);color:white!important;padding:15px 26px;margin:32px 0 0;min-height:50px;border-radius:5px;font-size:13px;text-decoration:none!important}.primary:hover{background:var(--tb-deep)}
+          .note{font-size:11px;color:var(--tb-muted);margin:14px 0 26px}.link{font-size:12px;color:var(--tb-violet);text-decoration:none}.link:hover{text-decoration:underline;text-underline-offset:5px}
+          .more{max-width:600px;margin:62px auto 0;padding-top:28px;border-top:1px solid var(--tb-border);text-align:center}.more h2{font-size:16px;font-weight:500;margin:0 0 12px}.more p{font-size:12px;line-height:1.9;color:var(--tb-muted);margin:0 0 18px}.closing{text-align:center;color:var(--tb-muted);font-size:11px;margin:44px 0 0}
+          @media(max-width:700px){.main{padding:132px 22px 32px}.hero h1{font-size:clamp(40px,10vw,65px)}.lead{font-size:15px;line-height:1.8}.body{font-size:12px}.more{margin-top:44px}.more h2{font-size:15px}}
+          ''')
+          subprocess.run(['node','--test',str(test)],check=True)
+          subprocess.run(['git','diff','--check'],check=True)
+          PY
+      - run: npm ci
+      - run: node --test src/brand/brand.test.mjs src/brand/retirement.test.mjs
+      - run: npm run release:check
+      - run: npm run build
+      - name: Browser verification
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/brand-qa/node_modules/playwright
+          BRAND_ROUTE: /sponsor
+          BRAND_SITE: sponsor
+        run: |
+          npm install --prefix "$RUNNER_TEMP/brand-qa" playwright@1.61.1
+          "$RUNNER_TEMP/brand-qa/node_modules/.bin/playwright" install --with-deps chromium
+          npm run start > "$RUNNER_TEMP/site.log" 2>&1 &
+          node src/brand/verify-browser.mjs
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          for(const path of ['/chat','/chat/old-session','/api/chat','/api/chat/old-session'])for(const method of ['GET','POST']){const r=await fetch('http://127.0.0.1:3000'+path,{method});assert.equal(r.status,410,path);assert.match(r.headers.get('x-robots-tag'),/noindex/);}
+          const response=await fetch('http://127.0.0.1:3000/sponsor');const html=await response.text();assert.equal(response.status,200);assert.ok(html.includes('https://ifdian.net/a/raintrap341'));assert.ok(!html.includes('chat.turboism.dev'));
+          console.log('Sponsor page and all retired chat route/method checks passed');
+          JS
+          node scripts/verify-violet-browser.mjs
+          node scripts/verify-violet-typography.mjs
+      - name: Push the tested changes to the review branch only
+        run: |
+          git add src/brand src/app/sponsor src/app/chat src/app/api/chat src/components/site-header.tsx src/components/sponsor-page.tsx src/components/sponsor-page.module.css src/data/site.ts .github/workflows/publish-shared-chat.yml
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: integrate sponsorship into www and retire chat navigation and routes'
+          git rev-parse HEAD > artifacts/brand/tested-commit.txt
+          git push origin HEAD:refs/heads/chore/retire-chat-sponsor-20260909
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: sponsor-retirement-checks
+          path: artifacts
