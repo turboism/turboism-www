@@ -10,8 +10,10 @@ if (authenticated) assert.ok(process.env.VERCEL_TOKEN, 'VERCEL_TOKEN is required
 async function read(path) {
   assert.ok(path.startsWith('/') && !path.startsWith('//'), 'Only same-origin paths may be checked');
   if (authenticated) {
-    // Official CLI authentication preserves the deployment's existing protection.
-    return execFileSync('vercel', ['curl', path, '--deployment', origin.origin, '--token', process.env.VERCEL_TOKEN,
+    // The CLI reads VERCEL_TOKEN from its inherited environment. Its curl
+    // passthrough forwards --token to system curl, which rejects the flag.
+    // Keep credentials out of argv and preserve deployment protection.
+    return execFileSync('vercel', ['curl', path, '--deployment', origin.origin,
       '--', '--fail', '--silent', '--show-error', '--max-time', '45'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 60000 });
   }
   const response = await fetch(new URL(path, origin), { signal: AbortSignal.timeout(45000), cache: 'no-store' });
