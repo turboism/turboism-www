@@ -9,7 +9,7 @@ export const capabilities = {
 } satisfies Record<BrandLocale, string[]>;
 const copy = {
   en: { title: ['Just ', 'create', '.'], lead: 'A little more possibility for Live2D Cubism.', description: ['Tools, plugins, and automation.', 'Less repetition. More time for what you love.'], download: 'Get Turboism', docs: 'Read the docs', help: 'Drag capabilities to move them. Arrow keys move a focused word; Home resets it. Escape pauses or resumes ambient motion.', move: 'Move', field: 'Capabilities' },
-  zh: { title: ['专注', '创作', '。'], lead: '为 Live2D Cubism，多添一点可能。', description: ['工具、插件与自动化。', '少一点重复，把时间留给真正喜欢的事。'], download: '下载 Turboism', docs: '阅读文档', help: '拖动能力词改变位置；方向键移动，Home 归位，Escape 暂停或继续漂浮。', move: '移动', field: '能力' },
+  zh: { title: ['专注', '创作', '。'], lead: '为 Live2D Cubism，多添一点可能', description: ['工具、插件与自动化', '少一点重复，把时间留给真正喜欢的事'], download: '下载 Turboism', docs: '阅读文档', help: '拖动能力词改变位置；方向键移动，Home 归位，Escape 暂停或继续漂浮。', move: '移动', field: '能力' },
   ja: { title: ['創作に', '集中', '。'], lead: 'Live2D Cubism に、もう少しの可能性を。', description: ['ツール、プラグイン、そして自動化。', '繰り返しを減らし、好きなことに時間を。'], download: 'Turboism を入手', docs: 'ドキュメント', help: 'ドラッグまたは矢印キーで移動。Home で戻し、Escape で動きを切り替えます。', move: '移動', field: '機能' },
 };
 function place(button: HTMLButtonElement, x: number, y: number) {
