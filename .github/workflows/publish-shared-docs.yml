@@ -33,9 +33,9 @@ jobs:
         run: |
           set -euo pipefail
           git init docs
-          git -C docs fetch --depth=1 https://github.com/turboism/turboism-docs.git bbd166bcb2e494ab386466d0538d4976c8a3b52b
+          git -C docs fetch --depth=1 https://github.com/turboism/turboism-docs.git e2077ed0b0f01490b8828a3e523a01530c55823c
           git -C docs checkout --detach FETCH_HEAD
-          test "$(git -C docs rev-parse HEAD)" = bbd166bcb2e494ab386466d0538d4976c8a3b52b
+          test "$(git -C docs rev-parse HEAD)" = e2077ed0b0f01490b8828a3e523a01530c55823c
       - name: Check and build the existing docs project
         working-directory: docs
         run: |
@@ -70,10 +70,10 @@ jobs:
           const previous=await current();let staged=null,promoting=false;
           async function verify(origin,authenticated){
            const read=async path=>{if(authenticated)return cli(['curl',path,'--deployment',origin,'--','--fail','--silent','--show-error','--max-time','45'],true);const res=await fetch(new URL(path,origin),{cache:'no-store',signal:AbortSignal.timeout(45000)});assert.ok(res.ok,`${path}: HTTP ${res.status}`);assert.equal(new URL(res.url).origin,origin);return res.text();};
-           for(const lang of ['en','zh','ja']){const html=await read(`/docs/${lang}`);assert.ok(html.includes('data-turboism-brand="1.1.0"'));assert.ok(html.includes('https://turboism.dev/thanks'));assert.ok(html.includes('Turboism Discord'));}
-           const sdk=await read(authenticated?'/docs/sdk/index.html':'/sdk/index.html');assert.ok(sdk.includes('data-turboism-brand="1.1.0"'));assert.ok(sdk.includes('turboism-fonts.css'));assert.ok(sdk.includes('https://chat.turboism.dev'));
+           for(const lang of ['en','zh','ja']){const html=await read(`/docs/${lang}`);assert.ok(html.includes('data-turboism-brand="1.2.0"'));assert.ok(html.includes('https://turboism.dev/thanks'));assert.ok(html.includes('Turboism Discord'));assert.ok(html.includes('https://turboism.dev/sponsor'));assert.ok(!html.includes('https://chat.turboism.dev'));}
+           const sdk=await read(authenticated?'/docs/sdk/index.html':'/sdk/index.html');assert.ok(sdk.includes('data-turboism-brand="1.2.0"'));assert.ok(sdk.includes('turboism-fonts.css'));assert.ok(sdk.includes('https://turboism.dev/sponsor'));assert.ok(!sdk.includes('https://chat.turboism.dev'));
            const fonts=await read(authenticated?'/docs/sdk/turboism-fonts.css':'/sdk/turboism-fonts.css');assert.ok(fonts.includes('@font-face'));assert.ok(fonts.includes('--font-violet-zh'));assert.match(fonts,/--font-sans:[^;}]*Geist/i);
-           console.log(`Verified all docs locales, SDK navigation and generated webfont definitions at ${origin}`);
+           console.log(`Verified chat-free navigation, sponsor entry, all docs locales and SDK webfonts at ${origin}`);
           }
           try{
            staged=cli(['deploy','--prebuilt','--prod','--skip-domain','--yes'],true).trim();const url=new URL(staged);assert.equal(url.protocol,'https:');assert.ok(url.hostname.endsWith('.vercel.app'));
@@ -81,7 +81,7 @@ jobs:
            assert.equal((await current()).id,previous.id,'Another production deployment occurred; do not overwrite it');
            promoting=true;cli(['promote',staged,'--yes']);
            await verify('https://turboism.dev',false);
-           writeFileSync('artifacts/brand/deployment.json',JSON.stringify({project,source:'bbd166bcb2e494ab386466d0538d4976c8a3b52b',staged,previous:previous.id,verified:true},null,2));
+           writeFileSync('artifacts/brand/deployment.json',JSON.stringify({project,source:'e2077ed0b0f01490b8828a3e523a01530c55823c',staged,previous:previous.id,verified:true},null,2));
           }catch(error){
            if(promoting&&staged){const actual=await current();if(actual.url===new URL(staged).hostname)cli(['rollback',previous.id,'--yes']);}
            throw error;
