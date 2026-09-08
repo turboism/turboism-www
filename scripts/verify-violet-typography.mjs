@@ -29,8 +29,19 @@ try {
       if (width < 1200) await page.locator('.tb-menu summary').click();
       await page.waitForFunction(value => document.querySelector('.violet-home')?.getAttribute('lang') === value, locale === 'zh' ? 'zh-CN' : locale);
       await page.evaluate(() => document.fonts.ready);
+      if (locale === 'zh') {
+        check(`${width}: Chinese lead has no terminal full stop`, await page.locator('.vh-lead').innerText(), '为 Live2D Cubism，多添一点可能');
+        check(`${width}: Chinese description has no terminal full stops`, await page.locator('.vh-description').innerText(), '工具、插件与自动化\n少一点重复，把时间留给真正喜欢的事');
+        check(`${width}: headline punctuation is preserved`, await page.locator('#violet-heading').innerText(), '专注创作。');
+      }
       const first = page.locator('.vh-word').first();
       await first.focus();
+      // Keyboard input must precede sampling :focus-visible. Merely calling
+      // focus() after a pointer interaction can hide the original rectangle.
+      await first.press('ArrowRight');
+      check(`${locale}/${width}: keyboard movement retained`, await first.getAttribute('data-x'), '12');
+      await first.press('Home');
+      check(`${locale}/${width}: Home reset retained`, await first.getAttribute('data-x'), '0');
       const focused = await first.evaluate(node => {
         const css = getComputedStyle(node), text = getComputedStyle(node.firstElementChild);
         return { border: css.borderTopWidth, outline: css.outlineStyle, shadow: css.boxShadow, decoration: text.textDecorationLine };
@@ -39,10 +50,6 @@ try {
       check(`${locale}/${width}: no capability border`, focused.border, '0px');
       check(`${locale}/${width}: no capability shadow`, focused.shadow, 'none');
       check(`${locale}/${width}: keyboard focus remains visible as underline`, focused.decoration.includes('underline'));
-      await first.press('ArrowRight');
-      check(`${locale}/${width}: keyboard movement retained`, await first.getAttribute('data-x'), '12');
-      await first.press('Home');
-      check(`${locale}/${width}: Home reset retained`, await first.getAttribute('data-x'), '0');
       const root = (await cdp.send('DOM.getDocument')).root.nodeId;
       const heading = (await cdp.send('DOM.querySelector', { nodeId: root, selector: '#violet-heading em' })).nodeId;
       const fonts = (await cdp.send('CSS.getPlatformFontsForNode', { nodeId: heading })).fonts;
@@ -55,7 +62,6 @@ try {
       }
       await page.locator('.vh-primary').focus();
       check(`${locale}/${width}: download link still has keyboard focus outline`, await page.locator('.vh-primary').evaluate(node => getComputedStyle(node).outlineStyle), 'solid');
-      await page.locator('.vh-copy h1').click({ force: true });
       await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); window.scrollTo(0, 0); });
       await page.screenshot({ path: `${directory}/${locale}-${width}.png`, fullPage: true });
       report.push({ locale, width, focused, fonts });
