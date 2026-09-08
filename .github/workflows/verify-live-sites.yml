@@ -1,0 +1,45 @@
+name: Verify published Turboism sites
+on:
+  push:
+    branches: [style/all-sites-20260908]
+    paths: [.github/workflows/verify-live-sites.yml]
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: f3bd06921245d736f896b3025de8b384aaa0c97e
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - name: Install isolated browser runtime
+        run: |
+          npm install --prefix "$RUNNER_TEMP/brand-qa" playwright@1.61.1
+          "$RUNNER_TEMP/brand-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Exercise the public main, docs, SDK, plugins and Thanks routes
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/brand-qa/node_modules/playwright
+          SITE_ORIGIN: https://turboism.dev
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/live
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('src/brand/verify-browser.mjs');s=p.read_text().replace("waitUntil:'networkidle'","waitUntil:'domcontentloaded'").replace("const header=page.locator('header.tb-header');","const header=page.locator('header.tb-header');await header.waitFor({state:'visible'});");p.write_text(s)
+          PY
+          for entry in 'home /' 'docs /docs/en' 'plugins /plugins' 'thanks /thanks'; do
+            read -r site route <<< "$entry"
+            if [ "$site" = docs ]; then export BRAND_SDK_ROUTE=/sdk/index.html; else unset BRAND_SDK_ROUTE; fi
+            BRAND_SITE="$site" BRAND_ROUTE="$route" node src/brand/verify-browser.mjs
+            mv artifacts/brand "artifacts/live/$site"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: public-sites-brand-verification
+          path: artifacts
