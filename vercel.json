@@ -29,6 +29,14 @@
     {
       "source": "/learn/:path+",
       "destination": "https://learn.turboism.dev/learn/:path*?__turboism_gateway=1"
+    },
+    {
+      "source": "/thanks/:path*",
+      "destination": "https://thanks.turboism.dev/thanks/:path*"
+    },
+    {
+      "source": "/thanks",
+      "destination": "https://thanks.turboism.dev/thanks"
     }
   ],
   "redirects": [
@@ -55,16 +63,6 @@
     {
       "source": "/docs/sdk/:path+",
       "destination": "/sdk/:path*",
-      "permanent": true
-    },
-    {
-      "source": "/thanks/:path*",
-      "destination": "https://thanks.turboism.dev/thanks/:path*",
-      "permanent": true
-    },
-    {
-      "source": "/thanks",
-      "destination": "https://thanks.turboism.dev/thanks",
       "permanent": true
     },
     {

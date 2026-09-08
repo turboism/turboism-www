@@ -32,6 +32,14 @@ const nextConfig = {
         source: "/learn/:path+",
         destination: "https://learn.turboism.dev/learn/:path*?__turboism_gateway=1",
       },
+      {
+        source: "/thanks",
+        destination: "https://thanks.turboism.dev/thanks",
+      },
+      {
+        source: "/thanks/:path+",
+        destination: "https://thanks.turboism.dev/thanks/:path*",
+      },
     ];
   },
   async redirects() {
@@ -59,16 +67,6 @@ const nextConfig = {
       {
         source: "/docs/sdk/:path+",
         destination: "/sdk/:path*",
-        permanent: true,
-      },
-      {
-        source: "/thanks",
-        destination: "https://thanks.turboism.dev/thanks",
-        permanent: true,
-      },
-      {
-        source: "/thanks/:path+",
-        destination: "https://thanks.turboism.dev/thanks/:path*",
         permanent: true,
       },
       {

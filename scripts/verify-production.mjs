@@ -48,10 +48,10 @@ async function verifyPublicSite() {
   }
 
   const thanks = await fetchText(`${SITE_ORIGIN}/thanks`);
-  if (thanks.response.url !== "https://thanks.turboism.dev/thanks") {
-    throw new Error("/thanks did not redirect to its canonical subdomain.");
+  if (thanks.response.url !== `${SITE_ORIGIN}/thanks`) {
+    throw new Error("/thanks did not stay on the canonical apex path.");
   }
-  requireIncludes(thanks.text, "Turboism Thanks", "thanks redirect target");
+  requireIncludes(thanks.text, "Turboism Thanks", "thanks proxy target");
 
   const download = await fetchText(`${SITE_ORIGIN}/download`);
   rejectIncludes(download.text, "0.1.0-preview", "retired preview release");

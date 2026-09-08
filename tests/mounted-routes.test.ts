@@ -35,6 +35,14 @@ test("apex routes proxy to matching paths on independent services", async () => 
       source: "/learn/:path+",
       destination: "https://learn.turboism.dev/learn/:path*?__turboism_gateway=1",
     },
+    {
+      source: "/thanks",
+      destination: "https://thanks.turboism.dev/thanks",
+    },
+    {
+      source: "/thanks/:path+",
+      destination: "https://thanks.turboism.dev/thanks/:path*",
+    },
   ]);
 });
 
