@@ -1,0 +1,64 @@
+name: Final public QQ acceptance
+on:
+  push:
+    branches: [verify/qq-production-20260910]
+    paths: [.github/workflows/qq-final-acceptance.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - run: |
+          sudo apt-get install --yes --no-install-recommends fonts-noto-cjk
+          npm install --prefix "$RUNNER_TEMP/qq-qa" playwright@1.61.1
+          "$RUNNER_TEMP/qq-qa/node_modules/.bin/playwright" install chromium
+      - name: Check real production entry points without launching native applications
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/qq-qa/node_modules/playwright
+        run: |
+          mkdir -p artifacts
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';import{createRequire}from'node:module';import{writeFileSync}from'node:fs';
+          const{chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE),browser=await chromium.launch({headless:true});
+          const report={nativeQQTested:false,publicStatus:[],checks:[],failures:[]};
+          for(const url of ['https://api.turboism.dev/health','https://api.turboism.dev/v1/releases/stable.json','https://turboism.dev/','https://turboism.dev/sponsor','https://turboism.dev/download']){try{const r=await fetch(url,{signal:AbortSignal.timeout(20000)}),text=await r.text();report.publicStatus.push({url,status:r.status,qqPresent:text.includes('data-qq-trigger'),...(r.headers.get('content-type')?.includes('application/json')?{body:JSON.parse(text)}:{})});}catch(e){report.publicStatus.push({url,error:String(e)});}}
+          try{for(const route of ['/docs/en','/sdk/index.html','/plugins','/learn','/thanks'])for(const width of [1440,375,320]){
+            const context=await browser.newContext({viewport:{width,height:950},reducedMotion:'reduce',...(width<700?{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1'}:{})});
+            await context.addInitScript(()=>{window.qqCopied='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.qqCopied=text;}}});document.addEventListener('click',e=>{if(e.target.closest?.('[data-qq-trigger],[data-qq-launch]'))e.preventDefault()},true);});
+            const page=await context.newPage();let language='initial';
+            try{
+              await page.goto('https://turboism.dev'+route,{waitUntil:'domcontentloaded',timeout:45000});
+              const header=page.locator('header.tb-header'),trigger=header.locator('[data-qq-trigger]'),panel=header.locator('.tb-qq-panel');await trigger.waitFor();
+              const cdp=await context.newCDPSession(page);let ready=false;
+              for(let i=0;i<100;i++){const{result}=await cdp.send('Runtime.evaluate',{expression:"document.querySelector('[data-qq-trigger]')"});if(result.objectId){const{listeners}=await cdp.send('DOMDebugger.getEventListeners',{objectId:result.objectId});ready=listeners.some(l=>l.type==='click');await cdp.send('Runtime.releaseObject',{objectId:result.objectId});}if(ready)break;await page.waitForTimeout(100);}
+              await cdp.detach();assert.ok(ready,'QQ handlers must attach');await page.evaluate(()=>document.fonts.ready);
+              assert.equal(await header.locator('.tb-socials').evaluate(n=>{const d=[...n.children].find(x=>x.title==='Discord');return !!d?.nextElementSibling?.querySelector('[data-qq-trigger]');}),true);
+              for(language of ['zh','en','ja']){
+                const lang=language==='zh'?'zh-CN':language,desktop=header.locator('.tb-header-row > .tb-language .tb-locale');
+                if(await desktop.isVisible())await desktop.locator('button[lang="'+lang+'"]').click();else{await header.locator('.tb-menu > summary').click();await header.locator('.tb-menu-panel button[lang="'+lang+'"]').click();await header.locator('.tb-menu > summary').click();}
+                const label={zh:'加入 Turboism QQ 群',en:'Join the Turboism QQ group',ja:'Turboism の QQ グループに参加'}[language];
+                await page.waitForFunction(s=>document.querySelector('[data-qq-trigger]')?.getAttribute('aria-label')===s,label,{timeout:10000});
+                await trigger.click();await panel.waitFor({state:'visible'});assert.equal(await panel.locator('[data-qq-number]').textContent(),'726739398');
+                await panel.locator('[data-qq-copy]').click();assert.equal(await page.evaluate(()=>window.qqCopied),'726739398');
+                const bounds=await panel.boundingBox();assert.ok(bounds.x>=0&&bounds.x+bounds.width<=width);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+                await page.screenshot({path:'artifacts/'+route.replace(/[^a-z0-9]/gi,'_')+'-'+language+'-'+width+'.png'});
+                await page.keyboard.press('Escape');assert.ok(await panel.isHidden());assert.ok(await trigger.evaluate(n=>n===document.activeElement));
+                await trigger.click();await panel.locator('[data-qq-close]').click();assert.ok(await panel.isHidden());
+                report.checks.push({route,width,language,qqAfterDiscord:true,group:'726739398',copy:true,close:true,escape:true,layout:true});
+              }
+            }catch(e){report.failures.push({route,width,language,error:String(e),state:await page.evaluate(()=>({docLang:document.documentElement.lang,headerLang:document.querySelector('header.tb-header')?.lang,qqLabel:document.querySelector('[data-qq-trigger]')?.getAttribute('aria-label')})).catch(()=>null)});}
+            finally{await context.close();}
+          }}finally{await browser.close();writeFileSync('artifacts/report.json',JSON.stringify(report,null,2));console.log(JSON.stringify({checks:report.checks.length,failures:report.failures,publicStatus:report.publicStatus},null,2));}
+          assert.equal(report.failures.length,0,'All published subsite QQ checks must pass');
+          JS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: qq-final-public-acceptance
+          path: artifacts
+          retention-days: 7
