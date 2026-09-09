@@ -31,7 +31,8 @@ try{
    assert.equal(geometry.overflow,false,JSON.stringify({width,locale,geometry}));assert.equal(geometry.headingFits,true);assert.deepEqual(geometry.collisions,[]);assert.deepEqual(geometry.outside,[]);
    const first=page.locator('.vh-word').first();await first.focus();await first.press('ArrowRight');assert.equal(await first.getAttribute('data-x'),'12');await first.press('Home');assert.equal(await first.getAttribute('data-x'),'0');
    assert.equal(await page.locator('.vh-primary').getAttribute('href'),'/download');
-   assert.equal(await page.locator('.tb-socials a').count(),2);
+   assert.deepEqual(await page.locator('.tb-socials').evaluate(n=>[...n.children].map(el=>el.querySelector('[data-qq-trigger]')?'QQ':el.getAttribute('title'))),['Discord','QQ','GitHub']);
+   assert.equal(await page.locator('.tb-socials [data-qq-trigger]').count(),1);
    await page.screenshot({path:`artifacts/violet/${locale}-${width}.png`,fullPage:true});
    report.push({locale,width,...geometry});
   }
