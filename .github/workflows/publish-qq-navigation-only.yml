@@ -1,0 +1,98 @@
+name: Publish verified QQ navigation only
+on:
+  push:
+    branches: [verify/qq-live-20260910]
+    paths: [.github/workflows/publish-qq-navigation-only.yml]
+permissions:
+  contents: read
+concurrency:
+  group: turboism-www-vercel-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: production-cutover
+    env:
+      SOURCE_SHA: 2f8eef281f14d5fe5b10549a478d23196274f98c
+      BASE_SHA: 25c32862b24705600cd347c09d70cb358a9b2dec
+      EXPECTED_PRODUCTION: dpl_HVhZeGLQsLkA7U6L3CeqfJ1jPydc
+      VERCEL_ORG_ID: team_KfiQPAOrIG5fPMlTHxbRdahS
+      VERCEL_PROJECT_ID: prj_kZCRRJtgi7O97ptlnkUz1p477o1O
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_TELEMETRY_DISABLED: '1'
+      PLAYWRIGHT_MODULE: ${{ runner.temp }}/qq-qa/node_modules/playwright
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Prove this is only the requested navigation change, not a release/API modification
+        run: |
+          python3 - <<'PY'
+          import os,subprocess
+          expected={'src/brand/qq.mjs','src/brand/qq.d.mts','src/brand/qq.test.mjs','src/brand/shell.tsx','src/brand/verify-qq.mjs','scripts/verify-violet-browser.mjs','.github/workflows/qq-navigation.yml','.github/workflows/deploy-vercel.yml','.github/workflows/publish-shared-docs.yml'}
+          changed=set(subprocess.check_output(['git','diff','--name-only',os.environ['BASE_SHA'],os.environ['SOURCE_SHA']],text=True).splitlines())
+          assert changed and changed <= expected, 'Unexpected source changes: '+str(changed-expected)
+          assert subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()==os.environ['SOURCE_SHA']
+          print('Download application, release validation and API client files are byte-for-byte unchanged from current production')
+          PY
+      - run: npm ci
+      - run: node --test src/brand/brand.test.mjs src/brand/qq.test.mjs tests/downloads/*.test.mjs
+      - run: npm run release:check
+      - name: Build the existing project and install the pinned browser
+        run: |
+          test -n "$VERCEL_TOKEN"
+          npm install --global vercel@59.10.0
+          vercel pull --yes --environment=production
+          vercel build --prod
+          npm install --prefix "$RUNNER_TEMP/qq-qa" playwright@1.61.1
+          "$RUNNER_TEMP/qq-qa/node_modules/.bin/playwright" install chromium
+      - name: Verify all navigation and isolated download success/error behavior
+        env:
+          QQ_ROUTES: /,/sponsor,/download
+        run: |
+          npm start > "$RUNNER_TEMP/site.log" 2>&1 &
+          node scripts/verify-violet-browser.mjs
+          node scripts/verify-violet-typography.mjs
+          node scripts/verify-downloads-offline.mjs
+          node src/brand/verify-qq.mjs
+      - name: Stage, check real dependency state, and promote only the navigation change
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';import{execFileSync}from'node:child_process';import{writeFileSync,mkdirSync}from'node:fs';
+          const cli=(args,capture=false)=>execFileSync('vercel',args,{encoding:'utf8',stdio:capture?['ignore','pipe','inherit']:'inherit',timeout:600000,maxBuffer:16777216});
+          const team=process.env.VERCEL_ORG_ID,project=process.env.VERCEL_PROJECT_ID;
+          async function current(){const r=await fetch(`https://api.vercel.com/v13/deployments/turboism.dev?teamId=${team}`,{headers:{Authorization:`Bearer ${process.env.VERCEL_TOKEN}`},signal:AbortSignal.timeout(30000)});assert.ok(r.ok);const d=await r.json();assert.equal(d.projectId??d.project?.id,project);return d;}
+          const previous=await current();assert.equal(previous.id,process.env.EXPECTED_PRODUCTION,'Another deployment changed production');assert.equal(previous.meta?.githubCommitSha,process.env.BASE_SHA);
+          const report={scope:'QQ navigation only; unchanged download/API code',source:process.env.SOURCE_SHA,previous:previous.id,api:[]};let staged,promoting=false;
+          async function verify(origin,authenticated){
+            const read=async path=>{if(authenticated)return cli(['curl',path,'--deployment',origin,'--','--fail','--silent','--show-error','--max-time','45'],true);const r=await fetch(new URL(path,origin),{cache:'no-store',signal:AbortSignal.timeout(45000)});assert.ok(r.ok);return r.text();};
+            for(const path of ['/','/sponsor','/download']){const html=await read(path);assert.ok(html.includes('data-qq-trigger')&&html.includes('726739398'));assert.ok(html.includes('Turboism Discord'));assert.ok(!html.includes('https://chat.turboism.dev'));}
+            for(const channel of ['stable','beta','nightly']){
+              const response=await fetch(`https://api.turboism.dev/v1/releases/${channel}.json`,{cache:'no-store',signal:AbortSignal.timeout(30000)});assert.match(response.headers.get('content-type'),/application\/json/);const d=await response.json();assert.equal(d.schemaVersion,1);assert.equal(d.channel,channel);
+              if(response.status===503){assert.equal(d.status,'unavailable');assert.equal(d.release,null);assert.equal(d.error.code,'SYNC_UNAVAILABLE');const html=await read(`/download?channel=${channel}`);assert.ok(html.includes('data-release-status="unavailable"'));assert.ok(!html.includes('Browser-only fixture'));assert.ok(html.includes('https://github.com/turboism/Turboism/releases'));console.log(`::warning::Existing ${channel} API synchronization outage remains; the unchanged download page correctly reports unavailable`);}
+              else{assert.equal(response.status,200);assert.ok(['ready','not_published'].includes(d.status));}
+              report.api.push({origin,channel,http:response.status,status:d.status,version:d.release?.version??null});
+            }
+          }
+          try{
+            staged=cli(['deploy','--prebuilt','--prod','--skip-domain','--yes'],true).trim();assert.ok(new URL(staged).hostname.endsWith('.vercel.app'));
+            await verify(staged,true);assert.equal((await current()).id,previous.id);promoting=true;cli(['promote',staged,'--yes']);
+            for(let attempt=0;attempt<12;attempt++){try{await verify('https://turboism.dev',false);break;}catch(e){if(attempt===11)throw e;await new Promise(r=>setTimeout(r,10000));}}
+            execFileSync(process.execPath,['src/brand/verify-qq.mjs'],{stdio:'inherit',timeout:240000,env:{...process.env,QQ_ORIGIN:'https://turboism.dev',QQ_ROUTES:'/,/sponsor,/download',QQ_SITE:'www-live'}});
+            report.staged=staged;report.navigationVerified=true;
+          }catch(error){if(promoting&&staged&&(await current()).url===new URL(staged).hostname)cli(['rollback',previous.id,'--yes']);throw error;}
+          finally{mkdirSync('artifacts/qq',{recursive:true});writeFileSync('artifacts/qq/navigation-deployment.json',JSON.stringify(report,null,2));}
+          JS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: qq-navigation-production-checks
+          path: artifacts
+          retention-days: 7
