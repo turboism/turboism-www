@@ -26,11 +26,12 @@ jobs:
           const results=[];for(const url of urls){try{const r=await fetch(url,{signal:AbortSignal.timeout(25000)});const text=await r.text();const type=r.headers.get('content-type')||'';const row={url,status:r.status,type,qqPresent:text.includes('data-qq-trigger'),...(type.includes('application/json')?{body:JSON.parse(text)}:{title:text.match(/<title>(.*?)<\/title>/)?.[1]})};results.push(row);console.log(JSON.stringify(row));}catch(e){results.push({url,error:String(e)});console.log(JSON.stringify(results.at(-1)));}}
           writeFileSync('artifacts/qq/public-status.json',JSON.stringify(results,null,2));
           JS
-      - name: Install isolated browser tooling
+      - name: Install isolated browser tooling and CJK font fallback
         run: |
+          sudo apt-get install --yes --no-install-recommends fonts-noto-cjk
           npm install --prefix "$RUNNER_TEMP/qq-qa" playwright@1.61.1
           "$RUNNER_TEMP/qq-qa/node_modules/.bin/playwright" install chromium
-      - name: Verify published subsite controls; main cutover is checked separately
+      - name: Verify published subsite controls after public scripts have loaded
         env:
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/qq-qa/node_modules/playwright
           QQ_ORIGIN: https://turboism.dev
@@ -38,6 +39,14 @@ jobs:
           QQ_SITE: public-subsites
         run: |
           git rev-parse HEAD > artifacts/qq/checked-source.txt
+          node --input-type=module <<'JS'
+          import{readFileSync,writeFileSync}from'node:fs';
+          const path='src/brand/verify-qq.mjs';let script=readFileSync(path,'utf8');
+          const before="await page.goto(origin+route,{waitUntil:'domcontentloaded',timeout:60000});";
+          if(!script.includes(before))throw new Error('Unexpected browser test source');
+          script=script.replace(before,"await page.goto(origin+route,{waitUntil:'load',timeout:60000}); await page.waitForLoadState('networkidle'); await page.evaluate(()=>document.fonts.ready);");
+          writeFileSync(path,script);
+          JS
           node src/brand/verify-qq.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
