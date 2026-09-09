@@ -17,21 +17,21 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '22'
-      - name: Read public API and all site HTML without changing any service
+      - name: Record public API and all site HTML without modifying services
         run: |
           mkdir -p artifacts/qq
           node --input-type=module <<'JS'
           import {writeFileSync} from 'node:fs';
-          const urls=['https://api.turboism.dev/health','https://api.turboism.dev/v1/releases/stable.json','https://api.turboism.dev/v1/releases/beta.json','https://api.turboism.dev/v1/releases/nightly.json',...['/','/sponsor','/download','/docs/en','/sdk/index.html','/plugins','/learn','/thanks'].map(p=>'https://turboism.dev'+p)];
-          const results=[];for(const url of urls){try{const r=await fetch(url,{signal:AbortSignal.timeout(25000)});const text=await r.text();const type=r.headers.get('content-type')||'';const row={url,status:r.status,type,qqPresent:text.includes('data-qq-trigger'),...(type.includes('application/json')?{body:JSON.parse(text)}:{title:text.match(/<title>(.*?)<\/title>/)?.[1]})};results.push(row);console.log(JSON.stringify(row));}catch(e){results.push({url,error:String(e)});console.log(JSON.stringify(results.at(-1)));}}
-          writeFileSync('artifacts/qq/public-status.json',JSON.stringify(results,null,2));
+          const urls=['https://api.turboism.dev/health','https://api.turboism.dev/v1/releases/stable.json',...['/','/sponsor','/download','/docs/en','/sdk/index.html','/plugins','/learn','/thanks'].map(p=>'https://turboism.dev'+p)];
+          const results=[];for(const url of urls){try{const r=await fetch(url,{signal:AbortSignal.timeout(25000)});const text=await r.text();const type=r.headers.get('content-type')||'';results.push({url,status:r.status,type,qqPresent:text.includes('data-qq-trigger'),...(type.includes('application/json')?{body:JSON.parse(text)}:{title:text.match(/<title>(.*?)<\/title>/)?.[1]})});}catch(e){results.push({url,error:String(e)});}}
+          writeFileSync('artifacts/qq/public-status.json',JSON.stringify(results,null,2));console.log(JSON.stringify(results,null,2));
           JS
-      - name: Install isolated browser tooling and CJK font fallback
+      - name: Install browser tooling and CJK font fallback
         run: |
           sudo apt-get install --yes --no-install-recommends fonts-noto-cjk
           npm install --prefix "$RUNNER_TEMP/qq-qa" playwright@1.61.1
           "$RUNNER_TEMP/qq-qa/node_modules/.bin/playwright" install chromium
-      - name: Verify published subsite controls after public scripts have loaded
+      - name: Verify published subsite controls after their real handlers attach
         env:
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/qq-qa/node_modules/playwright
           QQ_ORIGIN: https://turboism.dev
@@ -42,9 +42,20 @@ jobs:
           node --input-type=module <<'JS'
           import{readFileSync,writeFileSync}from'node:fs';
           const path='src/brand/verify-qq.mjs';let script=readFileSync(path,'utf8');
-          const before="await page.goto(origin+route,{waitUntil:'domcontentloaded',timeout:60000});";
+          const before="await trigger.waitFor();assert.equal(await trigger.count(),1);";
           if(!script.includes(before))throw new Error('Unexpected browser test source');
-          script=script.replace(before,"await page.goto(origin+route,{waitUntil:'load',timeout:60000}); await page.waitForLoadState('networkidle'); await page.evaluate(()=>document.fonts.ready);");
+          const after=`await trigger.waitFor();assert.equal(await trigger.count(),1);
+          const cdp=await context.newCDPSession(page);
+          for(let attempt=0;attempt<100;attempt++){
+            const {result}=await cdp.send('Runtime.evaluate',{expression:"document.querySelector('[data-qq-trigger]')"});
+            let attached=false;
+            if(result.objectId){const {listeners}=await cdp.send('DOMDebugger.getEventListeners',{objectId:result.objectId});attached=listeners.some(l=>l.type==='click');await cdp.send('Runtime.releaseObject',{objectId:result.objectId});}
+            if(attached)break;
+            if(attempt===99)throw new Error('QQ handler did not attach: '+route+' '+width);
+            await page.waitForTimeout(100);
+          }
+          await cdp.detach();await page.evaluate(()=>document.fonts.ready);`;
+          script=script.replace(before,after).replace("const language=locale==='zh'?'zh-CN':locale;","report.current={route,width,locale};const language=locale==='zh'?'zh-CN':locale;");
           writeFileSync(path,script);
           JS
           node src/brand/verify-qq.mjs
