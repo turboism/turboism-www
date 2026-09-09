@@ -1,31 +1,15 @@
-import type { Metadata } from "next";
-import {
-  DownloadCard,
-  DownloadUnavailable,
-} from "@/components/download-card";
-import { loadStableRelease } from "@/data/releases";
-
-export const metadata: Metadata = {
-  title: "Download Turboism",
-  description:
-    "Download the latest verified Turboism installers and portable archives with SHA-256 checksums.",
-};
-
-export const revalidate = 60;
-
-export default async function DownloadPage() {
-  const result = await loadStableRelease();
-
-  return (
-    <main className="relative min-h-[70vh] overflow-hidden bg-white">
-      <div className="sacred-texture" />
-      <div className="relative z-10">
-        {result.available ? (
-          <DownloadCard data={result.data} />
-        ) : (
-          <DownloadUnavailable />
-        )}
-      </div>
-    </main>
-  );
+import type { Metadata } from 'next';
+import { cookies, headers } from 'next/headers';
+import { loadReleaseChannel } from '@/data/releases';
+import { createUpdateDocument } from '@/lib/releases/response';
+import { DownloadPageView } from '@/components/download-page';
+import { isLanguage, LANGUAGE_COOKIE, type Language } from '@/lib/i18n';
+export const metadata:Metadata={title:'Download Turboism',description:'Official Turboism downloads, stable and beta channels, and client update feeds',alternates:{canonical:'/download'}};
+export const dynamic='force-dynamic';
+export default async function DownloadPage({searchParams}:{searchParams:Promise<{channel?:string}>}) {
+  const channel=(await searchParams).channel==='beta'?'beta':'stable';
+  const stored=(await cookies()).get(LANGUAGE_COOKIE)?.value;
+  const accept=(await headers()).get('accept-language')?.split(',')[0]?.toLowerCase()??'';
+  const initialLocale:Language=isLanguage(stored)?stored:accept.startsWith('zh')?'zh':accept.startsWith('ja')?'ja':'en';
+  return <DownloadPageView initial={createUpdateDocument(await loadReleaseChannel(channel))} initialLocale={initialLocale}/>;
 }

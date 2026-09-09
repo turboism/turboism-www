@@ -1,5 +1,8 @@
+import { loadReleaseNotes } from '../lib/releases/notes';
+import { requireChannelVersion, type ReleaseChannel } from '../lib/releases/version';
+export type { ReleaseChannel } from '../lib/releases/version';
 const UPDATES_ORIGIN = "https://updates.turboism.dev";
-const STABLE_CHANNEL_URL = `${UPDATES_ORIGIN}/turboism/channels/stable/latest.json`;
+
 const DOWNLOAD_COUNTS_URL = `${UPDATES_ORIGIN}/api/v1/download-counts`;
 const RELEASE_REVALIDATE_SECONDS = 60;
 const FETCH_TIMEOUT_MS = 5_000;
@@ -45,20 +48,32 @@ const EXACT_ARTIFACT_FIELDS = [
 const EXACT_COUNTS_FIELDS = ["schemaVersion", "asOf", "counts"] as const;
 const EXACT_COUNT_FIELDS = ["key", "count"] as const;
 
-const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
-const TAG_PATTERN = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+
+
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 const SOURCE_REVISION_PATTERN = /^[a-f0-9]{40}$/;
 const ARTIFACT_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
-export interface StableChannelManifest {
+export interface ChannelManifest {
   schemaVersion: 2;
-  channel: "stable";
+  channel: ReleaseChannel;
   version: string;
   releaseManifest: string;
   releaseManifestSha256: string;
   updatedAt: string;
 }
+
+export type StableChannelManifest = ChannelManifest & { channel: "stable" };
+export interface UnpublishedChannelManifest {
+  schemaVersion: 2;
+  channel: ReleaseChannel;
+  status: "not_published";
+  updatedAt: string;
+}
+export type ChannelDataResult =
+  | { status: "ready"; channel: ReleaseChannel; pointer: ChannelManifest; data: ReleaseData }
+  | { status: "not_published"; channel: ReleaseChannel; updatedAt: string }
+  | { status: "unavailable"; channel: ReleaseChannel; code: string };
 
 export interface ReleaseProvenance {
   repository: string;
@@ -104,6 +119,7 @@ export interface ReleaseData {
   release: ReleaseManifest;
   counts: Readonly<Record<string, number>>;
   countsAsOf: string | null;
+  notes?: string | null;
 }
 
 export type ReleaseDataResult =
@@ -116,73 +132,72 @@ interface FetchJsonOptions {
 }
 
 export async function loadStableRelease(): Promise<ReleaseDataResult> {
+  const result = await loadReleaseChannel("stable");
+  return result.status === "ready" ? { available: true, data: result.data } : { available: false };
+}
+
+/** Both the page and client API consume this fail-closed resolver. */
+export async function loadReleaseChannel(channel: ReleaseChannel): Promise<ChannelDataResult> {
   try {
-    const channelValue = await fetchJson(STABLE_CHANNEL_URL, {
+    const channelValue = await fetchJson(`${UPDATES_ORIGIN}/turboism/channels/${channel}/latest.json`, {
       revalidate: RELEASE_REVALIDATE_SECONDS,
-      tag: "turboism-stable-channel",
+      tag: `turboism-${channel}-channel`,
     });
-    const channel = parseStableChannelManifest(channelValue);
-    const releaseUrl = releaseManifestUrl(channel);
-    const releaseResponse = await fetchJsonDocument(releaseUrl.href, {
+    const pointer = parseChannelManifest(channelValue, channel);
+    if ("status" in pointer) return { status: "not_published", channel, updatedAt: pointer.updatedAt };
+    const releaseUrl = releaseManifestUrl(pointer);
+    const document = await fetchJsonDocument(releaseUrl.href, {
       revalidate: RELEASE_REVALIDATE_SECONDS,
-      tag: `turboism-release-${channel.version}`,
+      tag: `turboism-release-${pointer.version}`,
     });
-    const releaseDigest = await sha256Hex(releaseResponse.bytes);
-    if (releaseDigest !== channel.releaseManifestSha256) {
-      throw new Error("The immutable release manifest does not match the stable pointer SHA-256.");
+    if (await sha256Hex(document.bytes) !== pointer.releaseManifestSha256) {
+      throw new Error("Immutable release manifest SHA-256 mismatch");
     }
-    const release = parseReleaseManifest(releaseResponse.value, releaseUrl.href);
-
-    if (release.version !== channel.version) {
-      throw new Error("The stable channel and immutable release versions differ.");
-    }
-
-    const countsResult = await loadDownloadCounts(release.assets);
-    return {
-      available: true,
-      data: {
-        release,
-        counts: countsResult.counts,
-        countsAsOf: countsResult.asOf,
-      },
-    };
+    const release = parseReleaseManifest(document.value, releaseUrl.href, channel);
+    if (release.version !== pointer.version) throw new Error("Channel and immutable release versions differ");
+    const [counts, notes] = await Promise.all([loadDownloadCounts(release.assets), loadReleaseNotes(release)]);
+    return { status: "ready", channel, pointer, data: { release, counts: counts.counts, countsAsOf: counts.asOf, notes } };
   } catch (error) {
-    console.error("Turboism release metadata is unavailable.", error);
-    return { available: false };
+    const code = error instanceof MetadataHttpError ? `UPSTREAM_HTTP_${error.status}` : "METADATA_UNAVAILABLE";
+    console.error(`Turboism ${channel} metadata unavailable: ${code}`);
+    return { status: "unavailable", channel, code };
   }
 }
 
 export function parseStableChannelManifest(value: unknown): StableChannelManifest {
-  const record = strictRecord(value, "stable channel", EXACT_CHANNEL_FIELDS);
-  requireExact(record.schemaVersion, 2, "stable channel.schemaVersion");
-  requireExact(record.channel, "stable", "stable channel.channel");
-
-  const version = requireString(record.version, "stable channel.version", VERSION_PATTERN);
-  const releaseManifest = requireString(record.releaseManifest, "stable channel.releaseManifest");
-  const releaseManifestSha256 = requireString(
-    record.releaseManifestSha256,
-    "stable channel.releaseManifestSha256",
-    SHA256_PATTERN,
-  );
-  requireTimestamp(record.updatedAt, "stable channel.updatedAt");
-
-  return {
-    schemaVersion: 2,
-    channel: "stable",
-    version,
-    releaseManifest,
-    releaseManifestSha256,
-    updatedAt: record.updatedAt as string,
-  };
+  const pointer = parseChannelManifest(value, "stable");
+  if ("status" in pointer) throw new Error("No stable release has been published");
+  return { ...pointer, channel: "stable" };
 }
 
-export function parseReleaseManifest(value: unknown, manifestUrl: string): ReleaseManifest {
+export function parseChannelManifest(value: unknown, expectedChannel: ReleaseChannel): ChannelManifest | UnpublishedChannelManifest {
+  if (isPlainRecord(value) && value.status === "not_published") {
+    const empty = strictRecord(value, "empty channel", ["schemaVersion", "channel", "status", "updatedAt"]);
+    requireExact(empty.schemaVersion, 2, "channel.schemaVersion");
+    requireExact(empty.channel, expectedChannel, "channel.channel");
+    return { schemaVersion: 2, channel: expectedChannel, status: "not_published", updatedAt: requireTimestamp(empty.updatedAt, "channel.updatedAt") };
+  }
+  const record = strictRecord(value, "channel", EXACT_CHANNEL_FIELDS);
+  requireExact(record.schemaVersion, 2, "channel.schemaVersion");
+  requireExact(record.channel, expectedChannel, "channel.channel");
+  const version = requireChannelVersion(requireString(record.version, "channel.version"), expectedChannel);
+  const pointer: ChannelManifest = {
+    schemaVersion: 2, channel: expectedChannel, version,
+    releaseManifest: requireString(record.releaseManifest, "channel.releaseManifest"),
+    releaseManifestSha256: requireString(record.releaseManifestSha256, "channel.releaseManifestSha256", SHA256_PATTERN),
+    updatedAt: requireTimestamp(record.updatedAt, "channel.updatedAt"),
+  };
+  releaseManifestUrl(pointer);
+  return pointer;
+}
+
+export function parseReleaseManifest(value: unknown, manifestUrl: string, channel: ReleaseChannel = "stable"): ReleaseManifest {
   const record = strictRecord(value, "release manifest", EXACT_RELEASE_FIELDS);
   requireExact(record.schemaVersion, 2, "release manifest.schemaVersion");
   requireExact(record.product, "turboism", "release manifest.product");
 
-  const version = requireString(record.version, "release manifest.version", VERSION_PATTERN);
-  const tag = requireString(record.tag, "release manifest.tag", TAG_PATTERN);
+  const version = requireChannelVersion(requireString(record.version, "release manifest.version"), channel);
+  const tag = requireString(record.tag, "release manifest.tag");
   if (tag !== `v${version}`) {
     throw new Error("The release tag does not match the release version.");
   }
@@ -410,7 +425,7 @@ function parseReleaseArtifact(
   };
 }
 
-function releaseManifestUrl(channel: StableChannelManifest): URL {
+function releaseManifestUrl(channel: ChannelManifest): URL {
   const url = requireUpdatesUrl(channel.releaseManifest, "stable channel.releaseManifest");
   const expectedPath = `/turboism/releases/${channel.version}/release.json`;
   if (url.pathname !== expectedPath || url.search !== "") {
@@ -460,7 +475,7 @@ async function fetchJsonDocument(
     });
 
     if (!response.ok) {
-      throw new Error(`Metadata request failed with HTTP ${response.status}.`);
+      throw new MetadataHttpError(response.status);
     }
     const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
     if (!contentType.startsWith("application/json")) {
@@ -625,4 +640,9 @@ function requireExact(value: unknown, expected: unknown, label: string): void {
   if (value !== expected) {
     throw new Error(`${label} must be ${String(expected)}.`);
   }
+}
+
+class MetadataHttpError extends Error {
+  status: number;
+  constructor(status: number) { super(`Metadata request failed with HTTP ${status}`); this.status = status; }
 }
