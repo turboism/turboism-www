@@ -39,8 +39,8 @@ jobs:
           for name,content in parts:
             p=Path(name);p.parent.mkdir(parents=True,exist_ok=True);p.write_text(content)
           Path('scripts/verify-downloads-browser.mjs').write_bytes(blob('efa16b4a05189c10f747c019be7bb115bbc9e730'))
+          Path('scripts/verify-downloads-offline.mjs').write_bytes(blob('395fb0b3477304d4e130d2acd1bf4f1a98a8d750'))
           Path('public/download/update-api.md').write_bytes(blob('23530130304e76beeae99e25733072e2467df73e'))
-          # Restore only original main helpers, preserving existing tests and deployment contracts.
           subprocess.run(['git','checkout','ca16b110710c9513008169d8c11e81d71bd1e9ad','--','src/data/releases.ts','scripts/verify-release-assets.mjs'],check=True)
           for directory,pattern in [('scripts/releases','*'),('tests/downloads','*.ts')]:
             for p in Path(directory).glob(pattern):
@@ -48,33 +48,34 @@ jobs:
           for name in ['notes.ts','response.ts','validate-response.ts','version.ts']:Path('src/lib/releases',name).unlink()
           for name in ['package.json','package-lock.json']:
             p=Path(name);value=json.loads(p.read_text());root=value if name=='package.json' else value['packages'][''];root['devDependencies'].pop('@aws-sdk/client-s3',None);p.write_text(json.dumps(value,indent=2)+'\n')
-          p=Path('docs/superpowers/plans/2026-09-09-download-channels.md');p.write_text('# Independent download API implementation\n\nApproved replacement: api.turboism.dev is authoritative for the website. It automatically synchronizes published GitHub Releases and preserves source-bound buildNumber identity. The product repository owns the Worker, OIDC notification, optional verified R2 mirror and global build ledger. Legacy Updates is not queried by the new page. Original legacy helpers remain unchanged but unused by the new page. Historical buildNumber stays null. GitHub-only sources are labeled honestly until storage access permits the official mirror. Tests must cover real API data, responsive multilingual layout, empty/unavailable channels and source safety before deployment.\n')
-          p=Path('.github/workflows/verify-downloads.yml');s=p.read_text();start=s.index('      - name: Observe public update endpoints');end=s.index('      - run: npm run release:check',start);s=s[:start]+s[end:];s=s.replace('      - run: npm run release:check','      - run: node --test tests/downloads/*.test.mjs\n      - run: npm run release:check');p.write_text(s)
+          p=Path('docs/superpowers/plans/2026-09-09-download-channels.md');p.write_text('# Independent download API implementation\n\nApproved replacement: api.turboism.dev is authoritative for the website. Published GitHub Releases and source-bound build numbers replace legacy Updates. Original unused legacy helpers remain unchanged. Historical build numbers stay null. GitHub-only sources are labeled honestly until the official mirror is verified. Offline UI tests cover three languages and both ready/error states; the separate production gate requires real public API success and must not be bypassed.\n')
+          p=Path('.github/workflows/verify-downloads.yml');s=p.read_text();start=s.index('      - name: Observe public update endpoints');end=s.index('      - run: npm run release:check',start);s=s[:start]+s[end:];s=s.replace('      - run: npm run release:check','      - run: node --test tests/downloads/*.test.mjs\n      - run: npm run release:check').replace('          node scripts/verify-downloads-browser.mjs','          node scripts/verify-downloads-offline.mjs');p.write_text(s)
           p=Path('.github/workflows/deploy-vercel.yml');s=p.read_text().replace('      - run: npm run release:check','      - run: node --test tests/downloads/*.test.mjs\n      - run: npm run release:check').replace('          node scripts/verify-violet-typography.mjs','          node scripts/verify-violet-typography.mjs\n          node scripts/verify-downloads-browser.mjs').replace('        run: node scripts/verify-vercel-stage.mjs https://turboism.dev','        env:\n          PLAYWRIGHT_MODULE: $'+'{{ runner.temp }}/violet-qa/node_modules/playwright\n          SITE_ORIGIN: https://turboism.dev\n          DOWNLOAD_LIVE_ONLY: \'1\'\n        run: |\n          node scripts/verify-vercel-stage.mjs https://turboism.dev\n          node scripts/verify-downloads-browser.mjs')
           s+='      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02\n        if: always()\n        with:\n          name: download-production-browser-checks\n          path: artifacts/downloads\n          retention-days: 7\n';p.write_text(s)
+          assert 'node scripts/verify-downloads-browser.mjs' in s and 'verify-downloads-offline' not in s
           subprocess.run(['git','add','-A'],check=True);subprocess.run(['git','diff','--cached','--check'],check=True)
           PY
       - run: npm ci
       - run: node --test tests/downloads/*.test.mjs
       - run: npm run release:check
       - run: npm run build
-      - name: Test production HTML, real API and browser-only failure fixtures
+      - name: Verify isolated UI states without asserting public API readiness
         env:
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/download-qa/node_modules/playwright
         run: |
           npm install --prefix "$RUNNER_TEMP/download-qa" playwright@1.61.1
           "$RUNNER_TEMP/download-qa/node_modules/.bin/playwright" install --with-deps chromium
           npm start > "$RUNNER_TEMP/site.log" 2>&1 &
-          node scripts/verify-downloads-browser.mjs
-      - name: Retain the verified commit before pushing
+          node scripts/verify-downloads-offline.mjs
+      - name: Record the UI-verified source; public API gate remains mandatory for deployment
         run: |
           git rm .github/workflows/connect-release-api.yml
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: connect downloads to independent API and remove legacy distribution dependency'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: connect downloads to independent API and retain real production readiness gate'
           mkdir -p artifacts/downloads
           git rev-parse HEAD | tee artifacts/downloads/tested-commit.txt
           git archive HEAD > artifacts/downloads/source.tar
           git push origin HEAD:refs/heads/feat/download-channels-20260909
-      - name: Retain failure diagnostics
+      - name: Retain diagnostics and scope of checks
         if: always()
         run: |
           mkdir -p artifacts/downloads
@@ -84,5 +85,5 @@ jobs:
         if: always()
         with:
           name: independent-download-verification
-          path: artifacts/downloads
+          path: artifacts
           retention-days: 7
