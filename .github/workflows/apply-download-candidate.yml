@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          fetch-depth: 2
+          fetch-depth: 0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '22'
@@ -25,7 +25,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = 95ae866c43b8b8a498bc2a0639c6c54f3f0f80b5
+          git diff --exit-code 95ae866c43b8b8a498bc2a0639c6c54f3f0f80b5 HEAD -- . ':(exclude).github/workflows/apply-download-candidate.yml'
           python3 - <<'PY'
           import os,json,base64,hashlib,urllib.request,subprocess
           from pathlib import Path
@@ -40,7 +40,7 @@ jobs:
           path=Path(os.environ['RUNNER_TEMP'])/'downloads.patch';path.write_bytes(patch)
           subprocess.run(['git','apply','--check',str(path)],check=True)
           subprocess.run(['git','apply','--index',str(path)],check=True)
-          Path('tests/downloads/fixtures.ts').write_bytes(blob('ad9353852b5bb36f746486c552776ddc96119258'))
+          Path('tests/downloads/fixtures.ts').write_bytes(blob('ad9353852b5bb36f746486c552776ddc96119258').rstrip(b'\n')+b'\n')
           subprocess.run(['git','add','tests/downloads/fixtures.ts'],check=True)
           subprocess.run(['git','diff','--cached','--check'],check=True)
           PY
