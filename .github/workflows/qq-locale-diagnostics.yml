@@ -1,0 +1,46 @@
+name: Inspect public QQ language behavior
+on:
+  push:
+    branches: [verify/qq-production-20260910]
+    paths: [.github/workflows/qq-locale-diagnostics.yml]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/qq-qa" playwright@1.61.1
+          "$RUNNER_TEMP/qq-qa/node_modules/.bin/playwright" install chromium
+      - name: Inspect interactive state without starting a QQ application
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/qq-qa/node_modules/playwright
+        run: |
+          mkdir -p artifacts
+          node --input-type=module <<'JS'
+          import{createRequire}from'node:module';import{writeFileSync}from'node:fs';
+          const{chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE),browser=await chromium.launch({headless:true}),report=[];
+          try{for(const route of ['/learn','/thanks']){
+            const context=await browser.newContext({viewport:{width:320,height:950},reducedMotion:'reduce',userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1'}),page=await context.newPage(),errors=[];
+            page.on('pageerror',e=>errors.push(String(e)));page.on('requestfailed',r=>errors.push(r.url().split('?')[0]+': '+r.failure()?.errorText));
+            await page.addInitScript(()=>{document.addEventListener('click',e=>{if(e.target.closest?.('[data-qq-trigger],[data-qq-launch]'))e.preventDefault()},true)});
+            await page.goto('https://turboism.dev'+route,{waitUntil:'domcontentloaded'});const header=page.locator('header.tb-header');await header.waitFor();
+            const state=()=>page.evaluate(()=>({language:document.documentElement.lang,header:document.querySelector('header.tb-header').lang,label:document.querySelector('[data-qq-trigger]')?.getAttribute('aria-label'),buttons:[...document.querySelectorAll('header.tb-header button[lang]')].map(b=>({lang:b.lang,pressed:b.getAttribute('aria-pressed')}))}));
+            report.push({route,stage:'initial',state:await state()});
+            for(const lang of ['zh-CN','en','ja']){
+              await header.locator('.tb-menu > summary').click();await header.locator('.tb-menu-panel button[lang="'+lang+'"]').click();await header.locator('.tb-menu > summary').click();
+              await page.waitForTimeout(1500);report.push({route,lang,state:await state()});
+            }
+            await header.locator('[data-qq-trigger]').click();await page.waitForTimeout(200);report.push({route,popup:await header.locator('.tb-qq-panel').isVisible(),errors});await page.screenshot({path:'artifacts'+route+'-320.png'});await context.close();
+          }}finally{await browser.close();writeFileSync('artifacts/locale-state.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));}
+          JS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: qq-locale-diagnostics
+          path: artifacts
+          retention-days: 3
