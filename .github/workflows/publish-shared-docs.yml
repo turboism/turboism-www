@@ -33,9 +33,9 @@ jobs:
         run: |
           set -euo pipefail
           git init docs
-          git -C docs fetch --depth=1 https://github.com/turboism/turboism-docs.git 677e999aa989b239496613bd46e7584d3aa15199
+          git -C docs fetch --depth=1 https://github.com/turboism/turboism-docs.git dd26f218490c1361129e97cf7e74722b5dd3bf35
           git -C docs checkout --detach FETCH_HEAD
-          test "$(git -C docs rev-parse HEAD)" = 677e999aa989b239496613bd46e7584d3aa15199
+          test "$(git -C docs rev-parse HEAD)" = dd26f218490c1361129e97cf7e74722b5dd3bf35
       - name: Check and build the existing docs project
         working-directory: docs
         run: |
@@ -55,7 +55,7 @@ jobs:
           BRAND_SDK_ROUTE: /docs/sdk/index.html
         run: |
           npm install --prefix "$RUNNER_TEMP/brand-qa" playwright@1.61.1
-          "$RUNNER_TEMP/brand-qa/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/brand-qa/node_modules/.bin/playwright" install chromium
           npm start > "$RUNNER_TEMP/docs.log" 2>&1 &
           node brand/verify-browser.mjs
       - name: Stage, verify and promote with guarded rollback
@@ -72,12 +72,12 @@ jobs:
           async function verify(origin,authenticated){
            const read=async path=>{if(authenticated)return cli(['curl',path,'--deployment',origin,'--','--fail','--silent','--show-error','--max-time','45'],true);const res=await fetch(new URL(path,origin),{cache:'no-store',signal:AbortSignal.timeout(45000)});assert.ok(res.ok,`${path}: HTTP ${res.status}`);assert.equal(new URL(res.url).origin,origin);return res.text();};
            for(const lang of ['en','zh','ja']){
-            const html=await read(`/docs/${lang}`);assert.ok(html.includes('data-turboism-brand="1.2.0"'));assert.ok(html.includes('https://turboism.dev/thanks'));assert.ok(html.includes('Turboism Discord'));assert.ok(html.includes('https://turboism.dev/sponsor'));assert.ok(!html.includes('https://chat.turboism.dev'));
+            const html=await read(`/docs/${lang}`);assert.ok(html.includes('data-turboism-brand="1.2.0"'));assert.ok(html.includes('https://turboism.dev/thanks'));assert.ok(html.includes('Turboism Discord'));assert.ok(html.includes('https://turboism.dev/sponsor'));assert.ok(!html.includes('https://chat.turboism.dev'));assert.ok(html.includes('data-qq-trigger')&&html.includes('726739398'),'QQ entry missing');
             const help=await read(`/docs/${lang}/use/overview`);assert.ok(!help.includes('https://chat.turboism.dev'),'Retired chat help link remains');
            }
-           const sdk=await read(authenticated?'/docs/sdk/index.html':'/sdk/index.html');assert.ok(sdk.includes('data-turboism-brand="1.2.0"'));assert.ok(sdk.includes('turboism-fonts.css'));assert.ok(sdk.includes('https://turboism.dev/sponsor'));assert.ok(!sdk.includes('https://chat.turboism.dev'));
+           const sdk=await read(authenticated?'/docs/sdk/index.html':'/sdk/index.html');assert.ok(sdk.includes('data-turboism-brand="1.2.0"'));assert.ok(sdk.includes('turboism-fonts.css'));assert.ok(sdk.includes('https://turboism.dev/sponsor'));assert.ok(!sdk.includes('https://chat.turboism.dev'));assert.ok(sdk.includes('data-qq-trigger')&&sdk.includes('726739398'),'Static SDK QQ entry missing');
            const fonts=await read(authenticated?'/docs/sdk/turboism-fonts.css':'/sdk/turboism-fonts.css');assert.ok(fonts.includes('@font-face'));assert.ok(fonts.includes('--font-violet-zh'));assert.match(fonts,/--font-sans:[^;}]*Geist/i);
-           console.log(`Verified chat-free navigation and help links, sponsor entry, all docs locales and SDK webfonts at ${origin}`);
+           console.log(`Verified QQ navigation, chat-free help, sponsor entry, all docs locales and SDK webfonts at ${origin}`);
           }
           try{
            staged=cli(['deploy','--prebuilt','--prod','--skip-domain','--yes'],true).trim();const url=new URL(staged);assert.equal(url.protocol,'https:');assert.ok(url.hostname.endsWith('.vercel.app'));
@@ -85,7 +85,7 @@ jobs:
            assert.equal((await current()).id,previous.id,'Another production deployment occurred; do not overwrite it');
            promoting=true;cli(['promote',staged,'--yes']);
            await verify('https://turboism.dev',false);
-           writeFileSync('artifacts/brand/deployment.json',JSON.stringify({project,source:'677e999aa989b239496613bd46e7584d3aa15199',staged,previous:previous.id,verified:true},null,2));
+           writeFileSync('artifacts/brand/deployment.json',JSON.stringify({project,source:'dd26f218490c1361129e97cf7e74722b5dd3bf35',staged,previous:previous.id,verified:true},null,2));
           }catch(error){
            if(promoting&&staged){const actual=await current();if(actual.url===new URL(staged).hostname)cli(['rollback',previous.id,'--yes']);}
            throw error;

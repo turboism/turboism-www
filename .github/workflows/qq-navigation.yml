@@ -3,7 +3,7 @@ on:
   push:
     branches: [feat/qq-community-20260910]
   pull_request:
-    paths: ['src/brand/**', '.github/workflows/qq-navigation.yml']
+    paths: ['src/brand/**', 'scripts/verify-violet-browser.mjs', '.github/workflows/qq-navigation.yml']
 permissions:
   contents: read
 jobs:
@@ -28,9 +28,11 @@ jobs:
           QQ_ROUTES: /,/sponsor,/download
         run: |
           npm install --prefix "$RUNNER_TEMP/qq-qa" playwright@1.61.1
-          "$RUNNER_TEMP/qq-qa/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/qq-qa/node_modules/.bin/playwright" install chromium
           npm start > "$RUNNER_TEMP/site.log" 2>&1 &
           node src/brand/verify-qq.mjs
+          node scripts/verify-violet-browser.mjs
+          node scripts/verify-violet-typography.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
