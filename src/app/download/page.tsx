@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { cookies, headers } from 'next/headers';
-import { loadReleaseChannel } from '@/data/releases';
-import { createUpdateDocument } from '@/lib/releases/response';
+import { loadUpdateDocument } from '@/lib/releases/client.mjs';
 import { DownloadPageView } from '@/components/download-page';
 import { isLanguage, LANGUAGE_COOKIE, type Language } from '@/lib/i18n';
 export const metadata:Metadata={title:'Download Turboism',description:'Official Turboism downloads, stable and beta channels, and client update feeds',alternates:{canonical:'/download'}};
@@ -11,5 +10,5 @@ export default async function DownloadPage({searchParams}:{searchParams:Promise<
   const stored=(await cookies()).get(LANGUAGE_COOKIE)?.value;
   const accept=(await headers()).get('accept-language')?.split(',')[0]?.toLowerCase()??'';
   const initialLocale:Language=isLanguage(stored)?stored:accept.startsWith('zh')?'zh':accept.startsWith('ja')?'ja':'en';
-  return <DownloadPageView initial={createUpdateDocument(await loadReleaseChannel(channel))} initialLocale={initialLocale}/>;
+  return <DownloadPageView initial={await loadUpdateDocument(channel)} initialLocale={initialLocale}/>;
 }

@@ -44,6 +44,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node --test src/brand/brand.test.mjs
+      - run: node --test tests/downloads/*.test.mjs
       - run: npm run release:check
       - name: Install pinned publishing CLI
         run: npm install --global vercel@59.10.0
@@ -62,6 +63,7 @@ jobs:
           npm run start > "$RUNNER_TEMP/violet-next.log" 2>&1 &
           node scripts/verify-violet-browser.mjs
           node scripts/verify-violet-typography.mjs
+          node scripts/verify-downloads-browser.mjs
       - name: Record the current production deployment
         id: previous
         env:
@@ -102,7 +104,13 @@ jobs:
         run: vercel promote "$STAGED_URL" --yes --token="$VERCEL_TOKEN"
       - name: Verify the public production domain
         id: verify
-        run: node scripts/verify-vercel-stage.mjs https://turboism.dev
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/violet-qa/node_modules/playwright
+          SITE_ORIGIN: https://turboism.dev
+          DOWNLOAD_LIVE_ONLY: '1'
+        run: |
+          node scripts/verify-vercel-stage.mjs https://turboism.dev
+          node scripts/verify-downloads-browser.mjs
       - name: Restore the previous deployment if this cutover failed
         if: failure() && (steps.promote.outcome == 'failure' || steps.verify.outcome == 'failure')
         env:
@@ -125,3 +133,9 @@ jobs:
             console.log('Production did not move to this staged build, or another deployment replaced it; no unrelated version will be overwritten.');
           }
           JS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: download-production-browser-checks
+          path: artifacts/downloads
+          retention-days: 7

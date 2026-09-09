@@ -17,10 +17,10 @@ if (import.meta.url === new URL(process.argv[1], "file:").href) {
   });
 }
 
-export async function verifyReleaseAssets(manifestPath, fetchImpl = fetch, channel = "stable") {
+export async function verifyReleaseAssets(manifestPath, fetchImpl = fetch) {
   const manifestUrl = requireHttpsUrl(manifestPath, "release manifest URL");
   const manifest = await fetchJson(manifestUrl, MAX_MANIFEST_BYTES, fetchImpl);
-  const assets = parseAssets(manifest, manifestUrl, channel);
+  const assets = parseAssets(manifest, manifestUrl);
   for (const asset of assets) {
     await verifyAsset(asset, fetchImpl);
   }
@@ -95,7 +95,7 @@ async function verifyRange(asset, fetchImpl) {
   }
 }
 
-function parseAssets(value, manifestUrl, channel) {
+function parseAssets(value, manifestUrl) {
   requireExactFields(value, [
     "schemaVersion",
     "product",
@@ -111,7 +111,7 @@ function parseAssets(value, manifestUrl, channel) {
   if (value.schemaVersion !== 2 || value.product !== "turboism") {
     throw new Error("Release manifest schema or product is invalid.");
   }
-  requireVersion(value.version, channel);
+  requireVersion(value.version);
   if (value.tag !== `v${value.version}`) {
     throw new Error("Release manifest tag does not match its version.");
   }
@@ -220,12 +220,9 @@ function requireHttpsUrl(value, label) {
   return url.href;
 }
 
-function requireVersion(value, channel) {
-  const match = typeof value === "string" && value.length <= 96
-    ? /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/.exec(value) : null;
-  if (!match || !["stable", "beta"].includes(channel) || (channel === "stable") !== !match[4]
-      || (match[4] ?? "").split(".").some(part => /^0\d+$/.test(part))) {
-    throw new Error("Release version is invalid for the selected channel.");
+function requireVersion(value) {
+  if (typeof value !== "string" || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value)) {
+    throw new Error("Release version is invalid.");
   }
 }
 

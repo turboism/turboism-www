@@ -1,0 +1,36 @@
+/** Read-only client for the independent release API; legacy Updates is never queried. */
+export const API_ORIGIN='https://api.turboism.dev';
+const REPO='https://github.com/turboism/Turboism';
+function require(ok){if(!ok)throw new Error('Invalid release API document');}
+function object(value){require(value&&typeof value==='object'&&!Array.isArray(value));return value;}
+function date(value){require(typeof value==='string'&&Number.isFinite(Date.parse(value)));return value;}
+export function unavailable(channel){return{schemaVersion:1,channel,metadataUrl:`${API_ORIGIN}/v1/releases/${channel}.json`,status:'unavailable',release:null,error:{code:'SYNC_UNAVAILABLE',retryAfterSeconds:60}};}
+export function validateUpdateDocument(value,channel){
+ require(['stable','beta'].includes(channel));const d=object(value);require(d.schemaVersion===1&&d.channel===channel);
+ if(d.status==='unavailable')return unavailable(channel);
+ const common={schemaVersion:1,channel,metadataUrl:`${API_ORIGIN}/v1/releases/${channel}.json`,updatedAt:date(d.updatedAt)};
+ if(d.status==='not_published'){require(d.release===null);return{...common,status:'not_published',release:null};}
+ require(d.status==='ready');const r=object(d.release);
+ const match=typeof r.version==='string'&&r.version.length<=96&&/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/.exec(r.version);
+ require(match&&!(match[4]??'').split('.').some(x=>/^0\d+$/.test(x))&&(channel==='stable')===!match[4]);
+ require(r.channel===channel&&r.tag==='v'+r.version&&/^[a-f0-9]{40}$/.test(r.sourceRevision));
+ require(r.buildNumber===null||(Number.isSafeInteger(r.buildNumber)&&r.buildNumber>0));
+ require(r.githubReleaseUrl===`${REPO}/releases/tag/${r.tag}`&&r.changelogUrl===r.githubReleaseUrl);
+ const names=[`TurboismInstaller-${r.version}.exe`,`TurboismInstaller-${r.version}.jar`,`turboism-${r.version}-full.zip`,`turboism-${r.version}-lite.zip`],root=`${REPO}/releases/download/${r.tag}/`;
+ function artifact(value,name){const a=object(value);require(a.name===name&&Number.isSafeInteger(a.size)&&a.size>0&&a.size<=2**31&&/^[a-f0-9]{64}$/.test(a.sha256));const key=`files/${a.sha256}/${name}`;require(a.key===key&&(a.url===root+name||a.url===`${API_ORIGIN}/${key}`));return{name,key,url:a.url,sha256:a.sha256,size:a.size,mediaType:name.endsWith('.zip')?'application/zip':'application/octet-stream'};}
+ require(Array.isArray(r.assets)&&r.assets.length===4);
+ const assets=names.map((name,i)=>{const a=r.assets.find(x=>x?.name===name),base=artifact(a,name);require(a.kind===['windows-installer','java-installer','full','lite'][i]);require(Array.isArray(a.sources)&&a.sources.length>=1&&a.sources.length<=2);const ids=new Set();const sources=a.sources.map(source=>{require(source&&['official','github'].includes(source.id)&&!ids.has(source.id));ids.add(source.id);const url=source.id==='github'?root+name:`${API_ORIGIN}/${base.key}`;require(source.url===url);return{id:source.id,url};});require(ids.has('github'));return{...base,kind:a.kind,platform:i===0?'windows':null,architecture:null,sources,checksum:artifact(a.checksum,name+'.sha256')};});
+ require(typeof r.notes==='string'&&r.notes.length<=24000);
+ return{...common,status:'ready',release:{version:r.version,tag:r.tag,channel,buildNumber:r.buildNumber,sourceRevision:r.sourceRevision,publishedAt:date(r.publishedAt),githubReleaseUrl:r.githubReleaseUrl,changelogUrl:r.changelogUrl,notes:r.notes,compatibility:null,assets}};
+}
+export async function loadUpdateDocument(channel,fetcher=fetch,signal){
+ try{
+  const response=await fetcher(`${API_ORIGIN}/v1/releases/${channel}.json`,{headers:{Accept:'application/json'},redirect:'error',cache:'no-store',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000)});
+  if(!response.ok||!response.headers.get('content-type')?.includes('application/json')||!response.body)return unavailable(channel);
+  const reader=response.body.getReader();let size=0;const chunks=[];
+  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>128*1024){await reader.cancel();throw new Error('Oversized update document');}chunks.push(value);}}finally{reader.releaseLock();}
+  const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
+  return validateUpdateDocument(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)),channel);
+ }catch{return unavailable(channel);}
+}
+export function formatArtifactSize(bytes){return bytes<1000000?`${Math.round(bytes/1000)} kB`:`${(bytes/1000000).toFixed(1)} MB`;}

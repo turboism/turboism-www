@@ -1,102 +1,38 @@
 # Turboism update API v1
 
-## Endpoints
+The new service is https://api.turboism.dev. The legacy Updates service is independent and is not read or changed by this system.
 
-- GET /api/v1/releases/stable.json — stable only (default website channel)
-- GET /api/v1/releases/beta.json — explicitly published prereleases only
-- HEAD uses the same status and headers without a body; OPTIONS is supported
+## Public endpoints
 
-The endpoints are public and require no login, token, cookies or browser challenge.
-They return JSON, never an installer. Download files directly from a listed source.
+- GET /v1/releases/stable.json — published stable product releases
+- GET /v1/releases/beta.json — published prereleases excluding nightly
+- GET /v1/releases/nightly.json — future nightly channel; empty until a real release exists
+- GET /health — synchronization and mirror configuration status
 
-## Status contract
+Successful JSON responses support ETag/If-None-Match, HTTP 304, HEAD, and public CORS. No user login or token is needed. Installers are downloaded directly from listed sources, not through the www application.
 
-All documents contain `schemaVersion: 1`, `channel` and `status`.
+## Responses
 
-- HTTP 200, `status: ready`: `release` contains version, tag, publishedAt,
-  sourceRevision, manifest URL + SHA-256, provenance, optional notes and four assets.
-- HTTP 200, `status: not_published`, `release: null`: the channel explicitly says
-  it has no release. This is not inferred from 404, a timeout or a missing object.
-- HTTP 503, `status: unavailable`, `release: null`, `error.code`: metadata could
-  not be retrieved or verified. `Retry-After: 60`; do not report "up to date".
-- HTTP 404, `error.code: UNKNOWN_CHANNEL`: unsupported channel or path.
-- Unsupported methods return HTTP 405.
+HTTP 200 with `status: ready` contains `release.version`, `release.channel`, `release.buildNumber`, `release.sourceRevision`, `release.publishedAt`, exact release notes, and four binary assets. Each asset includes `size`, `sha256`, `kind`, `sources` and a matching checksum sidecar.
 
-`ready` and `not_published` include a UTC `updatedAt`. A ready release includes:
+`buildNumber: null` explicitly means historical build identity is unknown. Never derive it from Release IDs, timestamps, synchronization order or the legacy site's numbering.
 
-```
-release.version / tag / publishedAt / sourceRevision
-release.manifest.url / sha256
-release.provenance.repository / workflow / runId / runAttempt
-release.githubReleaseUrl / changelogUrl
-release.notes                     string or null; Markdown as text, not trusted HTML
-release.compatibility             null until compatibility evidence is available
-release.assets[]                  exactly four installers/archives
-  name / key / url / mediaType / size / sha256
-  kind                            windows-installer | java-installer | full | lite
-  platform                        windows for EXE, otherwise null (not a support claim)
-  architecture                    null (not guessed from filename)
-  sources[]                       {id: updates|github, url}
-  checksum                        sidecar name/key/url/mediaType/size/sha256
-```
+HTTP 200 with `status: not_published` and `release: null` means a complete successful GitHub query found no published release in that channel. A draft or a Git tag alone is not a release.
 
-Unknown nullable compatibility or architecture must not be interpreted as tested
-support for every platform. SHA-256 integrity metadata is not a digital signature,
-code signing certificate or notarization. HTTPS and the official origin remain
-part of the trust boundary. Clients should reject non-HTTPS/untrusted sources and
-verify downloaded size and SHA-256 before installation. Never disable certificate
-validation to work around a failed request.
+HTTP 503 with `status: unavailable` and `release: null` means the update result is unknown. Honor Retry-After and retry with backoff. Do not display "up to date" after a failed request. Invalid channel routes return 404; unsupported methods return 405.
 
-## Client behavior
+## Download sources and integrity
 
-Store the selected channel explicitly; never switch stable users to beta.
-Compare canonical SemVer, not strings: beta.10 > beta.2 and 1.2.3 > 1.2.3-beta.10.
-Do not automatically downgrade when switching from beta to stable. Save the ETag
-from HTTP 200 and send If-None-Match on the next request. HTTP 304 means reuse the
-previous document, not that the installed client is current. Re-check its version.
-Network failures and HTTP 503 mean the update result is unknown. Retry with
-backoff and honor Retry-After. Do not poll more often than needed at app startup.
+`github` is the exact canonical GitHub Release asset. `official` is present only after all matching files have been uploaded and verified in the new isolated R2 storage. Never invent a mirror URL or assume that a missing source is available. Verify the selected file's expected size and SHA-256 before installation, regardless of source. A checksum is not a code-signing certificate or notarization.
 
-Try the Updates source first and the canonical GitHub source on failure, verifying
-the same expected size/hash for either. Range/resume is only valid for identical
-bytes (use ETag/If-Range); restart a partial file when the identity differs.
-The API deliberately does not automatically replace files in a running Cubism
-process. Close the application and preserve backups through the installer flow.
+Official mirror URLs use `/files/<sha256>/<filename>` on api.turboism.dev. They support HEAD, single byte ranges and If-Range for identical bytes. Restart a partial download if the file identity changes. R2 mirror activation requires separate storage permissions; the metadata API can operate with GitHub-only sources before that is configured. Global Cloudflare delivery is not a mainland-China speed guarantee.
 
-## Underlying v2 metadata
+## Version and channel rules
 
-Existing stable clients remain compatible with:
-https://updates.turboism.dev/turboism/channels/stable/latest.json
+Store the user's selected channel. Never automatically switch stable users to beta/nightly, and never downgrade to a lower product series just because its build number is larger. Compare SemVer first within eligible channels/compatibility; buildNumber distinguishes concrete builds, not maturity. `beta.10 > beta.2`, a final version follows its prereleases, and `+build.*` does not affect SemVer precedence. Future nightly versions can use `X.Y.Z-0.nightly.N`.
 
-Beta adds the corresponding `/turboism/channels/beta/latest.json`.
-Each populated pointer binds the raw bytes of the immutable version-specific
-`release.json` using `releaseManifestSha256`; all eight canonical artifacts and
-source workflow identities are validated. A not-yet-published channel must be
-represented by an explicit v2 marker, not an invented version:
+HTTP 304 means reuse the previously retrieved JSON; it does not by itself mean the installed client is current. This API supplies update information, not live replacement of files in a running Cubism process.
 
-```json
-{"schemaVersion":2,"channel":"beta","status":"not_published","updatedAt":"2026-09-09T00:00:00.000Z"}
-```
+## Automatic synchronization
 
-That timestamp is an example; the publisher must use the actual write time.
-The public API is read-only and does not create missing upstream objects.
-
-## Service operations
-
-Use an official custom domain and pre-mirror the same immutable files to R2; do
-not use untrusted GitHub proxies or make the website stream large binaries.
-Cloudflare global delivery is not a mainland-China CDN guarantee. Test downloads
-on actual mainland ISPs before describing a source as an accelerated China route.
-
-Exclude the exact public update JSON and binary read paths from browser-only
-challenges while preserving rate limits and other applicable protections. Some
-Cloudflare products (notably Bot Fight Mode) do not support per-rule Skip; inspect
-the matching security event instead of disabling every protection across the zone.
-The initial implementation found HTTP 403 challenge HTML on the Updates domain.
-Until the upstream is accessible and valid metadata is published, 503/unavailable
-is the correct client-facing response, even when the download website itself works.
-
-Reference documentation:
-- https://developers.cloudflare.com/r2/buckets/public-buckets/
-- https://developers.cloudflare.com/waf/custom-rules/skip/options/
-- https://semver.org/
+Published GitHub Releases are the source of truth. OIDC-authenticated GitHub Actions notifications request a refresh when releases change or the protected publisher completes. Scheduled reconciliation runs every 15 minutes. Product binaries are not rebuilt during synchronization. Withdrawn releases stop being advertised; historical storage is not automatically deleted. The build allocator, source-bound receipt and product release workflow remain separate from this read-only website.
