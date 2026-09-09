@@ -1,0 +1,67 @@
+name: Verify download channels
+on:
+  push:
+    branches: [feat/download-channels-20260909]
+  pull_request:
+    paths:
+      - 'src/data/releases.ts'
+      - 'src/lib/releases/**'
+      - 'src/app/api/v1/releases/**'
+      - 'src/app/download/**'
+      - 'src/components/download*'
+      - 'tests/downloads/**'
+      - 'scripts/verify-download*'
+      - '.github/workflows/verify-downloads.yml'
+permissions:
+  contents: read
+concurrency:
+  group: download-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Retain exact source and installed Next documentation for review
+        run: |
+          mkdir -p artifacts/context
+          git archive HEAD > artifacts/context/source.tar
+          tar -cf artifacts/context/next-docs.tar -C node_modules/next/dist docs
+          git rev-parse HEAD > artifacts/context/commit.txt
+      - name: Observe public update endpoints without credentials
+        run: |
+          node --input-type=module <<'JS'
+          import {writeFileSync} from 'node:fs';
+          const observations=[];
+          for(const path of ['/turboism/channels/stable/latest.json','/turboism/channels/beta/latest.json','/turboism/stable/latest.json','/api/v1/download-counts']) {
+            try { const response=await fetch('https://updates.turboism.dev'+path,{redirect:'error',signal:AbortSignal.timeout(12000)});const text=await response.text();observations.push({path,status:response.status,contentType:response.headers.get('content-type'),body:text.slice(0,32000)}); }
+            catch(error){observations.push({path,error:String(error)});}
+          }
+          writeFileSync('artifacts/context/updates.json',JSON.stringify(observations,null,2));
+          console.log(JSON.stringify(observations.map(({body,...rest})=>rest),null,2));
+          JS
+      - run: npm run release:check
+      - run: npm run build
+      - name: Verify download page, channels and update API in the production build
+        if: ${{ hashFiles('scripts/verify-downloads-browser.mjs') != '' }}
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/download-qa/node_modules/playwright
+        run: |
+          npm install --prefix "$RUNNER_TEMP/download-qa" playwright@1.61.1
+          "$RUNNER_TEMP/download-qa/node_modules/.bin/playwright" install --with-deps chromium
+          npm start > "$RUNNER_TEMP/download-site.log" 2>&1 &
+          node scripts/verify-downloads-browser.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: downloads-verification
+          path: artifacts
+          retention-days: 7
