@@ -14,7 +14,6 @@ concurrency:
 
 env:
   # The existing project currently owning turboism.dev and www.turboism.dev.
-  # These are identifiers, not credentials. Do not use the unrelated www-deploy project.
   VERCEL_ORG_ID: team_KfiQPAOrIG5fPMlTHxbRdahS
   VERCEL_PROJECT_ID: prj_kZCRRJtgi7O97ptlnkUz1p477o1O
   VERCEL_TELEMETRY_DISABLED: '1'
@@ -43,7 +42,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: node --test src/brand/brand.test.mjs
+      - run: node --test src/brand/brand.test.mjs src/brand/qq.test.mjs
       - run: node --test tests/downloads/*.test.mjs
       - run: npm run release:check
       - name: Install pinned publishing CLI
@@ -57,13 +56,15 @@ jobs:
       - name: Verify the built homepage in a browser
         env:
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/violet-qa/node_modules/playwright
+          QQ_ROUTES: /,/sponsor,/download
         run: |
           npm install --prefix "$RUNNER_TEMP/violet-qa" playwright@1.61.1
-          "$RUNNER_TEMP/violet-qa/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/violet-qa/node_modules/.bin/playwright" install chromium
           npm run start > "$RUNNER_TEMP/violet-next.log" 2>&1 &
           node scripts/verify-violet-browser.mjs
           node scripts/verify-violet-typography.mjs
           node scripts/verify-downloads-browser.mjs
+          node src/brand/verify-qq.mjs
       - name: Record the current production deployment
         id: previous
         env:
@@ -107,10 +108,13 @@ jobs:
         env:
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/violet-qa/node_modules/playwright
           SITE_ORIGIN: https://turboism.dev
+          QQ_ORIGIN: https://turboism.dev
+          QQ_ROUTES: /,/sponsor,/download
           DOWNLOAD_LIVE_ONLY: '1'
         run: |
           node scripts/verify-vercel-stage.mjs https://turboism.dev
           node scripts/verify-downloads-browser.mjs
+          node src/brand/verify-qq.mjs
       - name: Restore the previous deployment if this cutover failed
         if: failure() && (steps.promote.outcome == 'failure' || steps.verify.outcome == 'failure')
         env:
@@ -137,5 +141,7 @@ jobs:
         if: always()
         with:
           name: download-production-browser-checks
-          path: artifacts/downloads
+          path: |
+            artifacts/downloads
+            artifacts/qq
           retention-days: 7
