@@ -1,0 +1,29 @@
+name: QQ public dependency diagnostics
+on:
+  push:
+    branches: [verify/qq-live-20260910]
+    paths: [.github/workflows/qq-public-diagnostics.yml]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - name: Read public API and live UI states without credentials or mutations
+        run: |
+          node --input-type=module <<'JS'
+          import { mkdirSync,writeFileSync } from 'node:fs';
+          const urls=['https://api.turboism.dev/health','https://api.turboism.dev/v1/releases/stable.json','https://api.turboism.dev/v1/releases/beta.json','https://api.turboism.dev/v1/releases/nightly.json','https://turboism.dev/','https://turboism.dev/docs/en','https://turboism.dev/sdk/index.html'];
+          const results=await Promise.all(urls.map(async url=>{try{const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(30000)});const text=await r.text();return {url,status:r.status,contentType:r.headers.get('content-type'),body:url.includes('api.turboism.dev')?text.slice(0,24000):undefined,qq:text.includes('data-qq-trigger')&&text.includes('726739398')};}catch(error){return {url,error:String(error)}}}));
+          mkdirSync('artifacts',{recursive:true});writeFileSync('artifacts/qq-dependencies.json',JSON.stringify(results,null,2));
+          for(const r of results)console.log(JSON.stringify({...r,body:r.body?.slice(0,8000)}));
+          JS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qq-public-dependency-evidence
+          path: artifacts
+          retention-days: 7
