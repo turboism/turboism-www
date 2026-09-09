@@ -19,7 +19,7 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
     pending.current?.abort(); const controller = new AbortController(); pending.current = controller;
     const request = ++sequence.current;
     setChannel(next); setBusy(true);
-    if(updateHistory) window.history.pushState(null,'',next==='stable'?'/download':'/download?channel=beta');
+    if(updateHistory) window.history.pushState(null,'',next==='stable'?'/download':`/download?channel=${next}`);
     const parsed = await loadUpdateDocument(next,fetch,controller.signal);
     if(!controller.signal.aborted && request===sequence.current) { setData(parsed); setBusy(false); }
 
@@ -35,10 +35,10 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
   return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
     <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{text.title}</h1><p className={styles.intro}>{text.intro}</p></section>
     <div className={styles.controls}>
-      <div className={styles.channels} role="group" aria-label={text.channel}>{(['stable','beta'] as const).map(value=><button key={value} type="button" data-channel={value} aria-pressed={channel===value} onClick={()=>void choose(value)}><span>{text[value]}</span><small>{text[value==='stable'?'stableHint':'betaHint']}</small></button>)}</div>
+      <div className={styles.channels} role="group" aria-label={text.channel}>{(['stable','beta','nightly'] as const).map(value=><button key={value} type="button" data-channel={value} aria-pressed={channel===value} onClick={()=>void choose(value)}><span>{text[value]}</span><small>{text[value==='stable'?'stableHint':value==='beta'?'betaHint':'nightlyHint']}</small></button>)}</div>
       {release && <label className={styles.source}>{text.source}<select value={selectedSource} onChange={e=>setSource(e.target.value==='github'?'github':'official')}>{mirrored && <option value="official">{text.official}</option>}<option value="github">{text.github}</option></select></label>}
     </div>
-    {channel==='beta' && <p className={styles.warning}>{text.betaWarning}</p>}
+    {channel!=='stable' && <p className={styles.warning}>{channel==='nightly'?text.nightlyWarning:text.betaWarning}</p>}
     <div aria-busy={busy} aria-live="polite" className={styles.results}>
       {busy ? <div className={styles.state}><span className={styles.loader} aria-hidden="true"/><h2>{text.loading}</h2></div> : release ? <>
         <div className={styles.releaseMeta}><strong>{text.version} {release.version}</strong>{release.buildNumber!==null && <span>Build {release.buildNumber}</span>}<span>{text.published} {new Intl.DateTimeFormat(lang==='zh'?'zh-CN':lang,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(release.publishedAt))} UTC</span><a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">{text.revision} <code>{release.sourceRevision.slice(0,8)}</code> ↗</a></div>
@@ -53,7 +53,7 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
       </section>}
     </div>
     <section className={styles.guide}><div><h2>{text.install}</h2><p>{text.compatibility}</p><a href={guide}>{text.guide} →</a></div><ol><li>{text.step1}</li><li>{text.step2}</li><li>{text.step3}</li></ol></section>
-    <details className={styles.api}><summary>{text.api}<span aria-hidden="true">+</span></summary><p>{text.apiText}</p><div className={styles.apiLinks}><a href={`${API_ORIGIN}/v1/releases/stable.json`}><code>api.turboism.dev/v1/releases/stable.json</code> ↗</a><a href={`${API_ORIGIN}/v1/releases/beta.json`}><code>api.turboism.dev/v1/releases/beta.json</code> ↗</a></div><a href="/download/update-api.md">{text.apiGuide} →</a></details>
+    <details className={styles.api}><summary>{text.api}<span aria-hidden="true">+</span></summary><p>{text.apiText}</p><div className={styles.apiLinks}><a href={`${API_ORIGIN}/v1/releases/stable.json`}><code>api.turboism.dev/v1/releases/stable.json</code> ↗</a><a href={`${API_ORIGIN}/v1/releases/beta.json`}><code>api.turboism.dev/v1/releases/beta.json</code> ↗</a><a href={`${API_ORIGIN}/v1/releases/nightly.json`}><code>api.turboism.dev/v1/releases/nightly.json</code> ↗</a></div><a href="/download/update-api.md">{text.apiGuide} →</a></details>
   </main><SiteFooter/></div>;
 }
 function AssetCard({asset,source,text}:{asset:DownloadAsset;source:SourceId;text:DownloadCopy}) {

@@ -6,7 +6,7 @@ The new service is https://api.turboism.dev. The legacy Updates service is indep
 
 - GET /v1/releases/stable.json — published stable product releases
 - GET /v1/releases/beta.json — published prereleases excluding nightly
-- GET /v1/releases/nightly.json — future nightly channel; empty until a real release exists
+- GET /v1/releases/nightly.json — daily changed-only development channel
 - GET /health — synchronization and mirror configuration status
 
 Successful JSON responses support ETag/If-None-Match, HTTP 304, HEAD, and public CORS. No user login or token is needed. Installers are downloaded directly from listed sources, not through the www application.
@@ -36,3 +36,13 @@ HTTP 304 means reuse the previously retrieved JSON; it does not by itself mean t
 ## Automatic synchronization
 
 Published GitHub Releases are the source of truth. OIDC-authenticated GitHub Actions notifications request a refresh when releases change or the protected publisher completes. Scheduled reconciliation runs every 15 minutes. Product binaries are not rebuilt during synchronization. Withdrawn releases stop being advertised; historical storage is not automatically deleted. The build allocator, source-bound receipt and product release workflow remain separate from this read-only website.
+
+
+## Daily Nightly publication
+
+The product workflow checks main at 04:20 Asia/Shanghai each day. It only builds
+when the fixed source commit differs from the last successfully published
+Nightly. No changes means no build number, build or new Release. Failed builds
+and unfinished drafts never advance that baseline. Manual runs obey the same
+check. Nightly is a separate prerelease lane (`X.Y.Z-0.nightly.N`, N=buildNumber),
+not GitHub's stable latest. GitHub scheduling is best effort and may be delayed.

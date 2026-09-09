@@ -7,10 +7,10 @@ const origin=process.env.SITE_ORIGIN||'http://127.0.0.1:3000',api='https://api.t
 await mkdir(dir,{recursive:true});const report=[];
 for(let i=0;i<45;i++){try{const r=await fetch(origin+'/download',{signal:AbortSignal.timeout(25000)});if(r.ok)break;await r.body?.cancel();}catch{}if(i===44)throw new Error('Download page did not start');await new Promise(r=>setTimeout(r,1000));}
 const stableResponse=await fetch(api+'/v1/releases/stable.json',{signal:AbortSignal.timeout(25000)});assert.equal(stableResponse.status,200,'The new API must be public and working');const stable=validateUpdateDocument(await stableResponse.json(),'stable');assert.equal(stable.status,'ready');report.push({test:'live-api',version:stable.release.version,buildNumber:stable.release.buildNumber,sources:stable.release.assets[0].sources.map(s=>s.id)});
-for(const channel of ['stable','beta']){const r=await fetch(origin+`/api/v1/releases/${channel}.json`,{redirect:'manual'});assert.equal(r.status,308);assert.equal(r.headers.get('location'),`${api}/v1/releases/${channel}.json`);}
+for(const channel of ['stable','beta','nightly']){const r=await fetch(origin+`/api/v1/releases/${channel}.json`,{redirect:'manual'});assert.equal(r.status,308);assert.equal(r.headers.get('location'),`${api}/v1/releases/${channel}.json`);}
 assert.equal((await fetch(origin+'/download/update-api.md')).status,200);
 function fixture(channel,official=false){
- const version=channel==='beta'?'1.2.3-beta.10':'1.2.2',tag='v'+version,root=`https://github.com/turboism/Turboism/releases/download/${tag}/`,names=[`TurboismInstaller-${version}.exe`,`TurboismInstaller-${version}.jar`,`turboism-${version}-full.zip`,`turboism-${version}-lite.zip`];
+ const version=channel==='nightly'?'1.2.3-0.nightly.10427':channel==='beta'?'1.2.3-beta.10':'1.2.2',tag='v'+version,root=`https://github.com/turboism/Turboism/releases/download/${tag}/`,names=[`TurboismInstaller-${version}.exe`,`TurboismInstaller-${version}.jar`,`turboism-${version}-full.zip`,`turboism-${version}-lite.zip`];
  const artifact=name=>({name,key:`files/${'b'.repeat(64)}/${name}`,url:root+name,size:1234567,sha256:'b'.repeat(64),mediaType:'application/octet-stream'});
  return {schemaVersion:1,channel,status:'ready',updatedAt:'2026-09-09T00:01:00.000Z',release:{version,tag,channel,buildNumber:10427,sourceRevision:'a'.repeat(40),publishedAt:'2026-09-09T00:00:00.000Z',githubReleaseUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,changelogUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,notes:'Browser-only test fixture. This is not a published release.',assets:names.map((name,i)=>({...artifact(name),kind:['windows-installer','java-installer','full','lite'][i],sources:[...(official?[{id:'official',url:api+'/'+artifact(name).key}]:[]),{id:'github',url:root+name}],checksum:{...artifact(name+'.sha256'),...(official?{url:api+'/'+artifact(name+'.sha256').key}:{})}}))}};
 }
@@ -38,10 +38,15 @@ try{
   await page.locator('[data-channel=beta]').click();await page.waitForFunction(()=>document.querySelector('[aria-busy]')?.getAttribute('aria-busy')==='false');
   assert.equal(await page.locator('[data-channel=beta]').getAttribute('aria-pressed'),'true');
   const beta=await loadPublic('beta');if(beta.status==='not_published')await page.locator('[data-release-status=not_published]').waitFor();
+  await page.locator('[data-channel=nightly]').click();await page.waitForFunction(()=>document.querySelector('[aria-busy]')?.getAttribute('aria-busy')==='false');
+  assert.equal(await page.locator('[data-channel=nightly]').getAttribute('aria-pressed'),'true');
+  const nightly=await loadPublic('nightly');if(nightly.status==='not_published')await page.locator('[data-release-status=not_published]').waitFor();
+  assert.ok((await page.locator('main').textContent()).includes('04:20'));
+  await page.screenshot({path:`${dir}/nightly-live-${width}.png`,fullPage:true});
   await page.locator('[data-channel=stable]').click();await page.locator('article').first().waitFor();
   if(!process.env.DOWNLOAD_LIVE_ONLY){
    let mode='official';await page.route(api+'/v1/releases/*.json',async route=>{
-    const channel=route.request().url().endsWith('beta.json')?'beta':'stable';if(mode==='race'&&channel==='beta')await new Promise(r=>setTimeout(r,550));
+    const channel=route.request().url().endsWith('nightly.json')?'nightly':route.request().url().endsWith('beta.json')?'beta':'stable';if(mode==='race'&&channel==='beta')await new Promise(r=>setTimeout(r,550));
     const body=mode==='empty'?{schemaVersion:1,channel,status:'not_published',updatedAt:'2026-09-09T00:00:00.000Z',release:null}:mode==='error'?{schemaVersion:1,channel,status:'unavailable',release:null,error:{code:'SYNC_UNAVAILABLE'}}:fixture(channel,mode==='official');
     try{await route.fulfill({status:mode==='error'?503:200,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*'},body:JSON.stringify(body)});}catch{/* superseded request */}
    });
@@ -49,6 +54,10 @@ try{
    await page.locator('select').selectOption('official');assert.match(await page.locator('article a[aria-label]').first().getAttribute('href'),/^https:\/\/api\.turboism\.dev\/files\//);
    await page.locator('select').selectOption('github');assert.match(await page.locator('article a[aria-label]').first().getAttribute('href'),/^https:\/\/github.com\/turboism\/Turboism\/releases\/download\//);
    await page.locator('article details').first().locator('summary').click();assert.ok((await page.locator('article').first().textContent()).includes('b'.repeat(64)));assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+   await page.locator('[data-channel=nightly]').click();await page.locator('article').first().waitFor();
+   assert.ok((await page.locator('main').textContent()).includes('1.2.3-0.nightly.10427'));
+   assert.equal(new URL(page.url()).searchParams.get('channel'),'nightly');
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    mode='empty';await page.locator('[data-channel=beta]').click();await page.locator('[data-release-status=not_published]').waitFor();assert.equal(await page.locator('article').count(),0);
    mode='error';await page.locator('[data-channel=beta]').click();await page.locator('[data-release-status=unavailable]').waitFor();assert.equal(await page.locator('article').count(),0);
    mode='race';await page.locator('[data-channel=beta]').click();await page.locator('[data-channel=stable]').click();await page.locator('article').first().waitFor();await page.waitForTimeout(700);assert.ok(!(await page.locator('main').textContent()).includes('1.2.3-beta.10'));

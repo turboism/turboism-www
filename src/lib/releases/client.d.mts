@@ -1,4 +1,4 @@
-export type ReleaseChannel='stable'|'beta';
+export type ReleaseChannel='stable'|'beta'|'nightly';
 export type SourceId='official'|'github';
 export interface Artifact {name:string;key:string;url:string;size:number;sha256:string;mediaType:string}
 export interface DownloadAsset extends Artifact {kind:'windows-installer'|'java-installer'|'full'|'lite';platform:'windows'|null;architecture:null;sources:Array<{id:SourceId;url:string}>;checksum:Artifact}
