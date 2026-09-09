@@ -6,13 +6,15 @@ function object(value){require(value&&typeof value==='object'&&!Array.isArray(va
 function date(value){require(typeof value==='string'&&Number.isFinite(Date.parse(value)));return value;}
 export function unavailable(channel){return{schemaVersion:1,channel,metadataUrl:`${API_ORIGIN}/v1/releases/${channel}.json`,status:'unavailable',release:null,error:{code:'SYNC_UNAVAILABLE',retryAfterSeconds:60}};}
 export function validateUpdateDocument(value,channel){
- require(['stable','beta'].includes(channel));const d=object(value);require(d.schemaVersion===1&&d.channel===channel);
+ require(['stable','beta','nightly'].includes(channel));const d=object(value);require(d.schemaVersion===1&&d.channel===channel);
  if(d.status==='unavailable')return unavailable(channel);
  const common={schemaVersion:1,channel,metadataUrl:`${API_ORIGIN}/v1/releases/${channel}.json`,updatedAt:date(d.updatedAt)};
  if(d.status==='not_published'){require(d.release===null);return{...common,status:'not_published',release:null};}
  require(d.status==='ready');const r=object(d.release);
  const match=typeof r.version==='string'&&r.version.length<=96&&/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/.exec(r.version);
- require(match&&!(match[4]??'').split('.').some(x=>/^0\d+$/.test(x))&&(channel==='stable')===!match[4]);
+ require(match&&!(match[4]??'').split('.').some(x=>/^0\d+$/.test(x)));
+ const declared=!match[4]?'stable':match[4].split('.').includes('nightly')?'nightly':'beta';
+ require(declared===channel);
  require(r.channel===channel&&r.tag==='v'+r.version&&/^[a-f0-9]{40}$/.test(r.sourceRevision));
  require(r.buildNumber===null||(Number.isSafeInteger(r.buildNumber)&&r.buildNumber>0));
  require(r.githubReleaseUrl===`${REPO}/releases/tag/${r.tag}`&&r.changelogUrl===r.githubReleaseUrl);
