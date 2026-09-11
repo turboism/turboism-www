@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {validateDownloadCounts} from '../src/lib/releases/download-counts.mjs';
+const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
+const origin=process.env.SITE_ORIGIN||'http://127.0.0.1:3000', api='https://api.turboism.dev';
+const live=process.env.COUNTS_LIVE_ONLY==='1', dir='artifacts/counts', report=[];
+await mkdir(dir,{recursive:true});
+for(let i=0;i<45;i++){try{const r=await fetch(origin+'/download',{signal:AbortSignal.timeout(25000)});await r.body?.cancel();if(r.ok)break;}catch{}if(i===44)throw new Error('Download page did not start');await new Promise(r=>setTimeout(r,1000));}
+const versions={stable:'1.2.3',beta:'1.3.0-beta.1',nightly:'1.3.0-0.nightly.9'};
+function release(channel){
+ const version=versions[channel],tag='v'+version,base=`https://github.com/turboism/Turboism/releases/download/${tag}/`;
+ const names=[`TurboismInstaller-${version}.exe`,`TurboismInstaller-${version}.jar`,`turboism-${version}-full.zip`,`turboism-${version}-lite.zip`];
+ const a=name=>({name,key:`files/${'b'.repeat(64)}/${name}`,url:base+name,size:1234567,sha256:'b'.repeat(64),mediaType:'application/octet-stream'});
+ return{schemaVersion:1,channel,status:'ready',updatedAt:'2026-09-11T00:00:00Z',release:{version,tag,channel,buildNumber:9,sourceRevision:'a'.repeat(40),publishedAt:'2026-09-11T00:00:00Z',githubReleaseUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,changelogUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,notes:'Browser-only fixture',assets:names.map((n,i)=>({...a(n),kind:['windows-installer','java-installer','full','lite'][i],sources:[{id:'github',url:base+n}],checksum:a(n+'.sha256')}))}};
+}
+function stats(version,total=1234){return{schemaVersion:1,version,tag:'v'+version,status:'ready',unit:'download_requests',total,official:{count:0,since:'2026-09-11T00:00:00.000Z',dedupWindowSeconds:1800},github:{count:total,asOf:'2026-09-11T00:01:00.000Z'},asOf:'2026-09-11T00:01:00.000Z'};}
+const browser=await chromium.launch({headless:true});
+try{
+ for(const width of [1440,375,320]){
+  const context=await browser.newContext({viewport:{width,height:1000},reducedMotion:'reduce'}),page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(String(e)));let mode='ready';const binaryRequests=[];
+  page.on('request',r=>{if(/\/files\//.test(r.url()))binaryRequests.push(r.url());});
+  if(!live){
+   await page.route(api+'/v1/downloads/*.json',async route=>{
+    const version=new URL(route.request().url()).pathname.split('/').pop().slice(0,-5);
+    if(mode==='race'&&version===versions.beta)await new Promise(r=>setTimeout(r,800));
+    let body=stats(version,version===versions.nightly?9:1234);
+    if(mode==='zero')body=stats(version,0);
+    if(mode==='partial')body={...body,status:'partial',total:null,github:{count:null,asOf:null}};
+    if(mode==='wrong')body=stats('99.99.99');
+    try{await route.fulfill({status:mode==='error'?503:200,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*'},body:JSON.stringify(body)});}catch{}
+   });
+  }
+  await page.goto(origin+'/download',{waitUntil:'domcontentloaded'});
+  await page.locator('[data-download-count]').waitFor({timeout:30000});
+  if(live){
+   const version=await page.locator('[data-download-count]').getAttribute('data-count-version');
+   const r=await fetch(`${api}/v1/downloads/${version}.json`);assert.equal(r.status,200);
+   const body=validateDownloadCounts(await r.json(),version);assert.equal(body.status,'ready');
+   await page.waitForFunction(()=>!document.querySelector('[data-count-total]')?.textContent.includes('—'));
+   report.push({test:'public-statistics',width,body});
+  }else await page.waitForFunction(()=>document.querySelector('[data-count-total]')?.textContent.includes('1,234'));
+  assert.equal(await page.locator('[data-download-count]').evaluate(n=>n.previousElementSibling?.getAttribute('href')?.includes('/commit/')),true);
+  const header=page.locator('header.tb-header');
+  for(const lang of ['zh','en','ja']){
+   const desktop=header.locator('.tb-header-row > .tb-language .tb-locale'),language=lang==='zh'?'zh-CN':lang;
+   if(await desktop.isVisible())await desktop.locator(`button[lang="${language}"]`).click();
+   else{await header.locator('.tb-menu > summary').click();await header.locator(`.tb-menu-panel button[lang="${language}"]`).click();await header.locator('.tb-menu > summary').click();}
+   await page.waitForFunction(l=>document.documentElement.lang===l,language);await page.evaluate(()=>document.fonts.ready);
+   const control=page.locator('[data-download-count] summary');await control.click();await page.locator('[data-count-details]').waitFor({state:'visible'});
+   const bounds=await page.locator('[data-count-details]').boundingBox();assert.ok(bounds.x>=0&&bounds.x+bounds.width<=width);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+   if(!live){assert.equal(await page.locator('[data-count-official]').textContent(),'0');assert.equal(await page.locator('[data-count-github]').textContent(),'1,234');}
+   await page.screenshot({path:`${dir}/${live?'live':'fixture'}-${lang}-${width}.png`,fullPage:false});
+   await page.keyboard.press('Escape');assert.equal(await page.locator('[data-download-count]').getAttribute('open'),null);
+   await control.click();await page.locator('main h1').click();assert.equal(await page.locator('[data-download-count]').getAttribute('open'),null);
+   report.push({test:'layout-and-breakdown',live,width,lang,passed:true});
+  }
+  if(!live){
+   await page.route(api+'/v1/releases/*.json',async route=>{const c=new URL(route.request().url()).pathname.split('/').pop().slice(0,-5);await route.fulfill({headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*'},body:JSON.stringify(release(c))});});
+   for(const channel of ['beta','nightly','stable']){
+    await page.locator(`[data-channel=${channel}]`).click();await page.waitForFunction(v=>document.querySelector('[data-download-count]')?.getAttribute('data-count-version')===v,versions[channel]);
+    await page.waitForFunction(n=>document.querySelector('[data-count-total]')?.textContent.includes(n),channel==='nightly'?'9':'1,234');
+   }
+   for(const state of ['zero','partial','wrong','error']){
+    mode=state;await page.locator('[data-channel=stable]').click();await page.locator('article').first().waitFor();
+    await page.waitForFunction(expected=>document.querySelector('[data-count-total]')?.textContent.includes(expected),state==='zero'?'0':'—');
+    assert.equal(await page.locator('article').count(),4);
+   }
+   mode='race';await page.locator('[data-channel=beta]').click();await page.waitForFunction(v=>document.querySelector('[data-count-version]')?.getAttribute('data-count-version')===v,versions.beta);
+   await page.locator('[data-channel=nightly]').click();await page.waitForFunction(v=>document.querySelector('[data-count-version]')?.getAttribute('data-count-version')===v,versions.nightly);await page.waitForTimeout(1000);
+   assert.ok(!(await page.locator('[data-count-total]').textContent()).includes('1,234'));
+   report.push({test:'three-channels-zero-partial-error-race',width,passed:true});
+  }
+  assert.deepEqual(errors,[]);assert.deepEqual(binaryRequests,[],'Reading statistics must not download binaries');await context.close();
+ }
+}finally{await browser.close();await writeFile(dir+'/report.json',JSON.stringify(report,null,2));}
+console.log('Download counts, source details, responsive layouts and optional analytics verified.');
