@@ -1,0 +1,74 @@
+name: Verify live download statistics
+on:
+  push:
+    branches: [verify/download-counts-live-20260911]
+    paths: [.github/workflows/verify-live-download-counts.yml]
+permissions:
+  contents: read
+concurrency:
+  group: verify-live-download-counts
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 6da1f0e735920b9fb66c272867483a4620f5710e
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - name: Verify public statistics and published channels without credentials
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {mkdirSync,writeFileSync} from 'node:fs';
+          import {validateDownloadCounts} from './src/lib/releases/download-counts.mjs';
+          const api='https://api.turboism.dev', report={checkedAt:new Date().toISOString(),binaryDownloads:0,channels:[]};
+          mkdirSync('artifacts',{recursive:true});
+          try {
+            const h=await fetch(api+'/health',{signal:AbortSignal.timeout(30000)});
+            assert.equal(h.status,200);report.health=await h.json();assert.equal(report.health.status,'ready');
+            for(const channel of ['stable','beta','nightly']){
+              const r=await fetch(`${api}/v1/releases/${channel}.json`,{signal:AbortSignal.timeout(30000)});
+              assert.equal(r.status,200);assert.equal(r.headers.get('cf-mitigated'),null);
+              const d=await r.json();assert.equal(d.channel,channel);assert.ok(['ready','not_published'].includes(d.status));
+              const item={channel,status:d.status};report.channels.push(item);
+              if(d.status!=='ready'){assert.equal(d.release,null);continue;}
+              item.version=d.release.version;item.buildNumber=d.release.buildNumber;
+              assert.equal(d.release.assets.length,4);
+              const url=`${api}/v1/downloads/${d.release.version}.json`;
+              const s=await fetch(url,{signal:AbortSignal.timeout(30000)});
+              assert.equal(s.status,200);assert.match(s.headers.get('content-type'),/application\/json/);assert.equal(s.headers.get('access-control-allow-origin'),'*');
+              item.statistics=validateDownloadCounts(await s.json(),d.release.version);
+              assert.equal(item.statistics.status,'ready');assert.equal(item.statistics.total,item.statistics.official.count+item.statistics.github.count);
+              const head=await fetch(url,{method:'HEAD',signal:AbortSignal.timeout(30000)});assert.equal(head.status,200);assert.equal(await head.text(),'');
+              console.log(JSON.stringify(item));
+            }
+          } finally {writeFileSync('artifacts/live-api.json',JSON.stringify(report,null,2));}
+          JS
+      - name: Verify live desktop and mobile interaction in all three languages
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/counts-qa/node_modules/playwright
+          SITE_ORIGIN: https://turboism.dev
+          COUNTS_LIVE_ONLY: '1'
+          QQ_ORIGIN: https://turboism.dev
+          QQ_ROUTES: /download
+        run: |
+          npm install --prefix "$RUNNER_TEMP/counts-qa" playwright@1.61.1
+          "$RUNNER_TEMP/counts-qa/node_modules/.bin/playwright" install --with-deps chromium
+          node scripts/verify-download-counts.mjs
+          node src/brand/verify-qq.mjs
+      - name: Preserve exact checked source revision
+        if: always()
+        run: |
+          mkdir -p artifacts
+          git rev-parse HEAD > artifacts/checked-source.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: download-counts-live-final
+          path: artifacts
+          retention-days: 7
