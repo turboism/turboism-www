@@ -31,18 +31,10 @@ jobs:
           ref: e87c9ff018d9355aa4c9b818f8616a7f1c273f49
           path: .qa-product
           persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          repository: turboism/turboism-learn
-          ref: main
-          path: .qa-learn
-          persist-credentials: false
       - run: |
           git -C .qa-product archive HEAD distribution .github/workflows/distribution-ci.yml > artifacts/api-source.tar
           git -C .qa-product rev-parse HEAD > artifacts/api-commit.txt
-          git -C .qa-learn archive HEAD .github/workflows/deploy-release-api.yml > artifacts/deploy-source.tar
-          git -C .qa-learn rev-parse HEAD > artifacts/deploy-commit.txt
-          rm -rf .qa-product .qa-learn
+          rm -rf .qa-product
       - run: npm ci
       - run: node --test tests/downloads/*.test.mjs
       - run: npm run release:check
