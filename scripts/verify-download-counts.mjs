@@ -49,7 +49,13 @@ try{
    else{await header.locator('.tb-menu > summary').click();await header.locator(`.tb-menu-panel button[lang="${language}"]`).click();await header.locator('.tb-menu > summary').click();}
    await page.waitForFunction(l=>document.documentElement.lang===l,language);await page.evaluate(()=>document.fonts.ready);
    const control=page.locator('[data-download-count] summary');await control.click();await page.locator('[data-count-details]').waitFor({state:'visible'});
-   const bounds=await page.locator('[data-count-details]').boundingBox();assert.ok(bounds.x>=0&&bounds.x+bounds.width<=width);
+   const panel=page.locator('[data-count-details]');
+   // Ready details contain only the heading, source totals and collection date.
+   assert.equal(await panel.locator('p').count(),2,'No policy/history paragraphs in the download hover');
+   const time=panel.locator('time');assert.equal(await time.count(),1);
+   assert.ok(Number.isFinite(Date.parse(await time.getAttribute('datetime'))));
+   assert.ok((await control.getAttribute('title')).includes(await time.textContent()),'Native hover also retains the collection date');
+   const bounds=await panel.boundingBox();assert.ok(bounds.x>=0&&bounds.x+bounds.width<=width);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    if(!live){assert.equal(await page.locator('[data-count-official]').textContent(),'0');assert.equal(await page.locator('[data-count-github]').textContent(),'1,234');}
    await page.screenshot({path:`${dir}/${live?'live':'fixture'}-${lang}-${width}.png`,fullPage:false});
