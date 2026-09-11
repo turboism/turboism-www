@@ -7,6 +7,10 @@ import { API_ORIGIN, formatArtifactSize, loadUpdateDocument, type ReleaseChannel
 import { downloadCopy, type DownloadCopy } from './download-copy';
 import styles from './download-page.module.css';
 import { DownloadCount } from './download-counts';
+import {useDownloadCounts} from './use-download-counts';
+import {FileDownloadCountLabel} from './file-download-count';
+import {countForAsset,selectReleaseNotes} from '@/lib/releases/release-details.mjs';
+import type {FileDownloadCount} from '@/lib/releases/download-counts.mjs';
 export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDocument; initialLocale: Language }) {
   const [lang, setLang] = useState(initialLocale), [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
   const [data, setData] = useState<UpdateDocument>(initial), [busy, setBusy] = useState(false);
@@ -30,6 +34,8 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
     window.addEventListener('popstate',back);return()=>window.removeEventListener('popstate',back);
   },[]);
   const release=!busy && data.channel===channel && data.status==='ready'?data.release:null;
+  const counts=useDownloadCounts(release?.version??null);
+  const notes=release?selectReleaseNotes(release,lang):null;
   const mirrored=Boolean(release?.assets.every(a=>a.sources.some(s=>s.id==='official')));
   const selectedSource:SourceId=mirrored?source:'github';
   const guide=`/docs/${lang}/use/overview`;
@@ -42,11 +48,11 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
     {channel!=='stable' && <p className={styles.warning}>{channel==='nightly'?text.nightlyWarning:text.betaWarning}</p>}
     <div aria-busy={busy} aria-live="polite" className={styles.results}>
       {busy ? <div className={styles.state}><span className={styles.loader} aria-hidden="true"/><h2>{text.loading}</h2></div> : release ? <>
-        <div className={styles.releaseMeta}><strong>{text.version} {release.version}</strong>{release.buildNumber!==null && <span>Build {release.buildNumber}</span>}<span>{text.published} {new Intl.DateTimeFormat(lang==='zh'?'zh-CN':lang,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(release.publishedAt))} UTC</span><a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">{text.revision} <code>{release.sourceRevision.slice(0,8)}</code> ↗</a><DownloadCount key={release.version} version={release.version} lang={lang}/></div>
+        <div className={styles.releaseMeta}><strong>{text.version} {release.version}</strong>{release.buildNumber!==null && <span>Build {release.buildNumber}</span>}<span>{text.published} {new Intl.DateTimeFormat(lang==='zh'?'zh-CN':lang,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(release.publishedAt))} UTC</span><a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">{text.revision} <code>{release.sourceRevision.slice(0,8)}</code> ↗</a><DownloadCount key={release.version} version={release.version} lang={lang} data={counts}/></div>
         <p className={styles.sourceHint}>{mirrored?text.sourceHint:lang==='zh'?'当前提供 GitHub 下载源，官方镜像尚未就绪':lang==='ja'?'現在は GitHub 配布元を利用できます。公式ミラーは準備中です。':'GitHub download source is available; the official mirror is not ready yet'}</p>
-        <div className={styles.grid}>{[...release.assets].sort((a,b)=>['windows-installer','full','java-installer','lite'].indexOf(a.kind)-['windows-installer','full','java-installer','lite'].indexOf(b.kind)).map(asset=><AssetCard key={asset.key} asset={asset} source={selectedSource} text={text}/>)}</div>
+        <div className={styles.grid}>{[...release.assets].sort((a,b)=>['windows-installer','full','java-installer','lite'].indexOf(a.kind)-['windows-installer','full','java-installer','lite'].indexOf(b.kind)).map(asset=><AssetCard key={asset.key} asset={asset} source={selectedSource} text={text} lang={lang} counts={countForAsset(counts,asset)}/>)}</div>
         <p className={styles.safety}>{text.safety}</p>
-        <section className={styles.notes}><h2>{text.notes}</h2>{release.notes?<pre>{release.notes}</pre>:<p>{text.notesFallback}</p>}<a href={release.changelogUrl} target="_blank" rel="noopener noreferrer">{release.tag} ↗</a></section>
+        <section className={styles.notes} data-release-notes><h2>{text.notes}</h2>{notes?.fallback && <p data-notes-fallback>{lang==='zh'?'此版本暂无中文说明，显示英文原文':'このバージョンの日本語訳は未提供のため、英語の原文を表示しています'}</p>}{notes?.text?<pre lang={notes.language} data-notes-language={notes.language}>{notes.text}</pre>:<p>{text.notesFallback}</p>}{release.notesCompareUrl && <a data-notes-compare href={release.notesCompareUrl} target="_blank" rel="noopener noreferrer">{lang==='zh'?'完整变更':lang==='ja'?'すべての変更':'Full changes'} ↗</a>}<a href={release.changelogUrl} target="_blank" rel="noopener noreferrer">{release.tag} ↗</a></section>
       </> : <section className={styles.state} data-release-status={data.status}>
         <p className={styles.stateLabel}>{text[channel]}</p><h2>{data.status==='not_published'?text.empty:text.unavailable}</h2>
         <p>{data.status==='not_published'?text.emptyText:text.unavailableText}</p>
@@ -57,14 +63,14 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
     <details className={styles.api}><summary>{text.api}<span aria-hidden="true">+</span></summary><p>{text.apiText}</p><div className={styles.apiLinks}><a href={`${API_ORIGIN}/v1/releases/stable.json`}><code>api.turboism.dev/v1/releases/stable.json</code> ↗</a><a href={`${API_ORIGIN}/v1/releases/beta.json`}><code>api.turboism.dev/v1/releases/beta.json</code> ↗</a><a href={`${API_ORIGIN}/v1/releases/nightly.json`}><code>api.turboism.dev/v1/releases/nightly.json</code> ↗</a></div><a href="/download/update-api.md">{text.apiGuide} →</a></details>
   </main><SiteFooter/></div>;
 }
-function AssetCard({asset,source,text}:{asset:DownloadAsset;source:SourceId;text:DownloadCopy}) {
+function AssetCard({asset,source,text,lang,counts}:{asset:DownloadAsset;source:SourceId;text:DownloadCopy;lang:Language;counts:FileDownloadCount|null}) {
   const [copied,setCopied]=useState<'no'|'yes'|'failed'>('no');
   const label=({'windows-installer':'windows','java-installer':'java',full:'full',lite:'lite'} as const)[asset.kind];
   const href=asset.sources.find(item=>item.id===source)?.url ?? asset.sources[0].url;
   async function copy(){try{await navigator.clipboard.writeText(asset.sha256);setCopied('yes');}catch{setCopied('failed');}}
   const checksum=source==='github'?asset.sources.find(s=>s.id==='github')!.url+'.sha256':asset.checksum.url;
-  return <article className={`${styles.card} ${asset.kind==='windows-installer'?styles.featured:''}`}>
-    <div className={styles.cardTop}><span className={styles.fileType}>{asset.kind==='windows-installer'?'EXE':asset.kind==='java-installer'?'JAR':'ZIP'}</span>{asset.kind==='windows-installer' && <span className={styles.recommended}>{text.recommended}</span>}<span className={styles.size}>{formatArtifactSize(asset.size)}</span></div>
+  return <article data-asset-key={asset.key} className={`${styles.card} ${asset.kind==='windows-installer'?styles.featured:''}`}>
+    <div className={styles.cardTop}><span className={styles.fileType}>{asset.kind==='windows-installer'?'EXE':asset.kind==='java-installer'?'JAR':'ZIP'}</span>{asset.kind==='windows-installer' && <span className={styles.recommended}>{text.recommended}</span>}<span className={styles.fileMeta}><span className={styles.size}>{formatArtifactSize(asset.size)}</span><span aria-hidden="true">·</span><FileDownloadCountLabel data={counts} lang={lang}/></span></div>
     <h2>{text[label]}</h2><p>{text[`${label}Hint`]}</p><a className={styles.download} href={href} aria-label={`${text.download} ${asset.name}`}>{text.download}<span aria-hidden="true">↓</span></a>
     <details className={styles.integrity}><summary>{text.integrity}</summary><code className={styles.filename}>{asset.name}</code><code className={styles.hash}>{asset.sha256}</code><div><button type="button" onClick={()=>void copy()}>{copied==='yes'?text.copied:copied==='failed'?text.copyFailed:text.copy}</button><a href={checksum}>{text.checksum} ↗</a></div></details>
   </article>;

@@ -1,3 +1,4 @@
+export interface FileDownloadCount {key:string;name:string;sha256:string;official:number|null;github:number|null;total:number|null}
 export interface DownloadCounts {
   schemaVersion: 1;
   status: 'ready' | 'partial';
@@ -5,6 +6,7 @@ export interface DownloadCounts {
   tag: string;
   unit: 'download_requests';
   total: number | null;
+  assets?: FileDownloadCount[];
   official: { count: number | null; since: string | null; dedupWindowSeconds: 1800 };
   github: { count: number | null; asOf: string | null };
   asOf: string;
