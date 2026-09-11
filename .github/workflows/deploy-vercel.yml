@@ -65,6 +65,7 @@ jobs:
           node scripts/verify-violet-typography.mjs
           node scripts/verify-downloads-browser.mjs
           node src/brand/verify-qq.mjs
+          node scripts/verify-download-counts.mjs
       - name: Record the current production deployment
         id: previous
         env:
@@ -111,10 +112,12 @@ jobs:
           QQ_ORIGIN: https://turboism.dev
           QQ_ROUTES: /,/sponsor,/download
           DOWNLOAD_LIVE_ONLY: '1'
+          COUNTS_LIVE_ONLY: '1'
         run: |
           node scripts/verify-vercel-stage.mjs https://turboism.dev
           node scripts/verify-downloads-browser.mjs
           node src/brand/verify-qq.mjs
+          node scripts/verify-download-counts.mjs
       - name: Restore the previous deployment if this cutover failed
         if: failure() && (steps.promote.outcome == 'failure' || steps.verify.outcome == 'failure')
         env:
@@ -144,4 +147,5 @@ jobs:
           path: |
             artifacts/downloads
             artifacts/qq
+            artifacts/counts
           retention-days: 7

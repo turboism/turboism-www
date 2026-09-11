@@ -6,6 +6,7 @@ import { persistLanguage, type Language } from '@/lib/i18n';
 import { API_ORIGIN, formatArtifactSize, loadUpdateDocument, type ReleaseChannel, type SourceId, type DownloadAsset, type UpdateDocument } from '@/lib/releases/client.mjs';
 import { downloadCopy, type DownloadCopy } from './download-copy';
 import styles from './download-page.module.css';
+import { DownloadCount } from './download-counts';
 export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDocument; initialLocale: Language }) {
   const [lang, setLang] = useState(initialLocale), [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
   const [data, setData] = useState<UpdateDocument>(initial), [busy, setBusy] = useState(false);
@@ -41,7 +42,7 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
     {channel!=='stable' && <p className={styles.warning}>{channel==='nightly'?text.nightlyWarning:text.betaWarning}</p>}
     <div aria-busy={busy} aria-live="polite" className={styles.results}>
       {busy ? <div className={styles.state}><span className={styles.loader} aria-hidden="true"/><h2>{text.loading}</h2></div> : release ? <>
-        <div className={styles.releaseMeta}><strong>{text.version} {release.version}</strong>{release.buildNumber!==null && <span>Build {release.buildNumber}</span>}<span>{text.published} {new Intl.DateTimeFormat(lang==='zh'?'zh-CN':lang,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(release.publishedAt))} UTC</span><a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">{text.revision} <code>{release.sourceRevision.slice(0,8)}</code> ↗</a></div>
+        <div className={styles.releaseMeta}><strong>{text.version} {release.version}</strong>{release.buildNumber!==null && <span>Build {release.buildNumber}</span>}<span>{text.published} {new Intl.DateTimeFormat(lang==='zh'?'zh-CN':lang,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(release.publishedAt))} UTC</span><a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">{text.revision} <code>{release.sourceRevision.slice(0,8)}</code> ↗</a><DownloadCount key={release.version} version={release.version} lang={lang}/></div>
         <p className={styles.sourceHint}>{mirrored?text.sourceHint:lang==='zh'?'当前提供 GitHub 下载源，官方镜像尚未就绪':lang==='ja'?'現在は GitHub 配布元を利用できます。公式ミラーは準備中です。':'GitHub download source is available; the official mirror is not ready yet'}</p>
         <div className={styles.grid}>{[...release.assets].sort((a,b)=>['windows-installer','full','java-installer','lite'].indexOf(a.kind)-['windows-installer','full','java-installer','lite'].indexOf(b.kind)).map(asset=><AssetCard key={asset.key} asset={asset} source={selectedSource} text={text}/>)}</div>
         <p className={styles.safety}>{text.safety}</p>
