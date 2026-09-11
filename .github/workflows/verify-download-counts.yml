@@ -1,0 +1,64 @@
+name: Verify download counts
+on:
+  push:
+    branches: [feat/download-counts-20260911]
+  pull_request:
+    paths: ['src/components/download*', 'src/lib/releases/**', 'tests/downloads/**', 'scripts/verify-download-counts.mjs', '.github/workflows/verify-download-counts.yml']
+permissions:
+  contents: read
+concurrency:
+  group: download-counts-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+          cache: npm
+      - run: |
+          mkdir -p artifacts
+          git archive HEAD > artifacts/www-source.tar
+          git rev-parse HEAD > artifacts/www-commit.txt
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: turboism/Turboism
+          ref: e87c9ff018d9355aa4c9b818f8616a7f1c273f49
+          path: .qa-product
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: turboism/turboism-learn
+          ref: main
+          path: .qa-learn
+          persist-credentials: false
+      - run: |
+          git -C .qa-product archive HEAD distribution .github/workflows/distribution-ci.yml > artifacts/api-source.tar
+          git -C .qa-product rev-parse HEAD > artifacts/api-commit.txt
+          git -C .qa-learn archive HEAD .github/workflows/deploy-release-api.yml > artifacts/deploy-source.tar
+          git -C .qa-learn rev-parse HEAD > artifacts/deploy-commit.txt
+          rm -rf .qa-product .qa-learn
+      - run: npm ci
+      - run: node --test tests/downloads/*.test.mjs
+      - run: npm run release:check
+      - run: npm run build
+      - name: Download count browser checks
+        if: ${{ hashFiles('scripts/verify-download-counts.mjs') != '' }}
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/count-qa/node_modules/playwright
+        run: |
+          npm install --prefix "$RUNNER_TEMP/count-qa" playwright@1.61.1
+          "$RUNNER_TEMP/count-qa/node_modules/.bin/playwright" install --with-deps chromium
+          npm start > "$RUNNER_TEMP/count-site.log" 2>&1 &
+          node scripts/verify-download-counts.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: download-counts-checks
+          path: artifacts
+          retention-days: 7
