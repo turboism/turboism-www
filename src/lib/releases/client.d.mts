@@ -2,7 +2,7 @@ export type ReleaseChannel='stable'|'beta'|'nightly';
 export type SourceId='official'|'github';
 export interface Artifact {name:string;key:string;url:string;size:number;sha256:string;mediaType:string}
 export interface DownloadAsset extends Artifact {kind:'windows-installer'|'java-installer'|'full'|'lite';platform:'windows'|null;architecture:null;sources:Array<{id:SourceId;url:string}>;checksum:Artifact}
-export interface Release {version:string;tag:string;channel:ReleaseChannel;buildNumber:number|null;sourceRevision:string;publishedAt:string;githubReleaseUrl:string;changelogUrl:string;notes:string;compatibility:null;assets:DownloadAsset[]}
+export interface Release {version:string;tag:string;channel:ReleaseChannel;buildNumber:number|null;sourceRevision:string;publishedAt:string;githubReleaseUrl:string;changelogUrl:string;notes:string;notesByLanguage?:Partial<Record<'en'|'zh'|'ja',string>>;notesCompareUrl?:string;compatibility:null;assets:DownloadAsset[]}
 interface Base {schemaVersion:1;channel:ReleaseChannel;metadataUrl:string}
 export type UpdateDocument=(Base&{status:'ready';updatedAt:string;release:Release})|(Base&{status:'not_published';updatedAt:string;release:null})|(Base&{status:'unavailable';release:null;error:{code:string;retryAfterSeconds:number}});
 export const API_ORIGIN:string;

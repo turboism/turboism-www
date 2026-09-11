@@ -10,3 +10,5 @@
 @media(prefers-reduced-motion:reduce){.loader{animation:none}}
 
 .notes:has(pre){display:block}.notes pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.9 var(--tb-sans);color:var(--tb-muted);margin:18px 0}.notes:has(pre) a{display:inline-block;margin-top:12px}
+
+.cardTop{flex-wrap:wrap;gap:8px 12px}.fileMeta{margin-left:auto;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--tb-muted);font-size:11px}.fileMeta .size{margin-left:0;white-space:nowrap}.fileMeta [data-file-download-count]{white-space:nowrap}.notes [data-notes-compare]{margin-right:18px}

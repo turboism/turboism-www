@@ -21,7 +21,26 @@ export function validateDownloadCounts(value, version) {
   const complete = d.official.count !== null && d.github.count !== null;
   const total = complete ? d.official.count + d.github.count : null;
   require(count(total) && d.total === total && (d.status === 'ready') === complete);
-  return { schemaVersion: 1, status: d.status, version, tag: d.tag, unit: d.unit, total,
+  let assets;
+  if (d.assets !== undefined) {
+    require(Array.isArray(d.assets) && d.assets.length === 4);
+    const names = [`TurboismInstaller-${version}.exe`,`TurboismInstaller-${version}.jar`,`turboism-${version}-full.zip`,`turboism-${version}-lite.zip`];
+    const seen = new Set();
+    assets = d.assets.map(a => {
+      require(a && names.includes(a.name) && !seen.has(a.name)); seen.add(a.name);
+      require(typeof a.sha256 === 'string' && /^[a-f0-9]{64}$/.test(a.sha256) && a.key === `files/${a.sha256}/${a.name}`);
+      require(count(a.official) && count(a.github) && count(a.total));
+      const expected = a.official === null || a.github === null ? null : a.official + a.github;
+      require(count(expected) && a.total === expected);
+      return {key:a.key,name:a.name,sha256:a.sha256,official:a.official,github:a.github,total:a.total};
+    });
+    for (const source of ['official','github']) {
+      const values = assets.map(a=>a[source]);
+      const sum = values.some(n=>n===null)?null:values.reduce((a,b)=>a+b,0);
+      require(count(sum) && sum === d[source].count);
+    }
+  }
+  return { schemaVersion: 1, status: d.status, version, tag: d.tag, unit: d.unit, total, ...(assets ? {assets} : {}),
     official: { count: d.official.count, since: d.official.since, dedupWindowSeconds: 1800 },
     github: { count: d.github.count, asOf: d.github.asOf }, asOf: d.asOf };
 }

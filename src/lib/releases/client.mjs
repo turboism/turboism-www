@@ -1,3 +1,4 @@
+import {optionalReleaseNotes} from './release-details.mjs';
 /** Read-only client for the independent release API; legacy Updates is never queried. */
 export const API_ORIGIN='https://api.turboism.dev';
 const REPO='https://github.com/turboism/Turboism';
@@ -23,7 +24,7 @@ export function validateUpdateDocument(value,channel){
  require(Array.isArray(r.assets)&&r.assets.length===4);
  const assets=names.map((name,i)=>{const a=r.assets.find(x=>x?.name===name),base=artifact(a,name);require(a.kind===['windows-installer','java-installer','full','lite'][i]);require(Array.isArray(a.sources)&&a.sources.length>=1&&a.sources.length<=2);const ids=new Set();const sources=a.sources.map(source=>{require(source&&['official','github'].includes(source.id)&&!ids.has(source.id));ids.add(source.id);const url=source.id==='github'?root+name:`${API_ORIGIN}/${base.key}`;require(source.url===url);return{id:source.id,url};});require(ids.has('github'));return{...base,kind:a.kind,platform:i===0?'windows':null,architecture:null,sources,checksum:artifact(a.checksum,name+'.sha256')};});
  require(typeof r.notes==='string'&&r.notes.length<=24000);
- return{...common,status:'ready',release:{version:r.version,tag:r.tag,channel,buildNumber:r.buildNumber,sourceRevision:r.sourceRevision,publishedAt:date(r.publishedAt),githubReleaseUrl:r.githubReleaseUrl,changelogUrl:r.changelogUrl,notes:r.notes,compatibility:null,assets}};
+ return{...common,status:'ready',release:{version:r.version,tag:r.tag,channel,buildNumber:r.buildNumber,sourceRevision:r.sourceRevision,publishedAt:date(r.publishedAt),githubReleaseUrl:r.githubReleaseUrl,changelogUrl:r.changelogUrl,notes:r.notes,...optionalReleaseNotes(r),compatibility:null,assets}};
 }
 export async function loadUpdateDocument(channel,fetcher=fetch,signal){
  try{

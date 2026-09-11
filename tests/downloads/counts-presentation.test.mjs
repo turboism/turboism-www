@@ -16,5 +16,7 @@ test('download details retain source totals, real collection time and unavailabl
   assert.match(source, /text\.since/);
   assert.match(source, /text\.unknown/);
   assert.match(source, /text\.partial/);
-  assert.match(source, /loadDownloadCounts\(version, fetch, controller\.signal\)/);
+  const hook = readFileSync(new URL('../../src/components/use-download-counts.ts', import.meta.url), 'utf8');
+  assert.match(hook, /loadDownloadCounts\(version,fetch,controller\.signal\)/);
+  assert.doesNotMatch(source, /loadDownloadCounts\(/);
 });

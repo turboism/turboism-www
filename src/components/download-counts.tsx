@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { Language } from '@/lib/i18n';
-import { loadDownloadCounts, type DownloadCounts } from '@/lib/releases/download-counts.mjs';
+import { type DownloadCounts } from '@/lib/releases/download-counts.mjs';
 import styles from './download-counts.module.css';
 
 const copy = {
@@ -17,17 +17,9 @@ const copy = {
     unknown: '統計を取得できません', partial: '一部の統計を取得できません' },
 };
 
-export function DownloadCount({ version, lang }: { version: string; lang: Language }) {
-  const [data, setData] = useState<DownloadCounts | null>(null);
+export function DownloadCount({ version, lang, data }: { version: string; lang: Language; data: DownloadCounts | null }) {
   const root = useRef<HTMLDetailsElement>(null);
   const text = copy[lang];
-  useEffect(() => {
-    const controller = new AbortController();
-    void loadDownloadCounts(version, fetch, controller.signal).then(value => {
-      if (!controller.signal.aborted) setData(value);
-    });
-    return () => controller.abort();
-  }, [version]);
   useEffect(() => {
     const outside = (e: PointerEvent) => { if (root.current && !root.current.contains(e.target as Node)) root.current.open = false; };
     const escape = (e: KeyboardEvent) => {
