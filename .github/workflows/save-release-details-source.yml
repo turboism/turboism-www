@@ -1,0 +1,50 @@
+name: Preserve release detail candidate source
+on:
+  push:
+    branches: [feat/release-details-20260911]
+    paths: [.github/workflows/save-release-details-source.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  preserve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - name: Recover only the exact previously built source, not its pass/fail conclusion
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git diff --exit-code 8bc9b81e096c7e591340bc5775860152321e1f08 HEAD -- . ':(exclude).github/workflows/save-release-details-source.yml'
+          gh api repos/turboism/turboism-www/actions/artifacts/10188733709/zip > "$RUNNER_TEMP/source.zip"
+          python3 - <<'PY'
+          import hashlib,os,zipfile,subprocess
+          from pathlib import Path
+          with zipfile.ZipFile(Path(os.environ['RUNNER_TEMP'])/'source.zip') as z:patch=z.read('changes.patch')
+          assert hashlib.sha256(patch).hexdigest()=='e2c2c0db3e8ec9e2e3a1daf2c05e88c0b231659cbcb9db657486e31d9f253f65'
+          path=Path(os.environ['RUNNER_TEMP'])/'source.patch';path.write_bytes(patch)
+          subprocess.run(['git','apply','--check',str(path)],check=True)
+          subprocess.run(['git','apply','--index',str(path)],check=True)
+          subprocess.run(['git','diff','--cached','--check'],check=True)
+          PY
+      - run: node --test tests/downloads/*.test.mjs
+      - name: Commit candidate code on the feature branch only
+        run: |
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'feat: add per-file count and locale-aware notes candidate; browser gate pending'
+          git push origin HEAD:refs/heads/feat/release-details-20260911
+          mkdir -p artifacts
+          git rev-parse HEAD > artifacts/commit.txt
+          git archive HEAD > artifacts/source.tar
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: release-details-candidate-source
+          path: artifacts
+          retention-days: 7
