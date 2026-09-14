@@ -91,7 +91,7 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           set -euo pipefail
-          url="$(vercel deploy --prebuilt --prod --skip-domain --yes --token="$VERCEL_TOKEN")"
+          url="$(vercel deploy --prebuilt --archive=tgz --prod --skip-domain --yes --token="$VERCEL_TOKEN")"
           STAGED_URL="$url" node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           const url = new URL(process.env.STAGED_URL);
