@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 
-const hero = await readFile(new URL('../src/components/violet-hero.tsx', import.meta.url), 'utf8');
-const sponsor = await readFile(new URL('../src/components/sponsor-page.tsx', import.meta.url), 'utf8');
+const hero = readFileSync(new URL('../src/components/violet-hero.tsx', import.meta.url), 'utf8');
+const sponsor = readFileSync(new URL('../src/components/sponsor-page.tsx', import.meta.url), 'utf8');
 
 test('homepage supporting copy is intentionally reduced in every locale', () => {
   for (const text of [
