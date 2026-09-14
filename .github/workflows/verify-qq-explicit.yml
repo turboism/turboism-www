@@ -1,0 +1,50 @@
+name: Verify explicit QQ interaction
+on:
+  push:
+    branches: [fix/qq-opt-in-copy-20260915]
+  pull_request:
+    paths: ['src/brand/**', 'src/components/violet-hero.tsx', 'src/components/sponsor-page*', 'src/app/violet-home.css', 'scripts/verify-qq-explicit.mjs', 'tests/site-copy.test.ts', '.github/workflows/verify-qq-explicit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: qq-explicit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Verify opt-in behavior and page copy
+        run: |
+          node --test src/brand/qq-explicit.test.mjs
+          npx --no-install tsx --test tests/site-copy.test.ts
+          npm run release:check
+          npm run build
+      - name: Check actual browser interactions
+        if: success()
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/qq-qa/node_modules/playwright
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qq-qa" playwright@1.61.1
+          "$RUNNER_TEMP/qq-qa/node_modules/.bin/playwright" install --with-deps chromium
+          npm start > "$RUNNER_TEMP/qq-server.log" 2>&1 &
+          node scripts/verify-qq-explicit.mjs
+          node scripts/verify-mobile-home.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: qq-explicit-verification
+          path: |
+            artifacts/qq
+            artifacts/qq-explicit
+            artifacts/mobile-home
+          retention-days: 7

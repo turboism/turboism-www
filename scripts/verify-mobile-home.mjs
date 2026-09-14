@@ -28,7 +28,7 @@ try {
     // Exercise the real QQ dialog without launching an external app during QA.
     await page.addInitScript(() => {
       document.addEventListener('click', event => {
-        if (event.target.closest?.('[data-qq-trigger],[data-qq-launch]')) event.preventDefault();
+        if (event.target.closest?.('[data-qq-launch]')) event.preventDefault();
       }, true);
     });
     page.on('pageerror', error => errors.push(error.message));
@@ -41,7 +41,7 @@ try {
         const copy = document.querySelector('.vh-copy').getBoundingClientRect();
         const header = document.querySelector('.tb-header').getBoundingClientRect();
         const footer = document.querySelector('.tb-footer').getBoundingClientRect();
-        const core = [...document.querySelectorAll('.vh-copy h1, .vh-lead, .vh-description, .vh-actions a')].map(node => {
+        const core = [...document.querySelectorAll('.vh-copy h1, .vh-description, .vh-actions a')].map(node => {
           const r = node.getBoundingClientRect();
           return { text: node.textContent, left: r.left, right: r.right, top: r.top, bottom: r.bottom };
         });

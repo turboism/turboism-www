@@ -7,8 +7,8 @@
 .vh-copy h1 em { position: relative; font-style: normal; isolation: isolate; }
 .violet-home[lang=en] h1 em { font-style: italic; }
 .vh-copy h1 em::before { content: ''; position: absolute; z-index: -1; inset: auto -.02em .08em .03em; height: .26em; background: var(--tb-yellow); transform: rotate(-2.5deg); }
-.vh-lead { margin: 30px 0 12px; color: var(--tb-ink); font-size: 17px; }
-.vh-description { color: var(--tb-muted); font-size: 13px; line-height: 1.9; margin: 0; }
+
+.vh-description { color: var(--tb-muted); font-size: 13px; line-height: 1.9; margin: 26px 0 0; }
 .vh-actions { display: flex; justify-content: center; gap: 14px; margin-top: 30px; }
 .vh-actions a { pointer-events: auto; min-height: 49px; padding: 12px 22px; border: 1px solid var(--tb-border); border-radius: 5px; display: inline-flex; align-items: center; gap: 22px; font-size: 13px; text-decoration: none; }
 .vh-actions .vh-primary { background: var(--tb-violet); color: #fff; border-color: var(--tb-violet); }
@@ -25,7 +25,7 @@
 .vh-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @keyframes vh-drift { from { transform: translate(-4px, -4px) rotate(-2deg); } to { transform: translate(4px, 4px) rotate(2deg); } }
 @media(max-width:1199px){.violet-home{min-height:800px}.vh-copy{padding:160px 20px}.vh-word-0{--x:22%;--y:8%}.vh-word-1{--x:78%;--y:10%}.vh-word-2{--x:17%;--y:73%}.vh-word-3{--x:80%;--y:74%}.vh-word-4{--x:25%;--y:84%}.vh-word-5{--x:75%;--y:93%}.vh-word-6{--x:17%;--y:22%}.vh-word-7{--x:75%;--y:22%}.vh-word-8{--x:50%;--y:6%}.vh-word-9{--x:16%;--y:94%}.vh-word-10{--x:50%;--y:17%}.vh-word-11{--x:73%;--y:85%}.vh-word-12{--x:48%;--y:97%}}
-@media(max-width:700px){.violet-home{min-height:1000px}.vh-copy{padding:265px 14px 330px;max-width:100%;}.vh-copy h1{font-size:clamp(48px,12vw,78px)}.violet-home[lang=en] h1{font-size:clamp(54px,14vw,94px)}.vh-lead{font-size:14px}.vh-description{font-size:12px}.vh-eyebrow{font-size:9px;letter-spacing:1.2px}.vh-actions{gap:9px}.vh-actions a{padding:12px 14px;font-size:12px;gap:12px}.vh-word{font-size:12px;padding:12px 6px}.vh-word-0{--x:35%;--y:4%}.vh-word-1{--x:69%;--y:10%}.vh-word-2{--x:32%;--y:16%}.vh-word-3{--x:69%;--y:69%}.vh-word-4{--x:35%;--y:75%}.vh-word-5{--x:66%;--y:81%}.vh-word-6{--x:71%;--y:21%}.vh-word-7{--x:68%;--y:5%}.vh-word-8{--x:21%;--y:10%}.vh-word-9{--x:30%;--y:87%}.vh-word-10{--x:25%;--y:22%}.vh-word-11{--x:75%;--y:88%}.vh-word-12{--x:48%;--y:95%}}
+@media(max-width:700px){.violet-home{min-height:1000px}.vh-copy{padding:265px 14px 330px;max-width:100%;}.vh-copy h1{font-size:clamp(48px,12vw,78px)}.violet-home[lang=en] h1{font-size:clamp(54px,14vw,94px)}.vh-description{font-size:12px}.vh-eyebrow{font-size:9px;letter-spacing:1.2px}.vh-actions{gap:9px}.vh-actions a{padding:12px 14px;font-size:12px;gap:12px}.vh-word{font-size:12px;padding:12px 6px}.vh-word-0{--x:35%;--y:4%}.vh-word-1{--x:69%;--y:10%}.vh-word-2{--x:32%;--y:16%}.vh-word-3{--x:69%;--y:69%}.vh-word-4{--x:35%;--y:75%}.vh-word-5{--x:66%;--y:81%}.vh-word-6{--x:71%;--y:21%}.vh-word-7{--x:68%;--y:5%}.vh-word-8{--x:21%;--y:10%}.vh-word-9{--x:30%;--y:87%}.vh-word-10{--x:25%;--y:22%}.vh-word-11{--x:75%;--y:88%}.vh-word-12{--x:48%;--y:95%}}
 @media(prefers-reduced-motion:reduce){.vh-word span{animation:none}.vh-actions a{transition:none}}
 
 /* Only the landing page is a single-screen composition. Content routes keep
@@ -51,7 +51,7 @@
   }
   .tb-homepage .vh-copy { width: min(100%, 760px); max-width: 100%; padding: 0; }
   .tb-homepage .vh-eyebrow { margin-bottom: 20px; }
-  .tb-homepage .vh-lead { margin: 20px 0 10px; }
+  .tb-homepage .vh-description { margin-top: 20px; }
   .tb-homepage .vh-actions { margin-top: 22px; }
   .tb-homepage .tb-footer {
     position: absolute;
@@ -85,8 +85,7 @@
   .tb-homepage .violet-home { padding-block: 64px; }
   .tb-homepage .vh-copy h1, .tb-homepage .violet-home[lang=en] h1, .tb-homepage .violet-home[lang=ko] h1 { font-size: 42px; }
   .tb-homepage .vh-eyebrow { margin-bottom: 8px; }
-  .tb-homepage .vh-lead { font-size: 13px; margin: 10px 0 4px; }
-  .tb-homepage .vh-description { font-size: 12px; line-height: 1.6; }
+  .tb-homepage .vh-description { font-size: 12px; line-height: 1.6; margin-top: 10px; }
   .tb-homepage .vh-actions { margin-top: 12px; }
   .tb-homepage .vh-actions a { min-height: 44px; padding: 8px 14px; }
   .tb-homepage .vh-field { display: none; }

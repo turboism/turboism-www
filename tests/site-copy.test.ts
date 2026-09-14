@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const hero = readFileSync('src/components/violet-hero.tsx', 'utf8');
+const sponsor = readFileSync('src/components/sponsor-page.tsx', 'utf8');
+test('homepage removes the requested supporting lines rather than leaving empty layout elements', () => {
+  assert.doesNotMatch(hero, /为 Live2D Cubism，多添一点可能|少一点重复，把时间留给真正喜欢的事/);
+  assert.doesNotMatch(hero, /className="vh-lead"|text\.description\[1\]/);
+  assert.match(hero, /工具、插件与自动化/);
+  assert.match(hero, /className="vh-primary"/);
+  assert.match(hero, /className="vh-secondary"/);
+});
+test('sponsor copy explains personal maintenance and removes the optional note and acknowledgements CTA', () => {
+  assert.match(sponsor, /Turboism是一个个人维护的开源项目, 开发者无法从中获取收益, 如果你愿意让这个项目长期发展, 请考虑支持我们/);
+  assert.doesNotMatch(sponsor, /每一份支持，都让这个项目多一点继续打磨的空间|自愿支持，金额由你决定|看看一起走来的人/);
+  assert.doesNotMatch(sponsor, /text\.note|text\.thanks|href="\/thanks"/);
+  assert.match(sponsor, /https:\/\/ifdian.net\/a\/raintrap341/);
+});
