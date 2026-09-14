@@ -28,7 +28,7 @@ try {
     assert.equal(await hero.locator('a[href="/thanks"]').count(), 0);
     assert.equal(await hero.locator('p').count(), 3, 'Eyebrow, lead and new explanation only');
     assert.equal(await hero.locator('a[href="https://ifdian.net/a/raintrap341"]').count(), 1);
-    if (locale === 'zh') assert.ok((await hero.innerText()).includes('Turboism 是一个个人维护的开源项目，开发者无法从中获取收益。如果你愿意让这个项目长期发展，请考虑支持我们。'));
+    if (locale === 'zh') assert.ok((await hero.innerText()).includes('Turboism是一个个人维护的开源项目, 开发者无法从中获取收益, 如果你愿意让这个项目长期发展, 请考虑支持我们'));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.screenshot({ path: `artifacts/qq-explicit/sponsor-${locale}-${width}.png`, fullPage: true });
     assert.deepEqual(errors, []); report.push({ width, locale, homepageCopy: true, sponsorCopy: true }); await context.close();
