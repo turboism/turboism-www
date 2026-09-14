@@ -33,9 +33,9 @@ jobs:
         run: |
           set -euo pipefail
           git init docs
-          git -C docs fetch --depth=1 https://github.com/turboism/turboism-docs.git a654392ac73e97ae73176987a44cd1c7f170fbab
+          git -C docs fetch --depth=1 https://github.com/turboism/turboism-docs.git f50e1a9ab144e5eabc38ee52d016a4beca3ee350
           git -C docs checkout --detach FETCH_HEAD
-          test "$(git -C docs rev-parse HEAD)" = a654392ac73e97ae73176987a44cd1c7f170fbab
+          test "$(git -C docs rev-parse HEAD)" = f50e1a9ab144e5eabc38ee52d016a4beca3ee350
       - name: Check and build the existing docs project
         working-directory: docs
         run: |
@@ -59,6 +59,7 @@ jobs:
           npm start > "$RUNNER_TEMP/docs.log" 2>&1 &
           node brand/verify-browser.mjs
           node scripts/verify-site-language.mjs
+          node scripts/verify-language-readiness.mjs
       - name: Stage, verify and promote with guarded rollback
         working-directory: docs
         env:
@@ -84,7 +85,7 @@ jobs:
            console.log(`Verified QQ navigation, chat-free help, all four docs locales and SDK webfonts at ${origin}`);
           }
           try{
-           staged=cli(['deploy','--prebuilt','--prod','--skip-domain','--yes'],true).trim();const url=new URL(staged);assert.equal(url.protocol,'https:');assert.ok(url.hostname.endsWith('.vercel.app'));
+           staged=cli(['deploy','--prebuilt','--archive=tgz','--prod','--skip-domain','--yes'],true).trim();const url=new URL(staged);assert.equal(url.protocol,'https:');assert.ok(url.hostname.endsWith('.vercel.app'));
            await verify(url.origin,true);
            assert.equal((await current()).id,previous.id,'Another production deployment occurred; do not overwrite it');
            promoting=true;cli(['promote',staged,'--yes']);
@@ -96,7 +97,7 @@ jobs:
             catch(error){if(attempt===17)throw error;console.log(`Public propagation check ${attempt+1}: ${error.message}`);await new Promise(r=>setTimeout(r,10000));}
            }
            execFileSync(process.execPath,['scripts/verify-site-language.mjs'],{stdio:'inherit',timeout:300000,env:{...process.env,SITE_ORIGIN:'https://turboism.dev',LANGUAGE_LIVE_ONLY:'1'}});
-           writeFileSync('artifacts/brand/deployment.json',JSON.stringify({project,source:'a654392ac73e97ae73176987a44cd1c7f170fbab',staged,previous:previous.id,verified:true},null,2));
+           writeFileSync('artifacts/brand/deployment.json',JSON.stringify({project,source:'f50e1a9ab144e5eabc38ee52d016a4beca3ee350',staged,previous:previous.id,verified:true},null,2));
           }catch(error){
            if(promoting&&staged){const actual=await current();if(actual.url===new URL(staged).hostname)cli(['rollback',previous.id,'--yes']);}
            throw error;
