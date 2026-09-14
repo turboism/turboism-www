@@ -1,3 +1,4 @@
+import { persistLanguagePreference, readLanguagePreference } from './language-preference.mjs';
 import { readFileSync } from 'node:fs';
 const navigation = JSON.parse(readFileSync(new URL('./navigation.json', import.meta.url), 'utf8'));
 const escape = value => String(value).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -9,6 +10,8 @@ export function renderStaticHeader(active = 'sdk', locale = 'en') {
  return `<header data-turboism-nav data-turboism-brand="${navigation.version}" class="tb-header"><div class="tb-header-row"><a class="tb-logo" href="https://turboism.dev/" aria-label="Turboism">Turboism.</a>${nav}${language}${socials}<details class="tb-menu"><summary aria-label="${escape(text.menu)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary><div class="tb-menu-panel">${nav}${language}</div></details></div></header>`;
 }
 export const staticHeaderScript = `(() => {
+ const persistLanguagePreference=${persistLanguagePreference.toString()};
+ const readLanguagePreference=${readLanguagePreference.toString()};
  const labels=${JSON.stringify(navigation.labels)};
  const header=document.querySelector('[data-turboism-nav]'); if(!header)return;
  const change=(locale,persist)=>{if(!labels[locale])return;header.lang=locale==='zh'?'zh-CN':locale;
@@ -16,8 +19,8 @@ export const staticHeaderScript = `(() => {
   header.querySelectorAll('nav').forEach(nav=>nav.setAttribute('aria-label',labels[locale].nav));
   header.querySelector('summary').setAttribute('aria-label',labels[locale].menu);
   header.querySelectorAll('[data-tb-lang]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.tbLang===locale)));
-  if(persist){const domain=location.hostname==='turboism.dev'||location.hostname.endsWith('.turboism.dev')?'; Domain=.turboism.dev':'';document.cookie='turboism-language='+locale+'; Path=/; Max-Age=31536000; SameSite=Lax'+domain+(location.protocol==='https:'?'; Secure':'');}
+  if(persist)persistLanguagePreference(locale);
  };
- const saved=document.cookie.split('; ').find(item=>item.startsWith('turboism-language='))?.split('=')[1];change(saved||'en',false);
+ const saved=readLanguagePreference();change(saved||'en',false);
  header.querySelectorAll('[data-tb-lang]').forEach(button=>button.addEventListener('click',()=>change(button.dataset.tbLang,true)));
 })();`;
