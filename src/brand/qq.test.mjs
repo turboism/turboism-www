@@ -8,8 +8,8 @@ test('QQ group is fixed and native requests do not need expiring invitation link
   const desktop = new URL(qqLink('Windows NT 10.0', 1000));assert.equal(desktop.protocol, 'tencent:');
   assert.equal(JSON.parse(Buffer.from(desktop.searchParams.get('param'), 'hex').toString()).groupUin, Number(QQ_GROUP));
 });
-test('all three languages retain accessible fallback controls and a theme-colored vector icon', () => {
-  for (const locale of ['zh','en','ja']) {
+test('all four languages retain accessible fallback controls and a theme-colored vector icon', () => {
+  for (const locale of ['zh','en','ja','ko']) {
     const markup=qqMarkup(locale);assert.match(markup,/726739398/);assert.match(markup,/aria-expanded="false"/);assert.match(markup,/role="dialog"/);assert.match(markup,/data-qq-copy/);assert.match(markup,/fill="currentColor"/);assert.doesNotMatch(markup,/https?:\/\/(?:qm|shang)\.qq\.com/);
   }
   assert.match(qqMarkup('invalid'),/QQ/);new Function(qqStaticScript());

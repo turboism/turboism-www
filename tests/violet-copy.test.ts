@@ -10,14 +10,18 @@ assert.ok(match, 'The hero localization object must be present');
 const copy = JSON.parse(JSON.stringify(runInNewContext(`(${match[1]})`, {}, { timeout: 1000 })));
 
 test('Chinese supporting copy has no terminal full stops', () => {
-  assert.equal(copy.zh.lead, '为 Live2D Cubism，多添一点可能');
-  assert.deepEqual(copy.zh.description, ['工具、插件与自动化', '少一点重复，把时间留给真正喜欢的事']);
+  assert.equal(copy.zh.description, '工具、插件与自动化');
+  for (const locale of ['en', 'zh', 'ja', 'ko']) {
+    assert.equal(copy[locale].lead, undefined);
+    assert.equal(typeof copy[locale].description, 'string');
+  }
 });
 
 test('Headline punctuation and other locales remain unchanged', () => {
   assert.equal(copy.zh.title.join(''), '专注创作。');
   assert.equal(copy.en.title.join(''), 'Just create.');
   assert.equal(copy.ja.title.join(''), '創作に集中。');
-  assert.equal(copy.en.lead, 'A little more possibility for Live2D Cubism.');
-  assert.equal(copy.ja.lead, 'Live2D Cubism に、もう少しの可能性を。');
+  assert.equal(copy.ko.title.join(''), '창작에 집중.');
+  assert.equal(copy.en.description, 'Tools, plugins, and automation.');
+  assert.equal(copy.ja.description, 'ツール、プラグイン、そして自動化。');
 });

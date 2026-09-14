@@ -30,8 +30,8 @@ try {
       await page.waitForFunction(value => document.querySelector('.violet-home')?.getAttribute('lang') === value, locale === 'zh' ? 'zh-CN' : locale);
       await page.evaluate(() => document.fonts.ready);
       if (locale === 'zh') {
-        check(`${width}: Chinese lead has no terminal full stop`, await page.locator('.vh-lead').innerText(), '为 Live2D Cubism，多添一点可能');
-        check(`${width}: Chinese description has no terminal full stops`, await page.locator('.vh-description').innerText(), '工具、插件与自动化\n少一点重复，把时间留给真正喜欢的事');
+        check(`${width}: removed supporting lead leaves no empty element`, await page.locator('.vh-lead').count(), 0);
+        check(`${width}: Chinese description has no terminal full stops`, await page.locator('.vh-description').innerText(), '工具、插件与自动化');
         check(`${width}: headline punctuation is preserved`, await page.locator('#violet-heading').innerText(), '专注创作。');
       }
       const first = page.locator('.vh-word').first();

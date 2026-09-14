@@ -23,9 +23,6 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Read bundled framework guidance
-        run: |
-          find node_modules/next/dist/docs -type f -iname '*css*' -exec head -100 {} \;
       - name: Verify opt-in behavior and page copy
         run: |
           node --test src/brand/qq-explicit.test.mjs
@@ -42,15 +39,12 @@ jobs:
           npm start > "$RUNNER_TEMP/qq-server.log" 2>&1 &
           node scripts/verify-qq-explicit.mjs
           node scripts/verify-mobile-home.mjs
-      - name: Capture exact source for review
-        if: always()
-        run: git archive --format=tar.gz -o "$RUNNER_TEMP/qq-source.tar.gz" HEAD
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: qq-explicit-verification
           path: |
-            ${{ runner.temp }}/qq-source.tar.gz
+            artifacts/qq
             artifacts/qq-explicit
             artifacts/mobile-home
           retention-days: 7

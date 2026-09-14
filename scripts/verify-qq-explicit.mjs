@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdir, writeFile } from 'node:fs/promises';
+process.env.QQ_ROUTES ||= '/,/sponsor,/download';
+await import('../src/brand/verify-qq.mjs');
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const origin = process.env.SITE_ORIGIN || 'http://127.0.0.1:3000';
+const descriptions = { en: 'Tools, plugins, and automation.', zh: '工具、插件与自动化', ja: 'ツール、プラグイン、そして自動化。', ko: '도구, 플러그인, 그리고 자동화.' };
+const report = [];
+await mkdir('artifacts/qq-explicit', { recursive: true });
+const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined });
+try {
+  for (const width of [1440, 390, 320]) for (const locale of ['en', 'zh', 'ja', 'ko']) {
+    const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce' });
+    await context.addCookies([{ name: 'turboism-language', value: locale, url: origin }]);
+    const page = await context.newPage(), errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(origin, { waitUntil: 'networkidle' });
+    await page.waitForFunction(value => document.documentElement.lang === value, locale === 'zh' ? 'zh-CN' : locale);
+    assert.equal(await page.locator('.vh-lead').count(), 0);
+    assert.equal(await page.locator('.vh-description').innerText(), descriptions[locale]);
+    assert.equal(await page.locator('.vh-description br').count(), 0);
+    assert.equal(await page.locator('.vh-actions a').count(), 2);
+    await page.screenshot({ path: `artifacts/qq-explicit/home-${locale}-${width}.png` });
+    await page.goto(origin + '/sponsor', { waitUntil: 'networkidle' });
+    await page.waitForFunction(value => document.documentElement.lang === value, locale === 'zh' ? 'zh-CN' : locale);
+    const hero = page.locator('section[aria-labelledby="sponsor-title"]');
+    assert.equal(await hero.locator('a[href="/thanks"]').count(), 0);
+    assert.equal(await hero.locator('p').count(), 3, 'Eyebrow, lead and new explanation only');
+    assert.equal(await hero.locator('a[href="https://ifdian.net/a/raintrap341"]').count(), 1);
+    if (locale === 'zh') assert.ok((await hero.innerText()).includes('Turboism 是一个个人维护的开源项目，开发者无法从中获取收益。如果你愿意让这个项目长期发展，请考虑支持我们。'));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await page.screenshot({ path: `artifacts/qq-explicit/sponsor-${locale}-${width}.png`, fullPage: true });
+    assert.deepEqual(errors, []); report.push({ width, locale, homepageCopy: true, sponsorCopy: true }); await context.close();
+  }
+} finally { await browser.close(); await writeFile('artifacts/qq-explicit/report.json', JSON.stringify(report, null, 2)); }
+console.log(`Verified ${report.length} homepage/sponsor copy workflows in addition to explicit QQ interactions.`);
