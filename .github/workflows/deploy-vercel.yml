@@ -63,6 +63,8 @@ jobs:
           npm run start > "$RUNNER_TEMP/violet-next.log" 2>&1 &
           node scripts/verify-violet-browser.mjs
           node scripts/verify-violet-typography.mjs
+          node scripts/verify-mobile-home.mjs
+          node scripts/verify-downloads-offline.mjs
           node scripts/verify-downloads-browser.mjs
           node src/brand/verify-qq.mjs
           node scripts/verify-download-counts.mjs
@@ -115,6 +117,7 @@ jobs:
           COUNTS_LIVE_ONLY: '1'
         run: |
           node scripts/verify-vercel-stage.mjs https://turboism.dev
+          node scripts/verify-mobile-home.mjs
           node scripts/verify-downloads-browser.mjs
           node src/brand/verify-qq.mjs
           node scripts/verify-download-counts.mjs
@@ -148,4 +151,7 @@ jobs:
             artifacts/downloads
             artifacts/qq
             artifacts/counts
+            artifacts/mobile-home
+            artifacts/downloads-offline
+            artifacts/violet
           retention-days: 7

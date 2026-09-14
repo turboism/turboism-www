@@ -38,7 +38,8 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
   const notes=release?selectReleaseNotes(release,lang):null;
   const mirrored=Boolean(release?.assets.every(a=>a.sources.some(s=>s.id==='official')));
   const selectedSource:SourceId=mirrored?source:'github';
-  const guide=`/docs/${lang}/use/overview`;
+  // The independently deployed documentation does not yet have a Korean locale.
+  const guide=`/docs/${lang==='ko'?'en':lang}/use/overview`;
   return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
     <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{text.title}</h1><p className={styles.intro}>{text.intro}</p></section>
     <div className={styles.controls}>
@@ -49,10 +50,10 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
     <div aria-busy={busy} aria-live="polite" className={styles.results}>
       {busy ? <div className={styles.state}><span className={styles.loader} aria-hidden="true"/><h2>{text.loading}</h2></div> : release ? <>
         <div className={styles.releaseMeta}><strong>{text.version} {release.version}</strong>{release.buildNumber!==null && <span>Build {release.buildNumber}</span>}<span>{text.published} {new Intl.DateTimeFormat(lang==='zh'?'zh-CN':lang,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(release.publishedAt))} UTC</span><a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">{text.revision} <code>{release.sourceRevision.slice(0,8)}</code> ↗</a><DownloadCount key={release.version} version={release.version} lang={lang} data={counts}/></div>
-        <p className={styles.sourceHint}>{mirrored?text.sourceHint:lang==='zh'?'当前提供 GitHub 下载源，官方镜像尚未就绪':lang==='ja'?'現在は GitHub 配布元を利用できます。公式ミラーは準備中です。':'GitHub download source is available; the official mirror is not ready yet'}</p>
+        <p className={styles.sourceHint}>{mirrored?text.sourceHint:lang==='zh'?'当前提供 GitHub 下载源，官方镜像尚未就绪':lang==='ja'?'現在は GitHub 配布元を利用できます。公式ミラーは準備中です。':lang==='ko'?'현재 GitHub에서 다운로드할 수 있습니다. 공식 미러는 아직 준비 중입니다.':'GitHub download source is available; the official mirror is not ready yet'}</p>
         <div className={styles.grid}>{[...release.assets].sort((a,b)=>['windows-installer','full','java-installer','lite'].indexOf(a.kind)-['windows-installer','full','java-installer','lite'].indexOf(b.kind)).map(asset=><AssetCard key={asset.key} asset={asset} source={selectedSource} text={text} lang={lang} counts={countForAsset(counts,asset)}/>)}</div>
         <p className={styles.safety}>{text.safety}</p>
-        <section className={styles.notes} data-release-notes><h2>{text.notes}</h2>{notes?.fallback && <p data-notes-fallback>{lang==='zh'?'此版本暂无中文说明，显示英文原文':'このバージョンの日本語訳は未提供のため、英語の原文を表示しています'}</p>}{notes?.text?<pre lang={notes.language} data-notes-language={notes.language}>{notes.text}</pre>:<p>{text.notesFallback}</p>}{release.notesCompareUrl && <a data-notes-compare href={release.notesCompareUrl} target="_blank" rel="noopener noreferrer">{lang==='zh'?'完整变更':lang==='ja'?'すべての変更':'Full changes'} ↗</a>}<a href={release.changelogUrl} target="_blank" rel="noopener noreferrer">{release.tag} ↗</a></section>
+        <section className={styles.notes} data-release-notes><h2>{text.notes}</h2>{notes?.fallback && <p data-notes-fallback>{lang==='zh'?'此版本暂无中文说明，显示英文原文':lang==='ko'?'이 버전의 한국어 변경 사항이 아직 없어 영어 원문을 표시합니다.':'このバージョンの日本語訳は未提供のため、英語の原文を表示しています'}</p>}{notes?.text?<pre lang={notes.language} data-notes-language={notes.language}>{notes.text}</pre>:<p>{text.notesFallback}</p>}{release.notesCompareUrl && <a data-notes-compare href={release.notesCompareUrl} target="_blank" rel="noopener noreferrer">{lang==='zh'?'完整变更':lang==='ja'?'すべての変更':lang==='ko'?'전체 변경 사항':'Full changes'} ↗</a>}<a href={release.changelogUrl} target="_blank" rel="noopener noreferrer">{release.tag} ↗</a></section>
       </> : <section className={styles.state} data-release-status={data.status}>
         <p className={styles.stateLabel}>{text[channel]}</p><h2>{data.status==='not_published'?text.empty:text.unavailable}</h2>
         <p>{data.status==='not_published'?text.emptyText:text.unavailableText}</p>

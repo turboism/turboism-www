@@ -6,6 +6,9 @@ import { type DownloadCounts } from '@/lib/releases/download-counts.mjs';
 import styles from './download-counts.module.css';
 
 const copy = {
+  ko: { label: '다운로드', suffix: '회', title: '이 버전의 다운로드 통계', official: '공식 다운로드', github: 'GitHub',
+    since: '공식 집계 시작일',
+    unknown: '통계를 불러올 수 없습니다', partial: '일부 통계를 불러올 수 없습니다' },
   zh: { label: '下载', suffix: ' 次', title: '当前版本下载统计', official: '官方直连', github: 'GitHub',
     since: '官方统计始于',
     unknown: '统计暂不可用', partial: '部分统计暂不可用' },

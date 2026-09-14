@@ -8,9 +8,10 @@ const labels: Record<Language, string> = {
   en: "English",
   zh: "简体中文",
   ja: "日本語",
+  ko: "한국어",
 };
 
-const options: Language[] = ["en", "zh", "ja"];
+const options: Language[] = ["en", "zh", "ja", "ko"];
 
 export function LanguageSwitcher({
   language,

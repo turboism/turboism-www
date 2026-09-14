@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {validateUpdateDocument} from '../src/lib/releases/client.mjs';
+import {selectReleaseNotes} from '../src/lib/releases/release-details.mjs';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
 const origin=process.env.SITE_ORIGIN||'http://127.0.0.1:3000',api='https://api.turboism.dev',dir='artifacts/downloads';
 await mkdir(dir,{recursive:true});const report=[];
@@ -14,20 +15,26 @@ function fixture(channel,official=false){
  const artifact=name=>({name,key:`files/${'b'.repeat(64)}/${name}`,url:root+name,size:1234567,sha256:'b'.repeat(64),mediaType:'application/octet-stream'});
  return {schemaVersion:1,channel,status:'ready',updatedAt:'2026-09-09T00:01:00.000Z',release:{version,tag,channel,buildNumber:10427,sourceRevision:'a'.repeat(40),publishedAt:'2026-09-09T00:00:00.000Z',githubReleaseUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,changelogUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,notes:'Browser-only test fixture. This is not a published release.',assets:names.map((name,i)=>({...artifact(name),kind:['windows-installer','java-installer','full','lite'][i],sources:[...(official?[{id:'official',url:api+'/'+artifact(name).key}]:[]),{id:'github',url:root+name}],checksum:{...artifact(name+'.sha256'),...(official?{url:api+'/'+artifact(name+'.sha256').key}:{})}}))}};
 }
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||undefined});
 try{
  for(const width of [1440,375]){
   const context=await browser.newContext({viewport:{width,height:1000},reducedMotion:'reduce'}),page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(String(e)));
   await page.goto(origin+'/download',{waitUntil:'domcontentloaded'});await page.locator('article').first().waitFor({timeout:30000});
   const header=page.locator('header.tb-header');
-  for(const locale of ['en','zh','ja']){
+  for(const locale of ['en','zh','ja','ko']){
    if(width<1200)await header.locator('summary').click();
    await header.locator(width<1200?'.tb-menu-panel .tb-locale':'.tb-header-row > .tb-language .tb-locale').locator(`button[lang="${locale==='zh'?'zh-CN':locale}"]`).click();
    if(width<1200)await header.locator('summary').click();
    await page.waitForFunction(l=>document.documentElement.lang===(l==='zh'?'zh-CN':l),locale);await page.evaluate(()=>document.fonts.ready);
    assert.equal(await page.locator('main h1').count(),1);assert.equal(await page.locator('article').count(),4);
    assert.equal(await page.locator('[data-channel=stable]').getAttribute('aria-pressed'),'true');
+   const expectedNotes=selectReleaseNotes(stable.release,locale);
+   if(expectedNotes.text){
+    assert.equal(await page.locator('[data-notes-language]').getAttribute('data-notes-language'),expectedNotes.language);
+    assert.equal(await page.locator('[data-notes-language]').textContent(),expectedNotes.text);
+   }
+   assert.equal(await page.locator('[data-notes-fallback]').count(),expectedNotes.fallback?1:0);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    assert.equal(await header.locator('a[href*="chat.turboism.dev"]').count(),0);
    assert.equal(await header.locator('nav').first().locator('[aria-current=page]').getAttribute('href'),'https://turboism.dev/download');
@@ -68,4 +75,4 @@ try{
  const context=await browser.newContext({javaScriptEnabled:false}),page=await context.newPage();await page.goto(origin+'/download',{waitUntil:'domcontentloaded'});assert.equal(await page.locator('article').count(),4);assert.equal(await page.locator('header.tb-header').count(),1);await context.close();report.push({test:'server-rendered-downloads-without-javascript',passed:true});
 }finally{await browser.close();await writeFile(dir+'/report.json',JSON.stringify(report,null,2));}
 async function loadPublic(channel){const r=await fetch(api+`/v1/releases/${channel}.json`);assert.equal(r.status,200);return validateUpdateDocument(await r.json(),channel);}
-console.log('Verified live release API, download navigation, six multilingual layouts and channel behavior.');
+console.log('Verified live release API, download navigation, eight multilingual layouts and channel behavior.');

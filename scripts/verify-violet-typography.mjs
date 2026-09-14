@@ -6,7 +6,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const origin = process.env.SITE_ORIGIN || 'http://127.0.0.1:3000';
 const directory = 'artifacts/violet/typography';
 await mkdir(directory, { recursive: true });
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined });
 const report = [];
 const failures = [];
 const check = (name, actual, expected = true) => {
