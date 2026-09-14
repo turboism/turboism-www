@@ -28,4 +28,66 @@
 @media(max-width:700px){.violet-home{min-height:1000px}.vh-copy{padding:265px 14px 330px;max-width:100%;}.vh-copy h1{font-size:clamp(48px,12vw,78px)}.violet-home[lang=en] h1{font-size:clamp(54px,14vw,94px)}.vh-lead{font-size:14px}.vh-description{font-size:12px}.vh-eyebrow{font-size:9px;letter-spacing:1.2px}.vh-actions{gap:9px}.vh-actions a{padding:12px 14px;font-size:12px;gap:12px}.vh-word{font-size:12px;padding:12px 6px}.vh-word-0{--x:35%;--y:4%}.vh-word-1{--x:69%;--y:10%}.vh-word-2{--x:32%;--y:16%}.vh-word-3{--x:69%;--y:69%}.vh-word-4{--x:35%;--y:75%}.vh-word-5{--x:66%;--y:81%}.vh-word-6{--x:71%;--y:21%}.vh-word-7{--x:68%;--y:5%}.vh-word-8{--x:21%;--y:10%}.vh-word-9{--x:30%;--y:87%}.vh-word-10{--x:25%;--y:22%}.vh-word-11{--x:75%;--y:88%}.vh-word-12{--x:48%;--y:95%}}
 @media(prefers-reduced-motion:reduce){.vh-word span{animation:none}.vh-actions a{transition:none}}
 
-@media(max-width:700px){.vh-word-7{--x:68%;--y:7%}}
+/* Only the landing page is a single-screen composition. Content routes keep
+   their normal document scrolling, including after client-side navigation. */
+@media (max-width: 1199px) {
+  html:has(.tb-homepage), body:has(.tb-homepage) {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .tb-homepage {
+    height: 100svh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: clip;
+  }
+  .tb-homepage > main { min-height: 0; padding-top: 0; }
+  .tb-homepage .violet-home {
+    min-height: 0;
+    height: 100%;
+    box-sizing: border-box;
+    padding: calc(var(--tb-header-height) + 16px) max(16px, env(safe-area-inset-right)) calc(var(--tb-header-height) + 16px) max(16px, env(safe-area-inset-left));
+  }
+  .tb-homepage .vh-copy { width: min(100%, 760px); max-width: 100%; padding: 0; }
+  .tb-homepage .vh-eyebrow { margin-bottom: 20px; }
+  .tb-homepage .vh-lead { margin: 20px 0 10px; }
+  .tb-homepage .vh-actions { margin-top: 22px; }
+  .tb-homepage .tb-footer {
+    position: absolute;
+    inset: auto 0 0;
+    padding-bottom: max(17px, env(safe-area-inset-bottom));
+  }
+  .tb-homepage .vh-word { display: none; font-size: 12px; padding: 10px 4px; }
+  /* A smaller ambient selection leaves the title and actions unobstructed. */
+  .tb-homepage :is(.vh-word-0, .vh-word-1, .vh-word-4, .vh-word-8) { display: block; }
+  .tb-homepage .vh-word-0 { --x: 30%; --y: 19%; }
+  .tb-homepage .vh-word-8 { --x: 78%; --y: 22%; }
+  .tb-homepage .vh-word-1 { --x: 70%; --y: 80%; }
+  .tb-homepage .vh-word-4 { --x: 29%; --y: 85%; }
+}
+@media (max-width: 700px) {
+  .tb-homepage .vh-copy h1 { font-size: clamp(42px, 11.8vw, 78px); }
+  .tb-homepage .violet-home[lang=en] h1 { font-size: clamp(48px, 13vw, 90px); }
+  .tb-homepage .violet-home[lang=ko] h1 { font-size: clamp(40px, 11.5vw, 76px); letter-spacing: -.055em; }
+  .tb-homepage .vh-description { word-break: keep-all; overflow-wrap: break-word; }
+  .tb-homepage .vh-actions a { min-height: 46px; gap: 10px; padding: 10px 12px; }
+}
+@media (max-width: 1199px) and (max-height: 700px) {
+  .tb-homepage .vh-word-0 { --y: 19%; }
+  .tb-homepage .vh-word-8 { --y: 20%; }
+  .tb-homepage .vh-word-1 { --y: 83%; }
+  .tb-homepage .vh-word-4 { display: none; }
+}
+@media (max-width: 1199px) and (max-height: 500px) {
+  .tb-homepage { --tb-header-height: 56px; }
+  .tb-homepage .tb-footer { padding-top: 9px; padding-bottom: max(9px, env(safe-area-inset-bottom)); }
+  .tb-homepage .violet-home { padding-block: 64px; }
+  .tb-homepage .vh-copy h1, .tb-homepage .violet-home[lang=en] h1, .tb-homepage .violet-home[lang=ko] h1 { font-size: 42px; }
+  .tb-homepage .vh-eyebrow { margin-bottom: 8px; }
+  .tb-homepage .vh-lead { font-size: 13px; margin: 10px 0 4px; }
+  .tb-homepage .vh-description { font-size: 12px; line-height: 1.6; }
+  .tb-homepage .vh-actions { margin-top: 12px; }
+  .tb-homepage .vh-actions a { min-height: 44px; padding: 8px 14px; }
+  .tb-homepage .vh-field { display: none; }
+}

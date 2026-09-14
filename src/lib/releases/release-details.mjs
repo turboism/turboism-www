@@ -2,10 +2,13 @@
 export function optionalReleaseNotes(release) {
   const result = {};
   const locales = release.notesByLanguage;
-  if (locales && typeof locales === 'object' && !Array.isArray(locales) &&
-      typeof locales.en === 'string' && Object.entries(locales).every(([key, value]) =>
-        ['en','zh','ja'].includes(key) && typeof value === 'string' && value.trim().length > 0 && value.length <= 20000)) {
-    result.notesByLanguage = Object.fromEntries(Object.entries(locales));
+  if (locales && typeof locales === 'object' && !Array.isArray(locales)) {
+    // New API locales must not invalidate translations this website understands.
+    const supported = Object.entries(locales).filter(([key]) => ['en', 'zh', 'ja', 'ko'].includes(key));
+    if (typeof locales.en === 'string' && supported.every(([, value]) =>
+      typeof value === 'string' && value.trim().length > 0 && value.length <= 20000)) {
+      result.notesByLanguage = Object.fromEntries(supported);
+    }
   }
   const url = release.notesCompareUrl;
   if (typeof url === 'string' && /^https:\/\/github\.com\/turboism\/Turboism\/compare\/[a-f0-9]{40}\.\.\.[a-f0-9]{40}$/.test(url) &&

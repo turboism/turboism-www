@@ -1,11 +1,11 @@
-export type Language = "en" | "zh" | "ja";
+export type Language = "en" | "zh" | "ja" | "ko";
 
 export const DEFAULT_LANGUAGE: Language = "en";
 export const LANGUAGE_COOKIE = "turboism-language";
 export const LANGUAGE_STORAGE_KEY = LANGUAGE_COOKIE;
 export const LANGUAGE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
-const languages: readonly Language[] = ["en", "zh", "ja"];
+const languages: readonly Language[] = ["en", "zh", "ja", "ko"];
 
 export function isLanguage(value: string | null | undefined): value is Language {
   return languages.includes(value as Language);
@@ -85,6 +85,27 @@ export const translations = {
       download: "下载",
       github: "GitHub",
       contact: "联系我们",
+    }
+  },
+  ko: {
+    hero: {
+      title1: "확장과 자동화",
+      title2: "Live2D Cubism",
+      description: "자동화는 사람을 대체하기보다, 지루하고 반복적인 일을 대신할 수 있습니다.",
+      author: "— Stewart Butterfield",
+      download: "다운로드",
+      docs: "문서 보기",
+    },
+    nav: {
+      home: "홈",
+      features: "기능",
+      docs: "문서",
+      plugins: "플러그인",
+      learn: "배우기",
+      chat: "채팅",
+      download: "다운로드",
+      github: "GitHub",
+      contact: "문의",
     }
   },
   ja: {

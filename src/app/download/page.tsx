@@ -10,6 +10,6 @@ export default async function DownloadPage({searchParams}:{searchParams:Promise<
   const channel=requested==='beta'||requested==='nightly'?requested:'stable';
   const stored=(await cookies()).get(LANGUAGE_COOKIE)?.value;
   const accept=(await headers()).get('accept-language')?.split(',')[0]?.toLowerCase()??'';
-  const initialLocale:Language=isLanguage(stored)?stored:accept.startsWith('zh')?'zh':accept.startsWith('ja')?'ja':'en';
+  const initialLocale:Language=isLanguage(stored)?stored:accept.startsWith('zh')?'zh':accept.startsWith('ja')?'ja':accept.startsWith('ko')?'ko':'en';
   return <DownloadPageView initial={await loadUpdateDocument(channel)} initialLocale={initialLocale}/>;
 }
