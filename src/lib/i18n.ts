@@ -1,3 +1,4 @@
+import { persistLanguagePreference, readLanguagePreference } from '@/brand/language-preference.mjs';
 export type Language = "en" | "zh" | "ja" | "ko";
 
 export const DEFAULT_LANGUAGE: Language = "en";
@@ -12,36 +13,11 @@ export function isLanguage(value: string | null | undefined): value is Language 
 }
 
 export function readStoredLanguage(): Language | null {
-  if (typeof window === "undefined") return null;
-
-  const cookieLanguage = document.cookie
-    .split("; ")
-    .find((cookie) => cookie.startsWith(`${LANGUAGE_COOKIE}=`))
-    ?.split("=")[1];
-  if (isLanguage(cookieLanguage)) return cookieLanguage;
-
-  try {
-    const storedLanguage = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    return isLanguage(storedLanguage) ? storedLanguage : null;
-  } catch {
-    return null;
-  }
+  return readLanguagePreference();
 }
 
 export function persistLanguage(language: Language): void {
-  if (typeof window === "undefined") return;
-
-  const sharedDomain = (window.location.hostname === "turboism.dev" || window.location.hostname.endsWith(".turboism.dev"))
-    ? "; Domain=.turboism.dev"
-    : "";
-  const secure = window.location.protocol === "https:" ? "; Secure" : "";
-  document.cookie = `${LANGUAGE_COOKIE}=${language}; Path=/; Max-Age=${LANGUAGE_COOKIE_MAX_AGE}; SameSite=Lax${sharedDomain}${secure}`;
-
-  try {
-    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
-  } catch {
-    // Cookies remain the cross-subdomain source of truth when storage is unavailable.
-  }
+  persistLanguagePreference(language);
 }
 
 export const translations = {

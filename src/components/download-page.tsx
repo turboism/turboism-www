@@ -38,8 +38,7 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
   const notes=release?selectReleaseNotes(release,lang):null;
   const mirrored=Boolean(release?.assets.every(a=>a.sources.some(s=>s.id==='official')));
   const selectedSource:SourceId=mirrored?source:'github';
-  // The independently deployed documentation does not yet have a Korean locale.
-  const guide=`/docs/${lang==='ko'?'en':lang}/use/overview`;
+  const guide=`/docs/${lang}/use/overview`;
   return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
     <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{text.title}</h1><p className={styles.intro}>{text.intro}</p></section>
     <div className={styles.controls}>

@@ -48,7 +48,7 @@ try{
   assert.equal(await page.locator('[data-notes-language]').getAttribute('data-notes-language'),'en');
   assert.equal(await page.locator('[data-notes-language]').textContent(),'English release notes');
   assert.match(await page.locator('[data-notes-fallback]').textContent(),/한국어/);
-  assert.equal(await page.locator('a[href="/docs/en/use/overview"]').count(),1,'Korean UI must link to an existing documentation locale');
+  assert.equal(await page.locator('a[href="/docs/ko/use/overview"]').count(),1,'Korean UI must link to an existing documentation locale');
   assert.equal(await context.cookies().then(rows=>rows.find(row=>row.name==='turboism-language')?.value),'ko');
   report.checks.push({test:'korean-notes-and-explicit-legacy-fallback',width,passed:true});
   mode='empty';await page.locator('[data-channel=beta]').click();await page.locator('[data-release-status=not_published]').waitFor();assert.equal(await page.locator('article').count(),0);
