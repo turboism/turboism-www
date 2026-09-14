@@ -9,10 +9,10 @@ export const capabilities = {
   ja: ['パラメータ一括転送', 'テクスチャ自動配置', 'ミラー軸回転', 'マスク重複チェック', '取り消し履歴', 'CPU / FPS / メモリ', 'カスタムプラグイン', 'スクリプト自動化', 'MCP', 'WebDAV', 'フィルターバー', 'カスタムテーマ', 'マスク関係のインポート'],
 } satisfies Record<BrandLocale, string[]>;
 const copy = {
-  ko: { title: ['창작에 ', '집중', '.'], lead: 'Live2D Cubism에 더 많은 가능성을.', description: ['도구, 플러그인, 그리고 자동화.', '반복은 줄이고, 좋아하는 일에 더 많은 시간을.'], download: 'Turboism 다운로드', docs: '문서 읽기', help: '기능 이름을 드래그하거나 방향키로 이동하세요. Home 키로 위치를 초기화하고 Escape 키로 움직임을 멈추거나 다시 시작할 수 있습니다.', move: '이동', field: '기능' },
-  en: { title: ['Just ', 'create', '.'], lead: 'A little more possibility for Live2D Cubism.', description: ['Tools, plugins, and automation.', 'Less repetition. More time for what you love.'], download: 'Get Turboism', docs: 'Read the docs', help: 'Drag capabilities to move them. Arrow keys move a focused word; Home resets it. Escape pauses or resumes ambient motion.', move: 'Move', field: 'Capabilities' },
-  zh: { title: ['专注', '创作', '。'], lead: '为 Live2D Cubism，多添一点可能', description: ['工具、插件与自动化', '少一点重复，把时间留给真正喜欢的事'], download: '下载 Turboism', docs: '阅读文档', help: '拖动能力词改变位置；方向键移动，Home 归位，Escape 暂停或继续漂浮。', move: '移动', field: '能力' },
-  ja: { title: ['創作に', '集中', '。'], lead: 'Live2D Cubism に、もう少しの可能性を。', description: ['ツール、プラグイン、そして自動化。', '繰り返しを減らし、好きなことに時間を。'], download: 'Turboism を入手', docs: 'ドキュメント', help: 'ドラッグまたは矢印キーで移動。Home で戻し、Escape で動きを切り替えます。', move: '移動', field: '機能' },
+  ko: { title: ['창작에 ', '집중', '.'], description: '도구, 플러그인, 그리고 자동화.', download: 'Turboism 다운로드', docs: '문서 읽기', help: '기능 이름을 드래그하거나 방향키로 이동하세요. Home 키로 위치를 초기화하고 Escape 키로 움직임을 멈추거나 다시 시작할 수 있습니다.', move: '이동', field: '기능' },
+  en: { title: ['Just ', 'create', '.'], description: 'Tools, plugins, and automation.', download: 'Get Turboism', docs: 'Read the docs', help: 'Drag capabilities to move them. Arrow keys move a focused word; Home resets it. Escape pauses or resumes ambient motion.', move: 'Move', field: 'Capabilities' },
+  zh: { title: ['专注', '创作', '。'], description: '工具、插件与自动化', download: '下载 Turboism', docs: '阅读文档', help: '拖动能力词改变位置；方向键移动，Home 归位，Escape 暂停或继续漂浮。', move: '移动', field: '能力' },
+  ja: { title: ['創作に', '集中', '。'], description: 'ツール、プラグイン、そして自動化。', download: 'Turboism を入手', docs: 'ドキュメント', help: 'ドラッグまたは矢印キーで移動。Home で戻し、Escape で動きを切り替えます。', move: '移動', field: '機能' },
 };
 function place(button: HTMLButtonElement, x: number, y: number) {
   const field = button.offsetParent as HTMLElement | null;
@@ -50,7 +50,7 @@ export function VioletHero({ lang }: { lang: BrandLocale }) {
   return <section className="violet-home" lang={lang === 'zh' ? 'zh-CN' : lang} aria-labelledby="violet-heading" onKeyDown={event => { if (event.key === 'Escape') { const node = event.currentTarget; node.dataset.paused = node.dataset.paused === 'true' ? 'false' : 'true'; } }}>
     <div className="vh-copy"><p className="vh-eyebrow">LESS ROUTINE, MORE CREATION</p>
       <h1 id="violet-heading">{text.title[0]}<em>{text.title[1]}</em>{text.title[2]}</h1>
-      <p className="vh-lead">{text.lead}</p><p className="vh-description">{text.description[0]}<br/>{text.description[1]}</p>
+      <p className="vh-description">{text.description}</p>
       <div className="vh-actions"><Link className="vh-primary" href="/download">{text.download}<span aria-hidden="true">↓</span></Link><a className="vh-secondary" href="https://turboism.dev/docs">{text.docs}<span aria-hidden="true">→</span></a></div>
     </div>
     <p className="vh-sr" id="capability-help">{text.help}</p>
