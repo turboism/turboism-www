@@ -31,12 +31,13 @@ jobs:
         env:
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/language-qa/node_modules/playwright
           QQ_ORIGIN: https://turboism.dev
+          SITE_ORIGIN: https://turboism.dev
           QQ_ROUTES: /,/docs/en,/sdk/index.html,/learn,/plugins,/thanks,/download,/sponsor
         run: |
           set -euo pipefail
           mkdir -p artifacts/cross-site-language
           node scripts/verify-cross-site-live.mjs 2>&1 | tee artifacts/cross-site-language/check.log
-          node src/brand/verify-qq.mjs
+          node scripts/verify-qq-explicit.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -44,4 +45,5 @@ jobs:
           path: |
             artifacts/cross-site-language
             artifacts/qq
+            artifacts/qq-explicit
           retention-days: 7
