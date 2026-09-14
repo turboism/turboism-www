@@ -1,0 +1,79 @@
+name: Diagnose cross-site language selection
+on:
+  push:
+    branches: [fix/cross-site-language-20260914]
+    paths: [.github/workflows/diagnose-site-languages.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - run: npm install --prefix "$RUNNER_TEMP/qa" playwright@1.61.1
+      - run: "$RUNNER_TEMP/qa/node_modules/.bin/playwright install --with-deps chromium"
+      - name: Reproduce on published sites without changing server data
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/qa/node_modules/playwright
+        run: |
+          node --input-type=module <<'JS'
+          import {createRequire} from 'node:module';
+          import {mkdir,writeFile} from 'node:fs/promises';
+          const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE);
+          const browser=await chromium.launch({headless:true});
+          const report=[];
+          await mkdir('artifacts/language-diagnosis',{recursive:true});
+          try {
+            for(const width of [1440,390]) for(const path of ['/','/download','/docs/en','/plugins','/learn','/thanks','/sdk/index.html']) {
+              const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'});
+              const page=await context.newPage(),errors=[],failed=[];
+              page.on('pageerror',e=>errors.push(e.message));
+              page.on('response',r=>{if(r.status()>=400&&r.url().includes('/_next/'))failed.push({status:r.status(),url:r.url()});});
+              const entry={width,path};
+              try {
+                const response=await page.goto('https://turboism.dev'+path,{waitUntil:'domcontentloaded',timeout:45000});
+                entry.status=response.status();await page.waitForTimeout(2500);
+                entry.url=page.url();entry.initialLang=await page.locator('html').getAttribute('lang');
+                const header=page.locator('header.tb-header').first();
+                entry.buttons=await header.locator('button[lang]').evaluateAll(nodes=>nodes.map(n=>({lang:n.lang,text:n.textContent,visible:!!n.getClientRects().length,pressed:n.getAttribute('aria-pressed')})));
+                entry.switches=[];
+                for(const language of ['zh-CN','en','ko']) {
+                  let buttons=header.locator(`button[lang="${language}"]`);
+                  if(!await buttons.count()){entry.switches.push({language,missing:true});continue;}
+                  let button=buttons.first();
+                  if(!await button.isVisible()){
+                    const menu=header.locator('.tb-menu');
+                    if(!await menu.getAttribute('open')){await menu.locator('summary').click({timeout:5000});}
+                    button=header.locator(`.tb-menu-panel button[lang="${language}"]`).first();
+                  }
+                  try {await button.click({timeout:5000});await page.waitForTimeout(1200);
+                    entry.switches.push({language,htmlLang:await page.locator('html').getAttribute('lang'),headerLang:await header.getAttribute('lang'),url:page.url(),heading:(await page.locator('h1').first().textContent().catch(()=>''))?.slice(0,100),cookies:(await context.cookies()).filter(c=>c.name==='turboism-language').map(c=>({value:c.value,domain:c.domain,path:c.path}))});
+                  }catch(e){entry.switches.push({language,error:e.message.slice(0,400)});}
+                }
+              } catch(e){entry.error=e.message.slice(0,500);}
+              entry.errors=errors;entry.failedAssets=failed;report.push(entry);
+              console.log('LANG_DIAG '+JSON.stringify(entry));
+              await page.screenshot({path:`artifacts/language-diagnosis/${width}-${path.replaceAll('/','_')||'home'}.png`,fullPage:true}).catch(()=>{});
+              await context.close();
+            }
+            const context=await browser.newContext({viewport:{width:1440,height:900}});
+            // A host-only preference left by docs/learn coexists with the shared preference.
+            await context.addCookies([{name:'turboism-language',value:'zh',url:'https://turboism.dev/'},{name:'turboism-language',value:'en',domain:'.turboism.dev',path:'/',secure:true}]);
+            const page=await context.newPage();await page.goto('https://turboism.dev/',{waitUntil:'networkidle'});
+            const before=await page.locator('html').getAttribute('lang');
+            await page.locator('.tb-header-row > .tb-language button[lang="en"]').click();await page.waitForTimeout(800);
+            const duplicate={test:'legacy-host-cookie',before,after:await page.locator('html').getAttribute('lang'),cookies:(await context.cookies()).filter(c=>c.name==='turboism-language').map(c=>({value:c.value,domain:c.domain,path:c.path}))};
+            report.push(duplicate);console.log('LANG_DIAG '+JSON.stringify(duplicate));await context.close();
+          } finally {await browser.close();await writeFile('artifacts/language-diagnosis/report.json',JSON.stringify(report,null,2));}
+          JS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: language-diagnosis
+          path: artifacts/language-diagnosis
+          retention-days: 7
