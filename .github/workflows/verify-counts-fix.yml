@@ -1,0 +1,48 @@
+name: Verify download counter repair
+on:
+  push:
+    branches: [main, 'fix/download-counts-*']
+    paths: ['src/components/*download*', 'src/lib/releases/**', 'tests/downloads/**', 'scripts/verify-count-refresh.mjs', '.github/workflows/verify-counts-fix.yml']
+  pull_request:
+    paths: ['src/components/*download*', 'src/lib/releases/**', 'tests/downloads/**', 'scripts/verify-count-refresh.mjs', '.github/workflows/verify-counts-fix.yml']
+permissions:
+  contents: read
+concurrency:
+  group: download-counter-repair-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Capture bundled client-component guidance
+        run: |
+          mkdir -p artifacts
+          find node_modules/next/dist/docs -type f \( -iname '*use-client*' -o -iname '*server-and-client-components*' \) -exec cat {} + > artifacts/next-client-guide.md
+      - run: node --test tests/downloads/*.test.mjs
+      - run: npm run release:check
+      - run: npm run build
+      - name: Verify real browser counter refresh with isolated API fixtures
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/count-qa/node_modules/playwright
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/count-qa" playwright@1.61.1
+          "$RUNNER_TEMP/count-qa/node_modules/.bin/playwright" install --with-deps chromium
+          npm start > artifacts/site.log 2>&1 &
+          node scripts/verify-count-refresh.mjs 2>&1 | tee artifacts/browser.log
+          node scripts/verify-download-counts.mjs 2>&1 | tee artifacts/existing-browser.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: download-counter-repair
+          path: artifacts
+          retention-days: 7

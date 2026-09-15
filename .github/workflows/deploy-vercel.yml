@@ -68,6 +68,7 @@ jobs:
           node scripts/verify-downloads-browser.mjs
           node src/brand/verify-qq.mjs
           node scripts/verify-download-counts.mjs
+          node scripts/verify-count-refresh.mjs
       - name: Record the current production deployment
         id: previous
         env:
@@ -121,6 +122,7 @@ jobs:
           node scripts/verify-downloads-browser.mjs
           node src/brand/verify-qq.mjs
           node scripts/verify-download-counts.mjs
+          node scripts/verify-count-refresh.mjs
       - name: Restore the previous deployment if this cutover failed
         if: failure() && (steps.promote.outcome == 'failure' || steps.verify.outcome == 'failure')
         env:
@@ -151,6 +153,7 @@ jobs:
             artifacts/downloads
             artifacts/qq
             artifacts/counts
+            artifacts/count-refresh
             artifacts/mobile-home
             artifacts/downloads-offline
             artifacts/violet
