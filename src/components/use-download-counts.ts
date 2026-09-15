@@ -8,16 +8,15 @@ export function useDownloadCounts(version: string|null) {
   const [data,setData]=useState<DownloadCounts|null>(null);
   useEffect(()=>{
     if(!version)return;
-    const currentVersion=version;
     const controller=new AbortController();
     const downloadTimers=new Set<ReturnType<typeof setTimeout>>();
     let inFlight=false,queued=false;
 
     function refresh() {
-      if(controller.signal.aborted)return;
+      if(!version || controller.signal.aborted)return;
       if(inFlight){queued=true;return;}
       inFlight=true;
-      void loadDownloadCounts(currentVersion,fetch,controller.signal).then(result=>{
+      void loadDownloadCounts(version,fetch,controller.signal).then(result=>{
         if(!controller.signal.aborted)setData(result);
       }).finally(()=>{
         inFlight=false;
@@ -34,7 +33,7 @@ export function useDownloadCounts(version: string|null) {
       const name=key?.split('/').at(-1);
       if(!anchor || !key || !name || !/\.(exe|jar|zip)$/.test(name))return;
       const official=`${API_ORIGIN}/${key}`;
-      const github=`https://github.com/turboism/Turboism/releases/download/v${currentVersion}/${name}`;
+      const github=`https://github.com/turboism/Turboism/releases/download/v${version}/${name}`;
       if(anchor.href!==official && anchor.href!==github)return;
       // Starting a transfer is asynchronous. Reread; never optimistically add one.
       for(const timer of downloadTimers)clearTimeout(timer);
