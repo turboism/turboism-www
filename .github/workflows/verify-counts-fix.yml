@@ -34,10 +34,12 @@ jobs:
         env:
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/count-qa/node_modules/playwright
         run: |
+          set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/count-qa" playwright@1.61.1
           "$RUNNER_TEMP/count-qa/node_modules/.bin/playwright" install --with-deps chromium
           npm start > artifacts/site.log 2>&1 &
           node scripts/verify-count-refresh.mjs 2>&1 | tee artifacts/browser.log
+          node scripts/verify-download-counts.mjs 2>&1 | tee artifacts/existing-browser.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
