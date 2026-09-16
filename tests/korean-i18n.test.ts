@@ -19,7 +19,10 @@ test('Korean copy covers every existing download and navigation field', () => {
   assert.ok(labels.ko);
   assert.deepEqual(Object.keys(downloads.ko).sort(), Object.keys(downloads.en).sort());
   assert.deepEqual(Object.keys(labels.ko).sort(), Object.keys(labels.en).sort());
-  for (const value of Object.values(downloads.ko)) assert.ok(value.trim().length > 0);
+  for (const [key, value] of Object.entries(downloads.ko)) {
+    if (key === 'intro') assert.equal(value, '', 'The introductory tagline is intentionally removed');
+    else assert.ok(value.trim().length > 0, `Korean ${key} must remain translated`);
+  }
   assert.match(downloads.ko.notes, /[가-힣]/);
   assert.ok((translations as Record<string, unknown>).ko);
   const words = capabilities as Record<string, string[]>;
