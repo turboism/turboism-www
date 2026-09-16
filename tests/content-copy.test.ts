@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 
 const hero = readFileSync(new URL('../src/components/violet-hero.tsx', import.meta.url), 'utf8');
 const sponsor = readFileSync(new URL('../src/components/sponsor-page.tsx', import.meta.url), 'utf8');
@@ -24,4 +25,23 @@ test('sponsor page explains personal maintenance and omits secondary support lin
   assert.doesNotMatch(sponsor, /看看一起走来的人/);
   assert.doesNotMatch(sponsor, /className=\{styles\.note\}/);
   assert.doesNotMatch(sponsor, /href="\/thanks"/);
+});
+
+// Read the actual localized data without importing the client component or CSS.
+const sponsorMatch = sponsor.match(/const copy = (\{[\s\S]*?\n\});/);
+assert.ok(sponsorMatch, 'Sponsor localization data must be present');
+const sponsorCopy = JSON.parse(JSON.stringify(runInNewContext(`(${sponsorMatch[1]})`, {}, {timeout: 1000})));
+for (const language of ['zh', 'en', 'ja', 'ko']) {
+  test(`${language} sponsor page removes only the introductory tagline`, () => {
+    assert.equal(sponsorCopy[language].lead, undefined);
+    for (const key of ['eyebrow', 'first', 'mark', 'body', 'button', 'other', 'contribute', 'github', 'footer']) {
+      assert.ok(sponsorCopy[language][key].trim(), `${language} ${key} must be retained`);
+    }
+  });
+}
+test('sponsor page omits the tagline paragraph but retains support destinations', () => {
+  assert.doesNotMatch(sponsor, /text\.lead|styles\.lead/);
+  assert.match(sponsor, /<p className=\{styles\.body\}>\{text\.body\}<\/p>/);
+  assert.match(sponsor, /href="https:\/\/ifdian\.net\/a\/raintrap341"/);
+  assert.match(sponsor, /href="https:\/\/github\.com\/turboism\/Turboism"/);
 });
