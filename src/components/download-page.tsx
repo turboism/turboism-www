@@ -40,7 +40,7 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
   const selectedSource:SourceId=mirrored?source:'github';
   const guide=`/docs/${lang}/use/overview`;
   return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
-    <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{text.title}</h1><p className={styles.intro}>{text.intro}</p></section>
+    <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{text.title}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
     <div className={styles.controls}>
       <div className={styles.channels} role="group" aria-label={text.channel}>{(['stable','beta','nightly'] as const).map(value=><button key={value} type="button" data-channel={value} aria-pressed={channel===value} onClick={()=>void choose(value)}><span>{text[value]}</span><small>{text[value==='stable'?'stableHint':value==='beta'?'betaHint':'nightlyHint']}</small></button>)}</div>
       {release && <label className={styles.source}>{text.source}<select value={selectedSource} onChange={e=>setSource(e.target.value==='github'?'github':'official')}>{mirrored && <option value="official">{text.official}</option>}<option value="github">{text.github}</option></select></label>}
