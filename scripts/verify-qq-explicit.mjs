@@ -6,6 +6,7 @@ await import('../src/brand/verify-qq.mjs');
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const origin = process.env.SITE_ORIGIN || 'http://127.0.0.1:3000';
 const descriptions = { en: 'Tools, plugins, and automation.', zh: '工具、插件与自动化', ja: 'ツール、プラグイン、そして自動化。', ko: '도구, 플러그인, 그리고 자동화.' };
+const removedSponsorLeads = { en: 'Enjoy Turboism? Help it keep growing', zh: '喜欢 Turboism，也可以支持它继续生长', ja: 'Turboism の成長を、一緒に支えませんか', ko: 'Turboism이 마음에 드셨다면 성장을 함께 응원해 주세요' };
 const report = [];
 await mkdir('artifacts/qq-explicit', { recursive: true });
 const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined });
@@ -26,7 +27,9 @@ try {
     await page.waitForFunction(value => document.documentElement.lang === value, locale === 'zh' ? 'zh-CN' : locale);
     const hero = page.locator('section[aria-labelledby="sponsor-title"]');
     assert.equal(await hero.locator('a[href="/thanks"]').count(), 0);
-    assert.equal(await hero.locator('p').count(), 3, 'Eyebrow, lead and new explanation only');
+    assert.equal(await hero.locator('p').count(), 2, 'Eyebrow and explanation only; no tagline paragraph');
+    assert.equal(await hero.getByText(removedSponsorLeads[locale], { exact: true }).count(), 0);
+    assert.ok((await hero.locator('h1 + p').innerText()).trim(), 'The explanation must immediately follow the title');
     assert.equal(await hero.locator('a[href="https://ifdian.net/a/raintrap341"]').count(), 1);
     if (locale === 'zh') assert.ok((await hero.innerText()).includes('Turboism是一个个人维护的开源项目, 开发者无法从中获取收益, 如果你愿意让这个项目长期发展, 请考虑支持我们'));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
