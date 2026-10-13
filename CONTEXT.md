@@ -10,7 +10,7 @@ This supersedes the previous blue/sacred/glassmorphism brief. Use #6A5ACD primar
 `src/brand/brand.css` and `src/brand/shell.tsx` are the canonical versioned source. Sibling repositories vendor the same files at build time; never import a sibling directory or load a runtime stylesheet from the main website. Run the explicit sync script and conformance tests when changing the shared brand. Content sites preserve their own information layout and interaction models.
 
 ## Homepage
-Use the integrated Violet hero: Just create. / 专注创作。; 13 specific capability names with complete en/zh/ja copy. Keep all capabilities on small screens, without dots, and leave the center unobstructed. Motion is optional, small, keyboard accessible and respects reduced-motion. No visible pause/reset toolbar. Do not add the removed open-source/tagline/disclaimer/preview footer copy. The primary action links to `/download` and must not bypass its verified availability logic.
+Use the integrated Violet hero: Just create. / 专注创作。; 21 specific capability names with complete en/zh/ja/ko copy. Keep all capabilities on small screens, without dots, and leave the center unobstructed. Motion is optional, small, keyboard accessible and respects reduced-motion. No visible pause/reset toolbar. Do not add the removed open-source/tagline/disclaimer/preview footer copy. The primary action links to `/download` and must not bypass its verified availability logic.
 
 ## Navigation and footer
 Use the shared text wordmark, canonical navigation, active state, existing locale persistence and icon-only Discord/GitHub links. Preserve site-specific actions and mobile access. The footer contains only the quiet copyright line; legal/license documents and factual installation guidance are not removed.

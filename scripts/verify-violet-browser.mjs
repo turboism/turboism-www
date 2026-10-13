@@ -20,7 +20,7 @@ try{
    await controls.getByRole('button',{name:label,exact:true}).click();
    if(mobile)await page.locator('.tb-menu summary').click();
    await page.waitForFunction(expected=>document.querySelector('#violet-heading')?.textContent===expected,title);
-   assert.equal(await page.locator('.vh-word').count(),13);
+   assert.equal(await page.locator('.vh-word').count(),21);
    const geometry=await page.evaluate(()=>{
     const words=[...document.querySelectorAll('.vh-word span')].map(node=>({text:node.textContent,rect:node.getBoundingClientRect().toJSON()}));
     const collisions=[];
