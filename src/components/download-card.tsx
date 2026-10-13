@@ -15,9 +15,19 @@ import {
   formatArtifactSize,
   type ReleaseData,
 } from "@/data/releases";
+import { downloadCopy } from "@/components/download-copy";
+import type { Language } from "@/lib/i18n";
+import type { ReleaseCompatibility } from "@/lib/releases/client.mjs";
+import { selectReleaseCompatibility } from "@/lib/releases/release-details.mjs";
 
-export function DownloadCard({ data }: { data: ReleaseData }) {
-  const { release, counts, countsAsOf } = data;
+export function DownloadCard({
+  data,
+}: {
+  data: ReleaseData & { compatibility?: ReleaseCompatibility | null; lang?: Language };
+}) {
+  const { release, counts, countsAsOf, compatibility = null, lang = "en" } = data;
+  const text = downloadCopy[lang];
+  const compat = selectReleaseCompatibility({ compatibility }, lang);
   const published = new Intl.DateTimeFormat("en", {
     dateStyle: "long",
     timeZone: "UTC",
@@ -33,6 +43,21 @@ export function DownloadCard({ data }: { data: ReleaseData }) {
           <h1 className="mt-3 text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">
             Turboism {release.version}
           </h1>
+          <p
+            className="mt-3 text-sm font-medium text-slate-700"
+            data-release-compatibility={compat.hasDetails ? "ready" : "fallback"}
+          >
+            <span data-compatibility-summary>
+              {compat.summary ?? text.compatibility}
+            </span>{" "}
+            <a
+              data-compatibility-link
+              href={compat.matrixUrl}
+              className="text-blue-600 underline underline-offset-2"
+            >
+              {text.compatibilityDetails}
+            </a>
+          </p>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
             Choose an installer for a guided setup, or a portable archive when
             you need direct control over the files. Every artifact is served

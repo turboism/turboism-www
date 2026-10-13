@@ -9,7 +9,7 @@ import styles from './download-page.module.css';
 import { DownloadCount } from './download-counts';
 import {useDownloadCounts} from './use-download-counts';
 import {FileDownloadCountLabel} from './file-download-count';
-import {countForAsset,selectReleaseNotes} from '@/lib/releases/release-details.mjs';
+import {countForAsset,DEFAULT_COMPATIBILITY_URL,selectReleaseCompatibility,selectReleaseNotes} from '@/lib/releases/release-details.mjs';
 import type {FileDownloadCount} from '@/lib/releases/download-counts.mjs';
 export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDocument; initialLocale: Language }) {
   const [lang, setLang] = useState(initialLocale), [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
@@ -36,6 +36,7 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
   const release=!busy && data.channel===channel && data.status==='ready'?data.release:null;
   const counts=useDownloadCounts(release?.version??null);
   const notes=release?selectReleaseNotes(release,lang):null;
+  const compatibility=selectReleaseCompatibility(release,lang);
   const mirrored=Boolean(release?.assets.every(a=>a.sources.some(s=>s.id==='official')));
   const selectedSource:SourceId=mirrored?source:'github';
   const guide=`/docs/${lang}/use/overview`;
@@ -49,6 +50,7 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
     <div aria-busy={busy} aria-live="polite" className={styles.results}>
       {busy ? <div className={styles.state}><span className={styles.loader} aria-hidden="true"/><h2>{text.loading}</h2></div> : release ? <>
         <div className={styles.releaseMeta}><strong>{text.version} {release.version}</strong>{release.buildNumber!==null && <span>Build {release.buildNumber}</span>}<span>{text.published} {new Intl.DateTimeFormat(lang==='zh'?'zh-CN':lang,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(release.publishedAt))} UTC</span><a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">{text.revision} <code>{release.sourceRevision.slice(0,8)}</code> ↗</a><DownloadCount key={release.version} version={release.version} lang={lang} data={counts}/></div>
+        <p className={styles.compatibility} data-release-compatibility={compatibility.hasDetails?'ready':'fallback'}><span data-compatibility-summary>{compatibility.summary ?? text.compatibility}</span><a data-compatibility-link href={compatibility.matrixUrl}>{text.compatibilityDetails} →</a></p>
         <p className={styles.sourceHint}>{mirrored?text.sourceHint:lang==='zh'?'当前提供 GitHub 下载源，官方镜像尚未就绪':lang==='ja'?'現在は GitHub 配布元を利用できます。公式ミラーは準備中です。':lang==='ko'?'현재 GitHub에서 다운로드할 수 있습니다. 공식 미러는 아직 준비 중입니다.':'GitHub download source is available; the official mirror is not ready yet'}</p>
         <div className={styles.grid}>{[...release.assets].sort((a,b)=>['windows-installer','full','java-installer','lite'].indexOf(a.kind)-['windows-installer','full','java-installer','lite'].indexOf(b.kind)).map(asset=><AssetCard key={asset.key} asset={asset} source={selectedSource} text={text} lang={lang} counts={countForAsset(counts,asset)}/>)}</div>
         <p className={styles.safety}>{text.safety}</p>
@@ -59,7 +61,7 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
         <div className={styles.stateActions}><button type="button" onClick={()=>void choose(channel,false)}>{text.retry} ↻</button><a href="https://github.com/turboism/Turboism/releases" target="_blank" rel="noopener noreferrer">{text.githubPage} ↗</a></div>
       </section>}
     </div>
-    <section className={styles.guide}><div><h2>{text.install}</h2><p>{text.compatibility}</p><a href={guide}>{text.guide} →</a></div><ol><li>{text.step1}</li><li>{text.step2}</li><li>{text.step3}</li></ol></section>
+    <section className={styles.guide}><div><h2>{text.install}</h2><p>{compatibility.summary ?? text.compatibility}</p><div className={styles.guideLinks}><a href={guide}>{text.guide} →</a><a href={compatibility.matrixUrl ?? DEFAULT_COMPATIBILITY_URL}>{text.compatibilityDetails} →</a></div></div><ol><li>{text.step1}</li><li>{text.step2}</li><li>{text.step3}</li></ol></section>
     <details className={styles.api}><summary>{text.api}<span aria-hidden="true">+</span></summary><p>{text.apiText}</p><div className={styles.apiLinks}><a href={`${API_ORIGIN}/v1/releases/stable.json`}><code>api.turboism.dev/v1/releases/stable.json</code> ↗</a><a href={`${API_ORIGIN}/v1/releases/beta.json`}><code>api.turboism.dev/v1/releases/beta.json</code> ↗</a><a href={`${API_ORIGIN}/v1/releases/nightly.json`}><code>api.turboism.dev/v1/releases/nightly.json</code> ↗</a></div><a href="/download/update-api.md">{text.apiGuide} →</a></details>
   </main><SiteFooter/></div>;
 }

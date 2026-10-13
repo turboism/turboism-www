@@ -23,3 +23,33 @@ export function selectReleaseNotes(release, language) {
 export function countForAsset(counts, asset) {
   return counts?.assets?.find(row => row.key === asset.key && row.name === asset.name && row.sha256 === asset.sha256) ?? null;
 }
+export const DEFAULT_COMPATIBILITY_URL = 'https://turboism.dev/docs/use/compatibility';
+const PLATFORM_LABELS = {
+  'windows-x64': 'Windows x64',
+  'windows-arm64': 'Windows ARM64',
+  'macos-arm64': 'macOS ARM64',
+  'macos-x64': 'macOS x64',
+  'linux-x64': 'Linux x64',
+};
+export function formatCompatibilityLine(compatibility, language = 'en') {
+  if (!compatibility) return null;
+  const separator = language === 'zh' || language === 'ja' ? '、' : ', ';
+  const ranges = compatibility.cubismEditor.ranges
+    .map(range => (range.from === range.to ? range.from : `${range.from}–${range.to}`))
+    .join(separator);
+  const platforms = compatibility.platforms
+    .map(platform => PLATFORM_LABELS[platform] ?? platform)
+    .join(' / ');
+  if (language === 'zh') return `支持 Cubism Editor ${ranges} · ${platforms}`;
+  if (language === 'ja') return `Cubism Editor ${ranges} 対応 · ${platforms}`;
+  if (language === 'ko') return `Cubism Editor ${ranges} 지원 · ${platforms}`;
+  return `Supports Cubism Editor ${ranges} · ${platforms}`;
+}
+export function selectReleaseCompatibility(release, language = 'en') {
+  const compatibility = release?.compatibility ?? null;
+  return {
+    summary: formatCompatibilityLine(compatibility, language),
+    matrixUrl: compatibility?.matrixUrl ?? DEFAULT_COMPATIBILITY_URL,
+    hasDetails: Boolean(compatibility),
+  };
+}

@@ -15,6 +15,9 @@
 .vh-primary:hover { background: var(--tb-deep); }
 .vh-secondary { color: var(--tb-violet); }
 .vh-secondary:hover { background: var(--tb-soft); }
+.vh-compat { margin: 18px 0 0; font-size: 11px; line-height: 1.6; color: var(--tb-muted); }
+.vh-compat a { pointer-events: auto; color: var(--tb-muted); text-decoration: none; border-bottom: 1px solid var(--tb-border); padding-bottom: 1px; }
+.vh-compat a:hover { color: var(--tb-violet); border-bottom-color: var(--tb-violet); }
 .vh-field { position: absolute; inset: 0; pointer-events: none; }
 .vh-word { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); background: none; border: none; padding: 12px 10px; min-height: 44px; color: var(--tb-violet); font-size: var(--size, 15px); cursor: grab; touch-action: none; pointer-events: auto; white-space: nowrap; }
 .vh-word span { display: block; opacity: .76; animation: vh-drift calc(15s + var(--i) * .5s) ease-in-out calc(var(--i) * -1.7s) infinite alternate; }
@@ -53,6 +56,7 @@
   .tb-homepage .vh-eyebrow { margin-bottom: 20px; }
   .tb-homepage .vh-description { margin-top: 20px; }
   .tb-homepage .vh-actions { margin-top: 22px; }
+  .tb-homepage .vh-compat { margin-top: 14px; font-size: 11px; }
   .tb-homepage .tb-footer {
     position: absolute;
     inset: auto 0 0;
@@ -88,5 +92,6 @@
   .tb-homepage .vh-description { font-size: 12px; line-height: 1.6; margin-top: 10px; }
   .tb-homepage .vh-actions { margin-top: 12px; }
   .tb-homepage .vh-actions a { min-height: 44px; padding: 8px 14px; }
+  .tb-homepage .vh-compat { display: none; }
   .tb-homepage .vh-field { display: none; }
 }
