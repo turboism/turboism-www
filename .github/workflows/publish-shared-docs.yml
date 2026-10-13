@@ -33,9 +33,9 @@ jobs:
         run: |
           set -euo pipefail
           git init docs
-          git -C docs fetch --depth=1 https://github.com/turboism/turboism-docs.git 956d6180ea7c9f5fb18377adbce7a686671cd41e
+          git -C docs fetch --depth=1 https://github.com/turboism/turboism-docs.git 3072c650a5faff7e3c48151bbc0072a3296e48eb
           git -C docs checkout --detach FETCH_HEAD
-          test "$(git -C docs rev-parse HEAD)" = 956d6180ea7c9f5fb18377adbce7a686671cd41e
+          test "$(git -C docs rev-parse HEAD)" = 3072c650a5faff7e3c48151bbc0072a3296e48eb
       - name: Check and build the existing docs project
         working-directory: docs
         run: |
@@ -78,7 +78,7 @@ jobs:
            for(const lang of ['en','zh','ja','ko']){
             const html=await read(`/docs/${lang}`);assert.ok(html.includes('data-turboism-brand="1.2.0"'));assert.ok(html.includes('https://turboism.dev/thanks'));assert.ok(html.includes('Turboism Discord'));assert.ok(html.includes('https://turboism.dev/sponsor'));assert.ok(!html.includes('https://chat.turboism.dev'));assert.ok(html.includes('data-qq-trigger')&&html.includes('726739398'),`QQ entry missing on /docs/${lang}`);assert.match(html,/<button\b[^>]*data-qq-trigger/,'QQ icon must not navigate');assert.ok(!html.includes('Opening QQ was requested'),'Unsolicited launch copy remains');
             const help=await read(`/docs/${lang}/use/overview`);assert.ok(!help.includes('https://chat.turboism.dev'),'Retired chat help link remains');
-            if(lang==='ko')assert.ok(help.includes('data-language-fallback="en"'),'Korean fallback articles must explicitly identify English content');
+            if(lang==='ko')assert.ok(/[가-힣]/.test(help.replace(/<[^>]+>/g,'')),'Korean articles must render Korean content or the Korean fallback note');
            }
            const sdk=await read(authenticated?'/docs/sdk/index.html':'/sdk/index.html');assert.ok(sdk.includes('data-turboism-brand="1.2.0"'));assert.ok(sdk.includes('turboism-fonts.css'));assert.ok(sdk.includes('https://turboism.dev/sponsor'));assert.ok(!sdk.includes('https://chat.turboism.dev'));assert.ok(sdk.includes('data-qq-trigger')&&sdk.includes('726739398'),'Static SDK QQ entry missing');assert.ok(sdk.includes('data-tb-lang="ko"'),'SDK Korean interface missing');assert.match(sdk,/<button\b[^>]*data-qq-trigger/,'SDK QQ icon must not navigate');assert.ok(!sdk.includes('Opening QQ was requested'),'SDK launch copy remains');
            const fonts=await read(authenticated?'/docs/sdk/turboism-fonts.css':'/sdk/turboism-fonts.css');assert.ok(fonts.includes('@font-face'));assert.ok(fonts.includes('--font-violet-zh'));assert.match(fonts,/--font-sans:[^;}]*Geist/i);
@@ -97,7 +97,7 @@ jobs:
             catch(error){if(attempt===17)throw error;console.log(`Public propagation check ${attempt+1}: ${error.message}`);await new Promise(r=>setTimeout(r,10000));}
            }
            execFileSync(process.execPath,['scripts/verify-site-language.mjs'],{stdio:'inherit',timeout:300000,env:{...process.env,SITE_ORIGIN:'https://turboism.dev',LANGUAGE_LIVE_ONLY:'1'}});
-           writeFileSync('artifacts/brand/deployment.json',JSON.stringify({project,source:'956d6180ea7c9f5fb18377adbce7a686671cd41e',staged,previous:previous.id,verified:true},null,2));
+           writeFileSync('artifacts/brand/deployment.json',JSON.stringify({project,source:'3072c650a5faff7e3c48151bbc0072a3296e48eb',staged,previous:previous.id,verified:true},null,2));
           }catch(error){
            if(promoting&&staged){const actual=await current();if(actual.url===new URL(staged).hostname)cli(['rollback',previous.id,'--yes']);}
            throw error;
