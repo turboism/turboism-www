@@ -1,80 +1,273 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
 import {validateUpdateDocument} from '../src/lib/releases/client.mjs';
 import {selectReleaseNotes} from '../src/lib/releases/release-details.mjs';
-const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
-const origin=process.env.SITE_ORIGIN||'http://127.0.0.1:3000',api='https://api.turboism.dev',dir='artifacts/downloads';
-await mkdir(dir,{recursive:true});const report=[];
-for(let i=0;i<45;i++){try{const r=await fetch(origin+'/download',{signal:AbortSignal.timeout(25000)});if(r.ok)break;await r.body?.cancel();}catch{}if(i===44)throw new Error('Download page did not start');await new Promise(r=>setTimeout(r,1000));}
-const stableResponse=await fetch(api+'/v1/releases/stable.json',{signal:AbortSignal.timeout(25000)});assert.equal(stableResponse.status,200,'The new API must be public and working');const stable=validateUpdateDocument(await stableResponse.json(),'stable');assert.equal(stable.status,'ready');report.push({test:'live-api',version:stable.release.version,buildNumber:stable.release.buildNumber,sources:stable.release.assets[0].sources.map(s=>s.id)});
-for(const channel of ['stable','beta','nightly']){const r=await fetch(origin+`/api/v1/releases/${channel}.json`,{redirect:'manual'});assert.equal(r.status,308);assert.equal(r.headers.get('location'),`${api}/v1/releases/${channel}.json`);}
-assert.equal((await fetch(origin+'/download/update-api.md')).status,200);
-function fixture(channel,official=false){
- const version=channel==='nightly'?'1.2.3-0.nightly.10427':channel==='beta'?'1.2.3-beta.10':'1.2.2',tag='v'+version,root=`https://github.com/turboism/Turboism/releases/download/${tag}/`,names=[`TurboismInstaller-${version}.exe`,`TurboismInstaller-${version}.jar`,`turboism-${version}-full.zip`,`turboism-${version}-lite.zip`];
- const artifact=name=>({name,key:`files/${'b'.repeat(64)}/${name}`,url:root+name,size:1234567,sha256:'b'.repeat(64),mediaType:'application/octet-stream'});
- const compatibility=channel==='beta'?{cubismEditor:{versions:['5.0.00','5.3.04'],ranges:[{from:'5.0.00',to:'5.3.04'}]},platforms:['windows-x64'],matrixUrl:'https://turboism.dev/docs/use/compatibility'}:null;
- return {schemaVersion:1,channel,status:'ready',updatedAt:'2026-09-09T00:01:00.000Z',release:{version,tag,channel,buildNumber:10427,sourceRevision:'a'.repeat(40),publishedAt:'2026-09-09T00:00:00.000Z',githubReleaseUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,changelogUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,notes:'Browser-only test fixture. This is not a published release.',compatibility,assets:names.map((name,i)=>({...artifact(name),kind:['windows-installer','java-installer','full','lite'][i],sources:[...(official?[{id:'official',url:api+'/'+artifact(name).key}]:[]),{id:'github',url:root+name}],checksum:{...artifact(name+'.sha256'),...(official?{url:api+'/'+artifact(name+'.sha256').key}:{})}}))}};
+
+let playwrightModule = process.env.PLAYWRIGHT_MODULE || 'playwright';
+try {
+  createRequire(import.meta.url)(playwrightModule);
+} catch {
+  if (existsSync('/tmp/download-qa/node_modules/playwright')) {
+    playwrightModule = '/tmp/download-qa/node_modules/playwright';
+  } else if (existsSync('/opt/dev/projects/turboism.dev/chat/node_modules/playwright')) {
+    playwrightModule = '/opt/dev/projects/turboism.dev/chat/node_modules/playwright';
+  }
 }
-const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||undefined});
-try{
- for(const width of [1440,375]){
-  const context=await browser.newContext({viewport:{width,height:1000},reducedMotion:'reduce'}),page=await context.newPage(),errors=[];
-  page.on('pageerror',e=>errors.push(String(e)));
-  await page.goto(origin+'/download',{waitUntil:'domcontentloaded'});await page.locator('article').first().waitFor({timeout:30000});
-  const header=page.locator('header.tb-header');
-  for(const locale of ['en','zh','ja','ko']){
-   if(width<1200)await header.locator('summary').click();
-   await header.locator(width<1200?'.tb-menu-panel .tb-locale':'.tb-header-row > .tb-language .tb-locale').locator(`button[lang="${locale==='zh'?'zh-CN':locale}"]`).click();
-   if(width<1200)await header.locator('summary').click();
-   await page.waitForFunction(l=>document.documentElement.lang===(l==='zh'?'zh-CN':l),locale);await page.evaluate(()=>document.fonts.ready);
-   assert.equal(await page.locator('main h1').count(),1);assert.equal(await page.locator('article').count(),4);
-   assert.equal(await page.locator('[data-channel=stable]').getAttribute('aria-pressed'),'true');
-   const expectedNotes=selectReleaseNotes(stable.release,locale);
-   if(expectedNotes.text){
-    assert.equal(await page.locator('[data-notes-language]').getAttribute('data-notes-language'),expectedNotes.language);
-    assert.equal(await page.locator('[data-notes-language]').textContent(),expectedNotes.text);
-   }
-   assert.equal(await page.locator('[data-notes-fallback]').count(),expectedNotes.fallback?1:0);
-   assert.equal(await page.locator('[data-compatibility-link]').getAttribute('href'),stable.release.compatibility?.matrixUrl??'https://turboism.dev/docs/use/compatibility');
-   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-   assert.equal(await header.locator('a[href*="chat.turboism.dev"]').count(),0);
-   assert.equal(await header.locator('nav').first().locator('[aria-current=page]').getAttribute('href'),'https://turboism.dev/download');
-   assert.match(await page.locator('main h1').evaluate(n=>getComputedStyle(n).fontFamily),/Tinos|Noto/i);
-   const available=stable.release.assets[0].sources.map(s=>s.id);if(!available.includes('official'))assert.equal(await page.locator('select option[value=official]').count(),0);
-   await page.screenshot({path:`${dir}/live-${locale}-${width}.png`,fullPage:true});report.push({test:'live-layout',locale,width,version:stable.release.version,passed:true});
+const {chromium} = createRequire(import.meta.url)(playwrightModule);
+const defaultChromium = ['/usr/bin/chromium', '/usr/bin/google-chrome'].find(p => existsSync(p));
+
+const origin = process.env.SITE_ORIGIN || 'http://127.0.0.1:3000', api = 'https://api.turboism.dev', dir = 'artifacts/downloads';
+await mkdir(dir, {recursive: true});
+const report = [];
+
+for (let i = 0; i < 45; i++) {
+  try {
+    const r = await fetch(origin + '/download', {signal: AbortSignal.timeout(25000)});
+    if (r.ok) break;
+    await r.body?.cancel();
+  } catch {}
+  if (i === 44) throw new Error('Download page did not start');
+  await new Promise(r => setTimeout(r, 1000));
+}
+
+const stableResponse = await fetch(api + '/v1/releases/stable.json', {signal: AbortSignal.timeout(25000)});
+assert.equal(stableResponse.status, 200, 'The new API must be public and working');
+const stable = validateUpdateDocument(await stableResponse.json(), 'stable');
+assert.equal(stable.status, 'ready');
+report.push({
+  test: 'live-api',
+  version: stable.release.version,
+  buildNumber: stable.release.buildNumber,
+  sources: stable.release.assets[0].sources.map(s => s.id)
+});
+
+for (const channel of ['stable', 'beta', 'nightly']) {
+  const r = await fetch(origin + `/api/v1/releases/${channel}.json`, {redirect: 'manual'});
+  assert.equal(r.status, 308);
+  assert.equal(r.headers.get('location'), `${api}/v1/releases/${channel}.json`);
+}
+assert.equal((await fetch(origin + '/download/update-api.md')).status, 200);
+
+function fixture(channel, official = false) {
+  const isNew = channel === 'beta' || channel === 'nightly';
+  const version = channel === 'nightly' ? '0.67.0-0.nightly.10428' : channel === 'beta' ? '0.67.0-beta.3' : '0.44.0';
+  const tag = 'v' + version;
+  const root = `https://github.com/turboism/Turboism/releases/download/${tag}/`;
+
+  const names = isNew
+    ? [`TurboismInstaller-${version}-full.exe`, `TurboismInstaller-${version}-thin.exe`, `turboism-${version}-full.zip`, `turboism-${version}-thin.zip`]
+    : [`TurboismInstaller-${version}.exe`, `TurboismInstaller-${version}.jar`, `turboism-${version}-full.zip`, `turboism-${version}-lite.zip`];
+  const kinds = isNew
+    ? ['windows-installer-full', 'windows-installer-thin', 'full', 'thin']
+    : ['windows-installer', 'java-installer', 'full', 'lite'];
+  const variants = isNew
+    ? ['full', 'thin', 'full', 'thin']
+    : [null, null, 'full', 'thin'];
+
+  const artifact = name => ({
+    name,
+    key: `files/${'b'.repeat(64)}/${name}`,
+    url: root + name,
+    size: 1234567,
+    sha256: 'b'.repeat(64),
+    mediaType: name.endsWith('.zip') ? 'application/zip' : 'application/octet-stream'
+  });
+
+  const compatibility = channel === 'beta' ? {
+    cubismEditor: {versions: ['5.0.00', '5.3.04'], ranges: [{from: '5.0.00', to: '5.3.04'}]},
+    platforms: ['windows-x64'],
+    matrixUrl: 'https://turboism.dev/docs/use/compatibility'
+  } : null;
+
+  return {
+    schemaVersion: 1,
+    channel,
+    status: 'ready',
+    updatedAt: '2026-09-09T00:01:00.000Z',
+    release: {
+      version,
+      tag,
+      channel,
+      buildNumber: 10427,
+      sourceRevision: 'a'.repeat(40),
+      publishedAt: '2026-09-09T00:00:00.000Z',
+      githubReleaseUrl: `https://github.com/turboism/Turboism/releases/tag/${tag}`,
+      changelogUrl: `https://github.com/turboism/Turboism/releases/tag/${tag}`,
+      notes: 'Browser-only test fixture. This is not a published release.',
+      compatibility,
+      assets: names.map((name, i) => ({
+        ...artifact(name),
+        kind: kinds[i],
+        variant: variants[i],
+        sources: [
+          ...(official ? [{id: 'official', url: api + '/' + artifact(name).key}] : []),
+          {id: 'github', url: root + name}
+        ],
+        checksum: {
+          ...artifact(name + '.sha256'),
+          ...(official ? {url: api + '/' + artifact(name + '.sha256').key} : {})
+        }
+      }))
+    }
+  };
+}
+
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || defaultChromium
+});
+
+try {
+  for (const width of [1440, 375]) {
+    const context = await browser.newContext({viewport: {width, height: 1000}, reducedMotion: 'reduce'});
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+
+    await page.goto(origin + '/download', {waitUntil: 'domcontentloaded'});
+    await page.locator('article').first().waitFor({timeout: 30000});
+    const header = page.locator('header.tb-header');
+
+    for (const locale of ['en', 'zh', 'ja', 'ko']) {
+      if (width < 1200) await header.locator('summary').click();
+      await header.locator(width < 1200 ? '.tb-menu-panel .tb-locale' : '.tb-header-row > .tb-language .tb-locale')
+        .locator(`button[lang="${locale === 'zh' ? 'zh-CN' : locale}"]`).click();
+      if (width < 1200) await header.locator('summary').click();
+      await page.waitForFunction(l => document.documentElement.lang === (l === 'zh' ? 'zh-CN' : l), locale);
+      await page.evaluate(() => document.fonts.ready);
+
+      assert.equal(await page.locator('main h1').count(), 1);
+      assert.equal(await page.locator('article').count(), 4);
+      assert.equal(await page.locator('[data-channel=stable]').getAttribute('aria-pressed'), 'true');
+
+      // Verify no Lite wording
+      assert.doesNotMatch(await page.locator('main').textContent(), /\bLite\b/);
+
+      const expectedNotes = selectReleaseNotes(stable.release, locale);
+      if (expectedNotes.text) {
+        assert.equal(await page.locator('[data-notes-language]').getAttribute('data-notes-language'), expectedNotes.language);
+        assert.equal(await page.locator('[data-notes-language]').textContent(), expectedNotes.text);
+      }
+      assert.equal(await page.locator('[data-notes-fallback]').count(), expectedNotes.fallback ? 1 : 0);
+      assert.equal(
+        await page.locator('[data-compatibility-link]').getAttribute('href'),
+        stable.release.compatibility?.matrixUrl ?? 'https://turboism.dev/docs/use/compatibility'
+      );
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      assert.equal(await header.locator('a[href*="chat.turboism.dev"]').count(), 0);
+      assert.equal(await header.locator('nav').first().locator('[aria-current=page]').getAttribute('href'), 'https://turboism.dev/download');
+      assert.match(await page.locator('main h1').evaluate(n => getComputedStyle(n).fontFamily), /Tinos|Noto/i);
+
+      const available = stable.release.assets[0].sources.map(s => s.id);
+      if (!available.includes('official')) {
+        assert.equal(await page.locator('select option[value=official]').count(), 0);
+      }
+      await page.screenshot({path: `${dir}/live-${locale}-${width}.png`, fullPage: true});
+      report.push({test: 'live-layout', locale, width, version: stable.release.version, passed: true});
+    }
+
+    await page.locator('[data-channel=beta]').click();
+    await page.waitForFunction(() => document.querySelector('[aria-busy]')?.getAttribute('aria-busy') === 'false');
+    assert.equal(await page.locator('[data-channel=beta]').getAttribute('aria-pressed'), 'true');
+    const beta = await loadPublic('beta');
+    if (beta.status === 'not_published') await page.locator('[data-release-status=not_published]').waitFor();
+
+    await page.locator('[data-channel=nightly]').click();
+    await page.waitForFunction(() => document.querySelector('[aria-busy]')?.getAttribute('aria-busy') === 'false');
+    assert.equal(await page.locator('[data-channel=nightly]').getAttribute('aria-pressed'), 'true');
+    const nightly = await loadPublic('nightly');
+    if (nightly.status === 'not_published') await page.locator('[data-release-status=not_published]').waitFor();
+    assert.ok((await page.locator('main').textContent()).includes('04:20'));
+    await page.screenshot({path: `${dir}/nightly-live-${width}.png`, fullPage: true});
+
+    await page.locator('[data-channel=stable]').click();
+    await page.locator('article').first().waitFor();
+
+    if (!process.env.DOWNLOAD_LIVE_ONLY) {
+      let mode = 'official';
+      await page.route(api + '/v1/releases/*.json', async route => {
+        const channel = route.request().url().endsWith('nightly.json') ? 'nightly' : route.request().url().endsWith('beta.json') ? 'beta' : 'stable';
+        if (mode === 'race' && channel === 'beta') await new Promise(r => setTimeout(r, 550));
+        const body = mode === 'empty'
+          ? {schemaVersion: 1, channel, status: 'not_published', updatedAt: '2026-09-09T00:00:00.000Z', release: null}
+          : mode === 'error'
+          ? {schemaVersion: 1, channel, status: 'unavailable', release: null, error: {code: 'SYNC_UNAVAILABLE'}}
+          : fixture(channel, mode === 'official');
+        try {
+          await route.fulfill({
+            status: mode === 'error' ? 503 : 200,
+            headers: {'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*'},
+            body: JSON.stringify(body)
+          });
+        } catch {}
+      });
+
+      // Test new release shape in beta
+      await page.locator('[data-channel=beta]').click();
+      await page.locator('article').first().waitFor();
+      assert.equal(await page.locator('article').count(), 4);
+      assert.equal(await page.locator('[data-variant=full]').count(), 1);
+      assert.equal(await page.locator('[data-variant=thin]').count(), 1);
+      assert.ok((await page.locator('main').textContent()).includes('Build 10427'));
+      assert.doesNotMatch(await page.locator('main').textContent(), /\bLite\b/);
+
+      await page.locator('select').selectOption('official');
+      assert.match(await page.locator('article a[aria-label]').first().getAttribute('href'), /^https:\/\/api\.turboism\.dev\/files\//);
+      await page.locator('select').selectOption('github');
+      assert.match(await page.locator('article a[aria-label]').first().getAttribute('href'), /^https:\/\/github.com\/turboism\/Turboism\/releases\/download\//);
+
+      await page.locator('article details').first().locator('summary').click();
+      assert.ok((await page.locator('article').first().textContent()).includes('b'.repeat(64)));
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
+      await page.locator('[data-channel=nightly]').click();
+      await page.locator('article').first().waitFor();
+      assert.ok((await page.locator('main').textContent()).includes('0.67.0-0.nightly.10428'));
+      assert.equal(new URL(page.url()).searchParams.get('channel'), 'nightly');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+
+      mode = 'empty';
+      await page.locator('[data-channel=beta]').click();
+      await page.locator('[data-release-status=not_published]').waitFor();
+      assert.equal(await page.locator('article').count(), 0);
+
+      mode = 'error';
+      await page.locator('[data-channel=beta]').click();
+      await page.locator('[data-release-status=unavailable]').waitFor();
+      assert.equal(await page.locator('article').count(), 0);
+
+      mode = 'race';
+      await page.locator('[data-channel=beta]').click();
+      await page.locator('[data-channel=stable]').click();
+      await page.locator('article').first().waitFor();
+      await page.waitForTimeout(700);
+      assert.ok(!(await page.locator('main').textContent()).includes('0.67.0-beta.3'));
+
+      report.push({test: 'browser-only-fixtures', width, officialSource: true, githubSource: true, empty: true, error: true, requestRace: true});
+    }
+
+    assert.deepEqual(errors, []);
+    await context.close();
   }
-  await page.locator('[data-channel=beta]').click();await page.waitForFunction(()=>document.querySelector('[aria-busy]')?.getAttribute('aria-busy')==='false');
-  assert.equal(await page.locator('[data-channel=beta]').getAttribute('aria-pressed'),'true');
-  const beta=await loadPublic('beta');if(beta.status==='not_published')await page.locator('[data-release-status=not_published]').waitFor();
-  await page.locator('[data-channel=nightly]').click();await page.waitForFunction(()=>document.querySelector('[aria-busy]')?.getAttribute('aria-busy')==='false');
-  assert.equal(await page.locator('[data-channel=nightly]').getAttribute('aria-pressed'),'true');
-  const nightly=await loadPublic('nightly');if(nightly.status==='not_published')await page.locator('[data-release-status=not_published]').waitFor();
-  assert.ok((await page.locator('main').textContent()).includes('04:20'));
-  await page.screenshot({path:`${dir}/nightly-live-${width}.png`,fullPage:true});
-  await page.locator('[data-channel=stable]').click();await page.locator('article').first().waitFor();
-  if(!process.env.DOWNLOAD_LIVE_ONLY){
-   let mode='official';await page.route(api+'/v1/releases/*.json',async route=>{
-    const channel=route.request().url().endsWith('nightly.json')?'nightly':route.request().url().endsWith('beta.json')?'beta':'stable';if(mode==='race'&&channel==='beta')await new Promise(r=>setTimeout(r,550));
-    const body=mode==='empty'?{schemaVersion:1,channel,status:'not_published',updatedAt:'2026-09-09T00:00:00.000Z',release:null}:mode==='error'?{schemaVersion:1,channel,status:'unavailable',release:null,error:{code:'SYNC_UNAVAILABLE'}}:fixture(channel,mode==='official');
-    try{await route.fulfill({status:mode==='error'?503:200,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*'},body:JSON.stringify(body)});}catch{/* superseded request */}
-   });
-   await page.locator('[data-channel=beta]').click();await page.locator('article').first().waitFor();assert.equal(await page.locator('article').count(),4);assert.ok((await page.locator('main').textContent()).includes('Build 10427'));
-   await page.locator('select').selectOption('official');assert.match(await page.locator('article a[aria-label]').first().getAttribute('href'),/^https:\/\/api\.turboism\.dev\/files\//);
-   await page.locator('select').selectOption('github');assert.match(await page.locator('article a[aria-label]').first().getAttribute('href'),/^https:\/\/github.com\/turboism\/Turboism\/releases\/download\//);
-   await page.locator('article details').first().locator('summary').click();assert.ok((await page.locator('article').first().textContent()).includes('b'.repeat(64)));assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-   await page.locator('[data-channel=nightly]').click();await page.locator('article').first().waitFor();
-   assert.ok((await page.locator('main').textContent()).includes('1.2.3-0.nightly.10427'));
-   assert.equal(new URL(page.url()).searchParams.get('channel'),'nightly');
-   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-   mode='empty';await page.locator('[data-channel=beta]').click();await page.locator('[data-release-status=not_published]').waitFor();assert.equal(await page.locator('article').count(),0);
-   mode='error';await page.locator('[data-channel=beta]').click();await page.locator('[data-release-status=unavailable]').waitFor();assert.equal(await page.locator('article').count(),0);
-   mode='race';await page.locator('[data-channel=beta]').click();await page.locator('[data-channel=stable]').click();await page.locator('article').first().waitFor();await page.waitForTimeout(700);assert.ok(!(await page.locator('main').textContent()).includes('1.2.3-beta.10'));
-   report.push({test:'browser-only-fixtures',width,officialSource:true,githubSource:true,empty:true,error:true,requestRace:true});
-  }
-  assert.deepEqual(errors,[]);await context.close();
- }
- const context=await browser.newContext({javaScriptEnabled:false}),page=await context.newPage();await page.goto(origin+'/download',{waitUntil:'domcontentloaded'});assert.equal(await page.locator('article').count(),4);assert.equal(await page.locator('header.tb-header').count(),1);await context.close();report.push({test:'server-rendered-downloads-without-javascript',passed:true});
-}finally{await browser.close();await writeFile(dir+'/report.json',JSON.stringify(report,null,2));}
-async function loadPublic(channel){const r=await fetch(api+`/v1/releases/${channel}.json`);assert.equal(r.status,200);return validateUpdateDocument(await r.json(),channel);}
+
+  const context = await browser.newContext({javaScriptEnabled: false});
+  const page = await context.newPage();
+  await page.goto(origin + '/download', {waitUntil: 'domcontentloaded'});
+  assert.equal(await page.locator('article').count(), 4);
+  assert.equal(await page.locator('header.tb-header').count(), 1);
+  await context.close();
+  report.push({test: 'server-rendered-downloads-without-javascript', passed: true});
+} finally {
+  await browser.close();
+  await writeFile(dir + '/report.json', JSON.stringify(report, null, 2));
+}
+
+async function loadPublic(channel) {
+  const r = await fetch(api + `/v1/releases/${channel}.json`);
+  assert.equal(r.status, 200);
+  return validateUpdateDocument(await r.json(), channel);
+}
+
 console.log('Verified live release API, download navigation, eight multilingual layouts and channel behavior.');

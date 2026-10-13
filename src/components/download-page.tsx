@@ -245,7 +245,6 @@ function AssetCard({
   return (
     <article
       data-asset-key={asset.key}
-      data-variant={variant}
       className={`${styles.card} ${showRecommended ? styles.featured : ''}`}
     >
       <div className={styles.cardTop}>

@@ -1,7 +1,20 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir, writeFile} from 'node:fs/promises';
-const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
+import {existsSync} from 'node:fs';
+
+let playwrightModule = process.env.PLAYWRIGHT_MODULE || 'playwright';
+try {
+  createRequire(import.meta.url)(playwrightModule);
+} catch {
+  if (existsSync('/tmp/download-qa/node_modules/playwright')) {
+    playwrightModule = '/tmp/download-qa/node_modules/playwright';
+  } else if (existsSync('/opt/dev/projects/turboism.dev/chat/node_modules/playwright')) {
+    playwrightModule = '/opt/dev/projects/turboism.dev/chat/node_modules/playwright';
+  }
+}
+const {chromium} = createRequire(import.meta.url)(playwrightModule);
+const defaultChromium = ['/usr/bin/chromium', '/usr/bin/google-chrome'].find(p => existsSync(p));
 const origin = process.env.SITE_ORIGIN || 'http://127.0.0.1:3000';
 const api = 'https://api.turboism.dev', repo = 'https://github.com/turboism/Turboism';
 const version = '1.2.3', tag = 'v' + version, hash = 'b'.repeat(64), date = '2026-09-11T00:00:00Z';
@@ -16,7 +29,7 @@ for (let i = 0; i < 45; i++) {
   if (i === 44) throw new Error('Download page did not start');
   await new Promise(resolve => setTimeout(resolve, 1000));
 }
-const browser = await chromium.launch({headless: true});
+const browser = await chromium.launch({headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || defaultChromium});
 try {
   for (const width of [1440, 375]) {
     const context = await browser.newContext({viewport: {width, height: 1000}, reducedMotion: 'reduce'});

@@ -2,7 +2,20 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {validateDownloadCounts} from '../src/lib/releases/download-counts.mjs';
-const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
+import {existsSync} from 'node:fs';
+
+let playwrightModule = process.env.PLAYWRIGHT_MODULE || 'playwright';
+try {
+  createRequire(import.meta.url)(playwrightModule);
+} catch {
+  if (existsSync('/tmp/download-qa/node_modules/playwright')) {
+    playwrightModule = '/tmp/download-qa/node_modules/playwright';
+  } else if (existsSync('/opt/dev/projects/turboism.dev/chat/node_modules/playwright')) {
+    playwrightModule = '/opt/dev/projects/turboism.dev/chat/node_modules/playwright';
+  }
+}
+const {chromium} = createRequire(import.meta.url)(playwrightModule);
+const defaultChromium = ['/usr/bin/chromium', '/usr/bin/google-chrome'].find(p => existsSync(p));
 const origin=process.env.SITE_ORIGIN||'http://127.0.0.1:3000', api='https://api.turboism.dev';
 const live=process.env.COUNTS_LIVE_ONLY==='1', dir='artifacts/counts', report=[];
 await mkdir(dir,{recursive:true});
@@ -15,7 +28,7 @@ function release(channel){
  return{schemaVersion:1,channel,status:'ready',updatedAt:'2026-09-11T00:00:00Z',release:{version,tag,channel,buildNumber:9,sourceRevision:'a'.repeat(40),publishedAt:'2026-09-11T00:00:00Z',githubReleaseUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,changelogUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,notes:'Browser-only fixture',assets:names.map((n,i)=>({...a(n),kind:['windows-installer','java-installer','full','lite'][i],sources:[{id:'github',url:base+n}],checksum:a(n+'.sha256')}))}};
 }
 function stats(version,total=1234){return{schemaVersion:1,version,tag:'v'+version,status:'ready',unit:'download_requests',total,official:{count:0,since:'2026-09-11T00:00:00.000Z',dedupWindowSeconds:1800},github:{count:total,asOf:'2026-09-11T00:01:00.000Z'},asOf:'2026-09-11T00:01:00.000Z'};}
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || defaultChromium});
 try{
  for(const width of [1440,375,320]){
   const context=await browser.newContext({viewport:{width,height:1000},reducedMotion:'reduce'}),page=await context.newPage(),errors=[];

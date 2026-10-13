@@ -15,31 +15,70 @@ test('Chinese EXE description uses the requested concise setup wording', () => {
   assert.equal(downloadCopy.zh.windowsHint, '通过安装向导配置');
 });
 
-test('Chinese full archive description explicitly identifies manual installation', () => {
-  assert.equal(downloadCopy.zh.fullHint, '手动安装, 包含框架与第一方插件');
+test('Chinese Full and Thin descriptions match the exact required copy', () => {
+  assert.equal(downloadCopy.zh.fullDesc, '包含框架与全部第一方插件');
+  assert.equal(downloadCopy.zh.thinDesc, '仅框架，不含任何插件；可在 Cubism 内的插件市场或 turboism.dev/plugins 安装插件');
+  assert.equal(downloadCopy.zh.fullVariant, '完整版');
+  assert.equal(downloadCopy.zh.thinVariant, '精简版');
+  assert.equal(downloadCopy.zh.fullHint, '手动安装, 包含框架与全部第一方插件');
 });
 
-test('other download choices are retained', () => {
-  assert.equal(downloadCopy.zh.javaHint, '需要 Java 17 或更高版本，宿主支持情况请查看文档');
-  assert.equal(downloadCopy.zh.liteHint, '仅包含框架，按需选择插件');
-  for (const language of ['en', 'ja', 'ko']) {
-    assert.equal(downloadCopy[language].intro, '');
-    assert.ok(downloadCopy[language].windowsHint);
-    assert.ok(downloadCopy[language].fullHint);
+test('all four locales provide Full and Thin copy and remove Lite wording', () => {
+  const expectedDesc = {
+    en: {
+      fullDesc: 'Includes the framework and all first-party plugins',
+      thinDesc: 'Framework only, no plugins included; install plugins via the Plugin Market in Cubism or at turboism.dev/plugins',
+      fullVariant: 'Full',
+      thinVariant: 'Thin',
+      legacyInstaller: 'Installer (choose components during setup)',
+    },
+    zh: {
+      fullDesc: '包含框架与全部第一方插件',
+      thinDesc: '仅框架，不含任何插件；可在 Cubism 内的插件市场或 turboism.dev/plugins 安装插件',
+      fullVariant: '完整版',
+      thinVariant: '精简版',
+      legacyInstaller: '安装器（安装时选择组件）',
+    },
+    ja: {
+      fullDesc: 'フレームワークとすべての公式プラグインを同梱',
+      thinDesc: 'フレームワークのみでプラグインは含まれません。Cubism 内のプラグインマーケットまたは turboism.dev/plugins から導入できます',
+      fullVariant: '完全版',
+      thinVariant: 'Thin',
+      legacyInstaller: 'インストーラー（セットアップ時にコンポーネントを選択）',
+    },
+    ko: {
+      fullDesc: '프레임워크와 모든 공식 플러그인 포함',
+      thinDesc: '프레임워크만 포함하며 플러그인은 포함되지 않습니다. Cubism 내 플러그인 마켓이나 turboism.dev/plugins에서 설치할 수 있습니다',
+      fullVariant: '전체 버전',
+      thinVariant: 'Thin',
+      legacyInstaller: '설치 프로그램(설치 중 구성 요소 선택)',
+    },
+  };
+
+  for (const [lang, exp] of Object.entries(expectedDesc)) {
+    assert.equal(downloadCopy[lang].fullDesc, exp.fullDesc);
+    assert.equal(downloadCopy[lang].thinDesc, exp.thinDesc);
+    assert.equal(downloadCopy[lang].fullVariant, exp.fullVariant);
+    assert.equal(downloadCopy[lang].thinVariant, exp.thinVariant);
+    assert.equal(downloadCopy[lang].legacyInstaller, exp.legacyInstaller);
+    assert.ok(downloadCopy[lang].thin);
+    assert.ok(downloadCopy[lang].thinHint);
+    assert.equal(downloadCopy[lang].lite, undefined);
+    assert.equal(downloadCopy[lang].liteHint, undefined);
   }
 });
 
 const approved = {
-  en: {windowsHint: 'Configure through the installer wizard', fullHint: 'Manual installation, includes the framework and first-party plugins'},
+  en: {windowsHint: 'Configure through the installer wizard', fullHint: 'Manual installation, includes the framework and all first-party plugins'},
   ja: {windowsHint: 'インストールウィザードで設定', fullHint: '手動インストール、フレームワークと公式プラグインを同梱'},
-  ko: {windowsHint: '설치 마법사로 설정', fullHint: '수동 설치, 프레임워크와 공식 플러그인 포함'},
+  ko: {windowsHint: '설치 마법사로 설정', fullHint: '수동 설치, 프레임워크와 모든 공식 플러그인 포함'},
 };
 for (const [language, expected] of Object.entries(approved)) {
   test(`${language} download page uses the approved installer and manual-install copy`, () => {
     assert.equal(downloadCopy[language].windowsHint, expected.windowsHint);
     assert.equal(downloadCopy[language].fullHint, expected.fullHint);
     assert.ok(downloadCopy[language].javaHint);
-    assert.ok(downloadCopy[language].liteHint);
+    assert.ok(downloadCopy[language].thinHint);
   });
 }
 
