@@ -160,10 +160,9 @@ try {
       assert.equal(await header.locator('nav').first().locator('[aria-current=page]').getAttribute('href'), 'https://turboism.dev/download');
       assert.match(await page.locator('main h1').evaluate(n => getComputedStyle(n).fontFamily), /Tinos|Noto/i);
 
-      const available = stable.release.assets[0].sources.map(s => s.id);
-      if (!available.includes('official')) {
-        assert.equal(await page.locator('select option[value=official]').count(), 0);
-      }
+      // Verify every data-asset-key is unique
+      const keys = await page.locator('[data-asset-key]').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-asset-key')));
+      assert.equal(new Set(keys).size, keys.length, 'Every data-asset-key on the page must be unique');
       await page.screenshot({path: `${dir}/live-${locale}-${width}.png`, fullPage: true});
       report.push({test: 'live-layout', locale, width, version: stable.release.version, passed: true});
     }
@@ -213,10 +212,10 @@ try {
       assert.ok((await page.locator('main').textContent()).includes('Build 10427'));
       assert.doesNotMatch(await page.locator('main').textContent(), /\bLite\b/);
 
-      await page.locator('select').selectOption('official');
+      // Verify unique data-asset-key in beta
+      const betaKeys = await page.locator('[data-asset-key]').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-asset-key')));
+      assert.equal(new Set(betaKeys).size, betaKeys.length, 'Every data-asset-key in beta fixture must be unique');
       assert.match(await page.locator('article a[aria-label]').first().getAttribute('href'), /^https:\/\/api\.turboism\.dev\/files\//);
-      await page.locator('select').selectOption('github');
-      assert.match(await page.locator('article a[aria-label]').first().getAttribute('href'), /^https:\/\/github.com\/turboism\/Turboism\/releases\/download\//);
 
       await page.locator('article details').first().locator('summary').click();
       assert.ok((await page.locator('article').first().textContent()).includes('b'.repeat(64)));

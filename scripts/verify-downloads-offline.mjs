@@ -226,6 +226,10 @@ try {
       assert.equal(await page.locator('[data-variant=thin] article').count(), 2);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
+      // Verify that every data-asset-key on the page is unique
+      const keys = await page.locator('[data-asset-key]').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-asset-key')));
+      assert.equal(new Set(keys).size, keys.length, 'Every data-asset-key on the page must be unique');
+
       // Verify Full and Thin descriptions
       const expectedCopy = {
         en: {
@@ -279,7 +283,7 @@ try {
       assert.equal(await page.locator('[data-compatibility-summary]').textContent(), expectedCompat);
       assert.equal(await page.locator('[data-compatibility-link]').getAttribute('href'), 'https://turboism.dev/docs/use/compatibility');
 
-      // Screenshots
+      // Screenshots for new-shape fixture
       await page.screenshot({path: `${dir}/fixture-${locale}-${width}.png`, fullPage: true});
       if (width === 1440 && (locale === 'zh' || locale === 'en')) {
         await page.screenshot({path: `artifacts/download-${locale}.png`, fullPage: true});
@@ -301,20 +305,26 @@ try {
     await page.locator('[data-variant-toggle=all]').click();
     assert.equal(await page.locator('article').count(), 4);
 
-    // Source switching & integrity checks
-    await page.locator('select').selectOption('github');
-    assert.match(await page.locator('article a[aria-label]').first().getAttribute('href'), /^https:\/\/github.com\//);
-    await page.locator('select').selectOption('official');
+    // Default download links point to official direct files
     assert.match(await page.locator('article a[aria-label]').first().getAttribute('href'), /^https:\/\/api\.turboism\.dev\/files\//);
     await page.locator('article details').first().locator('summary').click();
     assert.ok((await page.locator('article').first().textContent()).includes('b'.repeat(64)));
 
-    // Test legacy release shape mapping
+    // Test legacy release shape mapping: single legacy installer in Full, thin zip only in Thin, java extra
     mode = 'legacy-shape';
     await page.locator('[data-channel=beta]').click();
     await page.locator('article').first().waitFor();
+
+    // Assert that every data-asset-key on the page is unique in legacy releases
+    const legacyKeys = await page.locator('[data-asset-key]').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-asset-key')));
+    assert.equal(new Set(legacyKeys).size, legacyKeys.length, 'Every data-asset-key on the page must be unique in legacy release');
+
+    // Exactly 4 articles total: 2 in Full, 1 in Thin, 1 in LegacyJavaExtra
     assert.equal(await page.locator('article').count(), 4);
+    assert.equal(await page.locator('[data-variant=full] article').count(), 2);
+    assert.equal(await page.locator('[data-variant=thin] article').count(), 1);
     assert.equal(await page.locator('[data-legacy-java]').count(), 1, 'Legacy Java installer must be shown as a muted extra');
+
     const legacyMainText = await page.locator('main').textContent();
     assert.ok(
       legacyMainText.includes('Installer (choose components during setup)') ||
@@ -324,15 +334,32 @@ try {
       'Legacy installer must be mapped to "Installer (choose components during setup)"'
     );
     assert.doesNotMatch(legacyMainText, /\bLite\b/, 'Lite must not appear in legacy mode either');
+
+    // Screenshots for legacy fixture in zh and en
+    if (width === 1440) {
+      for (const locale of ['zh', 'en']) {
+        await header.locator('.tb-header-row > .tb-language .tb-locale')
+          .locator(`button[lang="${locale === 'zh' ? 'zh-CN' : locale}"]`).click();
+        await page.waitForFunction(l => document.documentElement.lang === (l === 'zh' ? 'zh-CN' : l), locale);
+        await page.evaluate(() => document.fonts.ready);
+        await page.screenshot({path: `artifacts/download-legacy-${locale}.png`, fullPage: true});
+        await page.screenshot({path: `${dir}/fixture-legacy-${locale}-${width}.png`, fullPage: true});
+      }
+      await header.locator('.tb-header-row > .tb-language .tb-locale')
+        .locator('button[lang="ko"]').click();
+      await page.waitForFunction(() => document.documentElement.lang === 'ko');
+    }
     report.checks.push({test: 'legacy-shape-mapping', width, passed: true});
 
-    // Notes fallback test
+    // Notes fallback test (in Korean locale where Korean notes are deleted)
     mode = 'legacy-notes';
     await page.locator('[data-channel=beta]').click();
     await page.locator('[data-notes-fallback]').waitFor();
     assert.equal(await page.locator('[data-notes-language]').getAttribute('data-notes-language'), 'en');
     assert.equal(await page.locator('[data-notes-language]').textContent(), 'English release notes');
+    assert.match(await page.locator('[data-notes-fallback]').textContent(), /한국어/);
     assert.equal(await page.locator('[data-release-compatibility]').getAttribute('data-release-compatibility'), 'fallback');
+    assert.equal(await page.locator('a[href="/docs/ko/use/overview"]').count(), 1, 'Korean UI must link to an existing documentation locale');
     report.checks.push({test: 'legacy-notes-and-fallback', width, passed: true});
 
     // Offline empty and error states

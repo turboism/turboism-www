@@ -15,7 +15,6 @@ import type { FileDownloadCount } from '@/lib/releases/download-counts.mjs';
 export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDocument; initialLocale: Language }) {
   const [lang, setLang] = useState(initialLocale), [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
   const [data, setData] = useState<UpdateDocument>(initial), [busy, setBusy] = useState(false);
-  const [source, setSource] = useState<SourceId>('official');
   const [selectedVariant, setSelectedVariant] = useState<'all' | 'full' | 'thin'>('all');
   const pending = useRef<AbortController|null>(null), sequence = useRef(0);
   const text = downloadCopy[lang];
@@ -40,7 +39,7 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
   const notes=release?selectReleaseNotes(release,lang):null;
   const compatibility=selectReleaseCompatibility(release,lang);
   const mirrored=Boolean(release?.assets.every(a=>a.sources.some(s=>s.id==='official')));
-  const selectedSource:SourceId=mirrored?source:'github';
+  const selectedSource:SourceId=mirrored?'official':'github';
   const guide=`/docs/${lang}/use/overview`;
 
   const isNew = Boolean(release?.assets.some(a =>
@@ -54,9 +53,10 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
   );
   const fullZip = release?.assets.find(a => a.kind === 'full');
 
-  const thinInstaller = release?.assets.find(a =>
-    a.kind === 'windows-installer-thin' || (!isNew && a.kind === 'windows-installer')
-  );
+  // For legacy releases, the single legacy installer is shown once in Full; Thin shows only the thin/lite zip.
+  const thinInstaller = isNew
+    ? release?.assets.find(a => a.kind === 'windows-installer-thin')
+    : null;
   const thinZip = release?.assets.find(a =>
     a.kind === 'thin' || (!isNew && a.kind === 'lite')
   );
@@ -66,16 +66,35 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
   return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
     <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{text.title}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
     <div className={styles.controls}>
-      <div className={styles.channels} role="group" aria-label={text.channel}>{(['stable','beta','nightly'] as const).map(value=><button key={value} type="button" data-channel={value} aria-pressed={channel===value} onClick={()=>void choose(value)}><span>{text[value]}</span><small>{text[value==='stable'?'stableHint':value==='beta'?'betaHint':'nightlyHint']}</small></button>)}</div>
-      {release && <label className={styles.source}>{text.source}<select value={selectedSource} onChange={e=>setSource(e.target.value==='github'?'github':'official')}>{mirrored && <option value="official">{text.official}</option>}<option value="github">{text.github}</option></select></label>}
+      <div className={styles.channels} role="group" aria-label={text.channel}>
+        {(['stable','beta','nightly'] as const).map(value => (
+          <button key={value} type="button" data-channel={value} aria-pressed={channel === value} onClick={() => void choose(value)}>
+            <span>{text[value]}</span>
+            <small>{text[value === 'stable' ? 'stableHint' : value === 'beta' ? 'betaHint' : 'nightlyHint']}</small>
+          </button>
+        ))}
+      </div>
+      {release && (
+        <div className={styles.metaRow}>
+          <div className={styles.releaseMeta}>
+            <strong>{text.version} {release.version}</strong>
+            {release.buildNumber !== null && <span>Build {release.buildNumber}</span>}
+            <span>{text.published} {new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : lang, {dateStyle: 'medium', timeZone: 'UTC'}).format(new Date(release.publishedAt))} UTC</span>
+            <a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">
+              {text.revision} <code>{release.sourceRevision.slice(0, 8)}</code> ↗
+            </a>
+            <DownloadCount key={release.version} version={release.version} lang={lang} data={counts} />
+          </div>
+          <p className={styles.compatibility} data-release-compatibility={compatibility.hasDetails ? 'ready' : 'fallback'}>
+            <span data-compatibility-summary>{compatibility.summary ?? text.compatibility}</span>
+            <a data-compatibility-link href={compatibility.matrixUrl}>{text.compatibilityDetails} →</a>
+          </p>
+        </div>
+      )}
     </div>
-    {channel!=='stable' && <p className={styles.warning}>{channel==='nightly'?text.nightlyWarning:text.betaWarning}</p>}
+    {channel !== 'stable' && <p className={styles.warning}>{channel === 'nightly' ? text.nightlyWarning : text.betaWarning}</p>}
     <div aria-busy={busy} aria-live="polite" className={styles.results}>
       {busy ? <div className={styles.state}><span className={styles.loader} aria-hidden="true"/><h2>{text.loading}</h2></div> : release ? <>
-        <div className={styles.releaseMeta}><strong>{text.version} {release.version}</strong>{release.buildNumber!==null && <span>Build {release.buildNumber}</span>}<span>{text.published} {new Intl.DateTimeFormat(lang==='zh'?'zh-CN':lang,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(release.publishedAt))} UTC</span><a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">{text.revision} <code>{release.sourceRevision.slice(0,8)}</code> ↗</a><DownloadCount key={release.version} version={release.version} lang={lang} data={counts}/></div>
-        <p className={styles.compatibility} data-release-compatibility={compatibility.hasDetails?'ready':'fallback'}><span data-compatibility-summary>{compatibility.summary ?? text.compatibility}</span><a data-compatibility-link href={compatibility.matrixUrl}>{text.compatibilityDetails} →</a></p>
-        <p className={styles.sourceHint}>{mirrored?text.sourceHint:lang==='zh'?'当前提供 GitHub 下载源，官方镜像尚未就绪':lang==='ja'?'現在は GitHub 配布元を利用できます。公式ミラーは準備中です。':lang==='ko'?'현재 GitHub에서 다운로드할 수 있습니다. 공식 미러는 아직 준비 중입니다.':'GitHub download source is available; the official mirror is not ready yet'}</p>
-
         <div className={styles.variantFilter} role="group" aria-label={text.variantSelect}>
           {(['all', 'full', 'thin'] as const).map(variant => (
             <button
@@ -148,8 +167,8 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
                     text={text}
                     lang={lang}
                     counts={countForAsset(counts, thinInstaller)}
-                    overrideTitle={!isNew ? text.legacyInstaller : text.windows}
-                    overrideHint={!isNew ? text.legacyInstallerHint : text.windowsHint}
+                    overrideTitle={text.windows}
+                    overrideHint={text.windowsHint}
                     isRecommended={false}
                   />
                 )}
@@ -295,7 +314,7 @@ function LegacyJavaExtra({
   }
   const checksum = source === 'github' ? asset.sources.find(s => s.id === 'github')!.url + '.sha256' : asset.checksum.url;
   return (
-    <aside className={styles.legacyExtra} data-legacy-java data-asset-key={asset.key}>
+    <article className={styles.legacyExtra} data-legacy-java data-asset-key={asset.key}>
       <div className={styles.legacyExtraTop}>
         <span className={styles.fileType}>JAR</span>
         <strong className={styles.legacyExtraTitle}>{text.java}</strong>
@@ -322,6 +341,6 @@ function LegacyJavaExtra({
           </div>
         </details>
       </div>
-    </aside>
+    </article>
   );
 }
