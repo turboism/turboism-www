@@ -44,10 +44,44 @@ export function validateUpdateDocument(value,channel){
  require(r.channel===channel&&r.tag==='v'+r.version&&/^[a-f0-9]{40}$/.test(r.sourceRevision));
  require(r.buildNumber===null||(Number.isSafeInteger(r.buildNumber)&&r.buildNumber>0));
  require(r.githubReleaseUrl===`${REPO}/releases/tag/${r.tag}`&&r.changelogUrl===r.githubReleaseUrl);
- const names=[`TurboismInstaller-${r.version}.exe`,`TurboismInstaller-${r.version}.jar`,`turboism-${r.version}-full.zip`,`turboism-${r.version}-lite.zip`],root=`${REPO}/releases/download/${r.tag}/`;
+ const isNew=Array.isArray(r.assets)&&r.assets.some(a=>a?.name===`TurboismInstaller-${r.version}-full.exe`||a?.name===`turboism-${r.version}-thin.zip`||a?.kind==='windows-installer-full'||a?.kind==='windows-installer-thin'||a?.kind==='thin');
+ const names=isNew
+  ?[`TurboismInstaller-${r.version}-full.exe`,`TurboismInstaller-${r.version}-thin.exe`,`turboism-${r.version}-full.zip`,`turboism-${r.version}-thin.zip`]
+  :[`TurboismInstaller-${r.version}.exe`,`TurboismInstaller-${r.version}.jar`,`turboism-${r.version}-full.zip`,`turboism-${r.version}-lite.zip`];
+ const kinds=isNew
+  ?['windows-installer-full','windows-installer-thin','full','thin']
+  :['windows-installer','java-installer','full','lite'];
+ const variants=isNew
+  ?['full','thin','full','thin']
+  :[null,null,'full','thin'];
+ const platforms=isNew
+  ?['windows','windows',null,null]
+  :['windows',null,null,null];
+ const root=`${REPO}/releases/download/${r.tag}/`;
  function artifact(value,name){const a=object(value);require(a.name===name&&Number.isSafeInteger(a.size)&&a.size>0&&a.size<=2**31&&/^[a-f0-9]{64}$/.test(a.sha256));const key=`files/${a.sha256}/${name}`;require(a.key===key&&(a.url===root+name||a.url===`${API_ORIGIN}/${key}`));return{name,key,url:a.url,sha256:a.sha256,size:a.size,mediaType:name.endsWith('.zip')?'application/zip':'application/octet-stream'};}
  require(Array.isArray(r.assets)&&r.assets.length===4);
- const assets=names.map((name,i)=>{const a=r.assets.find(x=>x?.name===name),base=artifact(a,name);require(a.kind===['windows-installer','java-installer','full','lite'][i]);require(Array.isArray(a.sources)&&a.sources.length>=1&&a.sources.length<=2);const ids=new Set();const sources=a.sources.map(source=>{require(source&&['official','github'].includes(source.id)&&!ids.has(source.id));ids.add(source.id);const url=source.id==='github'?root+name:`${API_ORIGIN}/${base.key}`;require(source.url===url);return{id:source.id,url};});require(ids.has('github'));return{...base,kind:a.kind,platform:i===0?'windows':null,architecture:null,sources,checksum:artifact(a.checksum,name+'.sha256')};});
+ const assets=names.map((name,i)=>{
+  const a=r.assets.find(x=>x?.name===name),base=artifact(a,name);
+  require(a.kind===kinds[i]);
+  if(isNew){
+   require(a.variant===variants[i]);
+  }else{
+   require(a.variant===undefined||a.variant===null||a.variant===variants[i]);
+  }
+  require(a.platform===undefined||a.platform===platforms[i]);
+  require(a.architecture===undefined||a.architecture===null);
+  require(Array.isArray(a.sources)&&a.sources.length>=1&&a.sources.length<=2);
+  const ids=new Set();
+  const sources=a.sources.map(source=>{
+   require(source&&['official','github'].includes(source.id)&&!ids.has(source.id));
+   ids.add(source.id);
+   const url=source.id==='github'?root+name:`${API_ORIGIN}/${base.key}`;
+   require(source.url===url);
+   return{id:source.id,url};
+  });
+  require(ids.has('github'));
+  return{...base,kind:a.kind,variant:variants[i],platform:platforms[i],architecture:null,sources,checksum:artifact(a.checksum,name+'.sha256')};
+ });
  require(typeof r.notes==='string'&&r.notes.length<=24000);
  return{...common,status:'ready',release:{version:r.version,tag:r.tag,channel,buildNumber:r.buildNumber,sourceRevision:r.sourceRevision,publishedAt:date(r.publishedAt),githubReleaseUrl:r.githubReleaseUrl,changelogUrl:r.changelogUrl,notes:r.notes,...optionalReleaseNotes(r),compatibility:validateCompatibility(r.compatibility),assets}};
 }
