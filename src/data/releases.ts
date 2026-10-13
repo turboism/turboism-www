@@ -300,8 +300,14 @@ export function artifactGuidance(name: string): string {
   if (lower.endsWith("-full.zip")) {
     return "Portable archive with the framework and the reviewed first-party plugin bundle.";
   }
-  if (lower.endsWith("-lite.zip")) {
+  if (lower.endsWith("-thin.zip") || lower.endsWith("-lite.zip")) {
     return "Portable framework archive without the bundled first-party plugins.";
+  }
+  if (lower.endsWith("-thin.exe")) {
+    return "Thin Windows installer. Framework only; install plugins from the Plugin Market.";
+  }
+  if (lower.endsWith("-full.exe")) {
+    return "Full Windows installer with the framework and all first-party plugins.";
   }
   if (lower.endsWith(".sha256")) {
     return "Checksum sidecar for verifying the matching installer or archive.";
@@ -323,8 +329,8 @@ export function artifactKind(name: string): string {
   if (lower.endsWith("-full.zip")) {
     return "Full archive";
   }
-  if (lower.endsWith("-lite.zip")) {
-    return "Lite archive";
+  if (lower.endsWith("-thin.zip") || lower.endsWith("-lite.zip")) {
+    return "Thin archive";
   }
   return "Artifact";
 }
