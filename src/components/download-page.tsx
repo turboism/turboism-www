@@ -109,7 +109,6 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
                     text={text}
                     lang={lang}
                     counts={countForAsset(counts, fullInstaller)}
-                    variant="full"
                     overrideTitle={!isNew ? text.legacyInstaller : text.windows}
                     overrideHint={!isNew ? text.legacyInstallerHint : text.windowsHint}
                     isRecommended={true}
@@ -123,7 +122,6 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
                     text={text}
                     lang={lang}
                     counts={countForAsset(counts, fullZip)}
-                    variant="full"
                     overrideTitle={text.full}
                     overrideHint={text.fullHint}
                   />
@@ -150,7 +148,6 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
                     text={text}
                     lang={lang}
                     counts={countForAsset(counts, thinInstaller)}
-                    variant="thin"
                     overrideTitle={!isNew ? text.legacyInstaller : text.windows}
                     overrideHint={!isNew ? text.legacyInstallerHint : text.windowsHint}
                     isRecommended={false}
@@ -164,7 +161,6 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
                     text={text}
                     lang={lang}
                     counts={countForAsset(counts, thinZip)}
-                    variant="thin"
                     overrideTitle={text.thin}
                     overrideHint={text.thinHint}
                   />
@@ -211,7 +207,6 @@ function AssetCard({
   text,
   lang,
   counts,
-  variant,
   overrideTitle,
   overrideHint,
   isRecommended,
@@ -221,7 +216,6 @@ function AssetCard({
   text: DownloadCopy;
   lang: Language;
   counts: FileDownloadCount | null;
-  variant: 'full' | 'thin';
   overrideTitle?: string;
   overrideHint?: string;
   isRecommended?: boolean;
