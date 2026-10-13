@@ -13,7 +13,8 @@ assert.equal((await fetch(origin+'/download/update-api.md')).status,200);
 function fixture(channel,official=false){
  const version=channel==='nightly'?'1.2.3-0.nightly.10427':channel==='beta'?'1.2.3-beta.10':'1.2.2',tag='v'+version,root=`https://github.com/turboism/Turboism/releases/download/${tag}/`,names=[`TurboismInstaller-${version}.exe`,`TurboismInstaller-${version}.jar`,`turboism-${version}-full.zip`,`turboism-${version}-lite.zip`];
  const artifact=name=>({name,key:`files/${'b'.repeat(64)}/${name}`,url:root+name,size:1234567,sha256:'b'.repeat(64),mediaType:'application/octet-stream'});
- return {schemaVersion:1,channel,status:'ready',updatedAt:'2026-09-09T00:01:00.000Z',release:{version,tag,channel,buildNumber:10427,sourceRevision:'a'.repeat(40),publishedAt:'2026-09-09T00:00:00.000Z',githubReleaseUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,changelogUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,notes:'Browser-only test fixture. This is not a published release.',assets:names.map((name,i)=>({...artifact(name),kind:['windows-installer','java-installer','full','lite'][i],sources:[...(official?[{id:'official',url:api+'/'+artifact(name).key}]:[]),{id:'github',url:root+name}],checksum:{...artifact(name+'.sha256'),...(official?{url:api+'/'+artifact(name+'.sha256').key}:{})}}))}};
+ const compatibility=channel==='beta'?{cubismEditor:{versions:['5.0.00','5.3.04'],ranges:[{from:'5.0.00',to:'5.3.04'}]},platforms:['windows-x64'],matrixUrl:'https://turboism.dev/docs/use/compatibility'}:null;
+ return {schemaVersion:1,channel,status:'ready',updatedAt:'2026-09-09T00:01:00.000Z',release:{version,tag,channel,buildNumber:10427,sourceRevision:'a'.repeat(40),publishedAt:'2026-09-09T00:00:00.000Z',githubReleaseUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,changelogUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,notes:'Browser-only test fixture. This is not a published release.',compatibility,assets:names.map((name,i)=>({...artifact(name),kind:['windows-installer','java-installer','full','lite'][i],sources:[...(official?[{id:'official',url:api+'/'+artifact(name).key}]:[]),{id:'github',url:root+name}],checksum:{...artifact(name+'.sha256'),...(official?{url:api+'/'+artifact(name+'.sha256').key}:{})}}))}};
 }
 const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||undefined});
 try{
@@ -35,6 +36,7 @@ try{
     assert.equal(await page.locator('[data-notes-language]').textContent(),expectedNotes.text);
    }
    assert.equal(await page.locator('[data-notes-fallback]').count(),expectedNotes.fallback?1:0);
+   assert.equal(await page.locator('[data-compatibility-link]').getAttribute('href'),stable.release.compatibility?.matrixUrl??'https://turboism.dev/docs/use/compatibility');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    assert.equal(await header.locator('a[href*="chat.turboism.dev"]').count(),0);
    assert.equal(await header.locator('nav').first().locator('[aria-current=page]').getAttribute('href'),'https://turboism.dev/download');

@@ -42,3 +42,19 @@ for (const [language, expected] of Object.entries(approved)) {
     assert.ok(downloadCopy[language].liteHint);
   });
 }
+
+test('all four languages replace generic installation-guide compatibility copy and provide compatibility details labels', () => {
+  assert.equal(downloadCopy.en.compatibilityDetails, 'Compatibility details');
+  assert.equal(downloadCopy.zh.compatibilityDetails, '兼容性详情');
+  assert.equal(downloadCopy.ja.compatibilityDetails, '互換性の詳細');
+  assert.equal(downloadCopy.ko.compatibilityDetails, '호환성 상세');
+  for (const [language, stale] of [
+    ['en', 'See the installation guide for supported Cubism versions'],
+    ['zh', '支持的 Cubism 版本请查看安装指南'],
+    ['ja', '対応する Cubism バージョンは導入ガイドをご確認ください'],
+    ['ko', '지원되는 Cubism 버전은 설치 안내에서 확인하세요'],
+  ]) {
+    assert.notEqual(downloadCopy[language].compatibility, stale);
+    assert.match(downloadCopy[language].compatibility, /Cubism Editor/);
+  }
+});

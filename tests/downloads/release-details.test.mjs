@@ -34,3 +34,26 @@ test('old aggregate-only responses stay readable without invented file counts',a
  const {countForAsset}=await helpers();const r=statistics();delete r.assets;
  const d=validateDownloadCounts(r,'1.2.3');assert.equal(d.total,10);assert.equal(countForAsset(d,{}),null);
 });
+test('compatibility summary formats single ranges, multiple ranges and null fallback across all four locales',async()=>{
+ const {DEFAULT_COMPATIBILITY_URL,formatCompatibilityLine,selectReleaseCompatibility}=await helpers();
+ const single={cubismEditor:{versions:['5.0.00','5.3.04'],ranges:[{from:'5.0.00',to:'5.3.04'}]},platforms:['windows-x64'],matrixUrl:DEFAULT_COMPATIBILITY_URL};
+ assert.equal(formatCompatibilityLine(single,'en'),'Supports Cubism Editor 5.0.00–5.3.04 · Windows x64');
+ assert.equal(formatCompatibilityLine(single,'zh'),'支持 Cubism Editor 5.0.00–5.3.04 · Windows x64');
+ assert.equal(formatCompatibilityLine(single,'ja'),'Cubism Editor 5.0.00–5.3.04 対応 · Windows x64');
+ assert.equal(formatCompatibilityLine(single,'ko'),'Cubism Editor 5.0.00–5.3.04 지원 · Windows x64');
+ const multi={cubismEditor:{versions:['5.2.03','5.3.02','5.3.03'],ranges:[{from:'5.2.03',to:'5.2.03'},{from:'5.3.02',to:'5.3.03'}]},platforms:['windows-x64'],matrixUrl:DEFAULT_COMPATIBILITY_URL};
+ assert.equal(formatCompatibilityLine(multi,'en'),'Supports Cubism Editor 5.2.03, 5.3.02–5.3.03 · Windows x64');
+ assert.equal(formatCompatibilityLine(multi,'zh'),'支持 Cubism Editor 5.2.03、5.3.02–5.3.03 · Windows x64');
+ assert.equal(formatCompatibilityLine(multi,'ja'),'Cubism Editor 5.2.03、5.3.02–5.3.03 対応 · Windows x64');
+ assert.equal(formatCompatibilityLine(multi,'ko'),'Cubism Editor 5.2.03, 5.3.02–5.3.03 지원 · Windows x64');
+ assert.deepEqual(selectReleaseCompatibility({compatibility:single},'zh'),{
+  summary:'支持 Cubism Editor 5.0.00–5.3.04 · Windows x64',
+  matrixUrl:DEFAULT_COMPATIBILITY_URL,
+  hasDetails:true,
+ });
+ assert.deepEqual(selectReleaseCompatibility({compatibility:null},'zh'),{
+  summary:null,
+  matrixUrl:DEFAULT_COMPATIBILITY_URL,
+  hasDetails:false,
+ });
+});
