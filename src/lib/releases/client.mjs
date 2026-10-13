@@ -5,6 +5,31 @@ const REPO='https://github.com/turboism/Turboism';
 function require(ok){if(!ok)throw new Error('Invalid release API document');}
 function object(value){require(value&&typeof value==='object'&&!Array.isArray(value));return value;}
 function date(value){require(typeof value==='string'&&Number.isFinite(Date.parse(value)));return value;}
+export function validateCompatibility(value){
+ try{
+  if(!value||typeof value!=='object'||Array.isArray(value))return null;
+  if(value.schemaVersion!==undefined&&value.schemaVersion!==1)return null;
+  const ce=value.cubismEditor;
+  if(!ce||typeof ce!=='object'||Array.isArray(ce))return null;
+  const ver=/^5\.\d+\.\d{2}$/;
+  const cmp=(a,b)=>{const pa=a.split('.').map(Number),pb=b.split('.').map(Number);return pa[0]-pb[0]||pa[1]-pb[1]||pa[2]-pb[2];};
+  if(!Array.isArray(ce.versions)||ce.versions.length<1||ce.versions.length>128)return null;
+  if(!ce.versions.every((v,i)=>typeof v==='string'&&ver.test(v)&&(i===0||cmp(ce.versions[i-1],v)<0)))return null;
+  if(!Array.isArray(ce.ranges)||ce.ranges.length<1||ce.ranges.length>ce.versions.length)return null;
+  const vset=new Set(ce.versions),ranges=[];
+  for(const item of ce.ranges){
+   if(!item||typeof item!=='object'||Array.isArray(item))return null;
+   if(typeof item.from!=='string'||typeof item.to!=='string'||!vset.has(item.from)||!vset.has(item.to)||cmp(item.from,item.to)>0)return null;
+   ranges.push({from:item.from,to:item.to});
+  }
+  if(!Array.isArray(value.platforms)||value.platforms.length<1||value.platforms.length>16)return null;
+  if(!value.platforms.every(p=>typeof p==='string'&&p.length<=32&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(p))||new Set(value.platforms).size!==value.platforms.length)return null;
+  if(typeof value.matrixUrl!=='string'||value.matrixUrl.length>512)return null;
+  const url=new URL(value.matrixUrl);
+  if(url.origin!=='https://turboism.dev'||url.username!==''||url.password!==''||url.search!==''||url.hash!=='')return null;
+  return{cubismEditor:{versions:[...ce.versions],ranges},platforms:[...value.platforms],matrixUrl:url.href};
+ }catch{return null;}
+}
 export function unavailable(channel){return{schemaVersion:1,channel,metadataUrl:`${API_ORIGIN}/v1/releases/${channel}.json`,status:'unavailable',release:null,error:{code:'SYNC_UNAVAILABLE',retryAfterSeconds:60}};}
 export function validateUpdateDocument(value,channel){
  require(['stable','beta','nightly'].includes(channel));const d=object(value);require(d.schemaVersion===1&&d.channel===channel);
@@ -24,7 +49,7 @@ export function validateUpdateDocument(value,channel){
  require(Array.isArray(r.assets)&&r.assets.length===4);
  const assets=names.map((name,i)=>{const a=r.assets.find(x=>x?.name===name),base=artifact(a,name);require(a.kind===['windows-installer','java-installer','full','lite'][i]);require(Array.isArray(a.sources)&&a.sources.length>=1&&a.sources.length<=2);const ids=new Set();const sources=a.sources.map(source=>{require(source&&['official','github'].includes(source.id)&&!ids.has(source.id));ids.add(source.id);const url=source.id==='github'?root+name:`${API_ORIGIN}/${base.key}`;require(source.url===url);return{id:source.id,url};});require(ids.has('github'));return{...base,kind:a.kind,platform:i===0?'windows':null,architecture:null,sources,checksum:artifact(a.checksum,name+'.sha256')};});
  require(typeof r.notes==='string'&&r.notes.length<=24000);
- return{...common,status:'ready',release:{version:r.version,tag:r.tag,channel,buildNumber:r.buildNumber,sourceRevision:r.sourceRevision,publishedAt:date(r.publishedAt),githubReleaseUrl:r.githubReleaseUrl,changelogUrl:r.changelogUrl,notes:r.notes,...optionalReleaseNotes(r),compatibility:null,assets}};
+ return{...common,status:'ready',release:{version:r.version,tag:r.tag,channel,buildNumber:r.buildNumber,sourceRevision:r.sourceRevision,publishedAt:date(r.publishedAt),githubReleaseUrl:r.githubReleaseUrl,changelogUrl:r.changelogUrl,notes:r.notes,...optionalReleaseNotes(r),compatibility:validateCompatibility(r.compatibility),assets}};
 }
 export async function loadUpdateDocument(channel,fetcher=fetch,signal){
  try{
