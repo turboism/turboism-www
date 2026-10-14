@@ -33,9 +33,9 @@ jobs:
         run: |
           set -euo pipefail
           git init docs
-          git -C docs fetch --depth=1 https://github.com/turboism/turboism-docs.git f87b3d27f63e9c21a11781d000b7b1f5e3def085
+          git -C docs fetch --depth=1 https://github.com/turboism/turboism-docs.git 19db8b6cfbd1696986093911a0cc7d5b2d59d86f
           git -C docs checkout --detach FETCH_HEAD
-          test "$(git -C docs rev-parse HEAD)" = f87b3d27f63e9c21a11781d000b7b1f5e3def085
+          test "$(git -C docs rev-parse HEAD)" = 19db8b6cfbd1696986093911a0cc7d5b2d59d86f
       - name: Check and build the existing docs project
         working-directory: docs
         run: |
@@ -97,7 +97,7 @@ jobs:
             catch(error){if(attempt===17)throw error;console.log(`Public propagation check ${attempt+1}: ${error.message}`);await new Promise(r=>setTimeout(r,10000));}
            }
            execFileSync(process.execPath,['scripts/verify-site-language.mjs'],{stdio:'inherit',timeout:300000,env:{...process.env,SITE_ORIGIN:'https://turboism.dev',LANGUAGE_LIVE_ONLY:'1'}});
-           writeFileSync('artifacts/brand/deployment.json',JSON.stringify({project,source:'f87b3d27f63e9c21a11781d000b7b1f5e3def085',staged,previous:previous.id,verified:true},null,2));
+           writeFileSync('artifacts/brand/deployment.json',JSON.stringify({project,source:'19db8b6cfbd1696986093911a0cc7d5b2d59d86f',staged,previous:previous.id,verified:true},null,2));
           }catch(error){
            if(promoting&&staged){const actual=await current();if(actual.url===new URL(staged).hostname)cli(['rollback',previous.id,'--yes']);}
            throw error;
