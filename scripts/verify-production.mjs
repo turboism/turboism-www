@@ -30,7 +30,9 @@ async function verifyPublicSite() {
   requireIncludes(home.text, "/download", "home page download link");
   rejectIncludes(home.text, "Full site coming soon", "retired placeholder");
   for (const href of ["/docs", "/sdk/index.html", "/plugins", "/learn"]) {
-    requireIncludes(home.text, `href="${href}"`, `home navigation link ${href}`);
+    if (!home.text.includes(`href="${href}"`) && !home.text.includes(`href="https://turboism.dev${href}"`)) {
+      throw new Error(`Missing canonical home navigation link ${href}`);
+    }
   }
 
   const mountedSites = [
