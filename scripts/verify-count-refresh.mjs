@@ -18,9 +18,9 @@ const defaultChromium = ['/usr/bin/chromium', '/usr/bin/google-chrome'].find(p =
 const origin = process.env.SITE_ORIGIN || 'http://127.0.0.1:3000';
 const api = 'https://api.turboism.dev', repo = 'https://github.com/turboism/Turboism';
 const version = '1.2.3', tag = 'v' + version, hash = 'b'.repeat(64), date = '2026-09-11T00:00:00Z';
-const names = [`TurboismInstaller-${version}.exe`, `TurboismInstaller-${version}.jar`, `turboism-${version}-full.zip`, `turboism-${version}-lite.zip`];
+const names = [`TurboismInstaller-${version}.exe`, `turboism-${version}.zip`];
 const artifact = name => ({name, key: `files/${hash}/${name}`, url: `${api}/files/${hash}/${name}`, sha256: hash, size: 1024});
-const assets = names.map((name, i) => ({...artifact(name), kind: ['windows-installer','java-installer','full','lite'][i], sources: [{id: 'official', url: artifact(name).url}, {id: 'github', url: `${repo}/releases/download/${tag}/${name}`}], checksum: artifact(name + '.sha256')}));
+const assets = names.map((name, i) => ({...artifact(name), kind: ['windows-installer','full'][i], sources: [{id: 'official', url: artifact(name).url}, {id: 'github', url: `${repo}/releases/download/${tag}/${name}`}], checksum: artifact(name + '.sha256')}));
 const document = {schemaVersion: 1, channel: 'stable', status: 'ready', updatedAt: date, release: {version, tag, channel: 'stable', buildNumber: 1, sourceRevision: 'a'.repeat(40), publishedAt: date, githubReleaseUrl: `${repo}/releases/tag/${tag}`, changelogUrl: `${repo}/releases/tag/${tag}`, notes: 'Download refresh test', assets}};
 const dir = 'artifacts/count-refresh', report = [];
 await mkdir(dir, {recursive: true});
@@ -33,14 +33,14 @@ const browser = await chromium.launch({headless: true, executablePath: process.e
 try {
   for (const width of [1440, 375]) {
     const context = await browser.newContext({viewport: {width, height: 1000}, reducedMotion: 'reduce'});
-    const page = await context.newPage(), errors = [], official = [3,3,3,3];
+    const page = await context.newPage(), errors = [], official = [3,3];
     let reads = 0, binaries = 0;
     page.on('pageerror', error => errors.push(String(error)));
     await context.route(api + '/v1/releases/stable.json', route => route.fulfill({json: document, headers: {'Access-Control-Allow-Origin': '*'}}));
     await context.route(api + '/v1/downloads/**', route => {
       reads++;
       const files = assets.map((asset, i) => ({key: asset.key, name: asset.name, sha256: asset.sha256, official: official[i], github: 7, total: official[i] + 7}));
-      return route.fulfill({headers: {'Access-Control-Allow-Origin': '*'}, json: {schemaVersion: 1, status: 'ready', version, tag, unit: 'download_requests', assets: files, total: official.reduce((a,b) => a+b, 28), official: {count: official.reduce((a,b) => a+b, 0), since: date, dedupWindowSeconds: 1800}, github: {count: 28, asOf: date}, asOf: date}});
+      return route.fulfill({headers: {'Access-Control-Allow-Origin': '*'}, json: {schemaVersion: 1, status: 'ready', version, tag, unit: 'download_requests', assets: files, total: official.reduce((a,b) => a+b, 14), official: {count: official.reduce((a,b) => a+b, 0), since: date, dedupWindowSeconds: 1800}, github: {count: 14, asOf: date}, asOf: date}});
     });
     await context.route(api + '/files/**', async route => {
       const i = assets.findIndex(asset => asset.url === route.request().url());
@@ -49,33 +49,34 @@ try {
       await route.fulfill({status: 200, headers: {'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${assets[i].name}"`, 'Access-Control-Allow-Origin': '*'}, body: Buffer.alloc(1024)});
     });
     await page.goto(origin + '/download?channel=beta', {waitUntil: 'domcontentloaded'});
+    await page.waitForLoadState('networkidle');
     await page.locator('[data-channel=stable]').click();
     const total = () => page.locator('[data-count-total]').textContent();
-    const waitTotal = expected => page.waitForFunction(n => document.querySelector('[data-count-total]')?.textContent.trim().endsWith(String(n)), expected, {timeout: 8000});
-    await waitTotal(40);
+    const waitTotal = expected => page.waitForFunction(n => Number(document.querySelector('[data-count-total]')?.textContent.replace(/[^0-9]/g, '')) === n, expected, {timeout: 8000});
+    await waitTotal(20);
     // This fails on the original one-shot hook: no new fetch happens on focus.
     official[0]++;
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await waitTotal(41);
+    await waitTotal(21);
     report.push({width, test: 'focus rereads authoritative totals', passed: true});
     const readsBefore = reads;
-    for (const [position, expected] of [[0,42], [1,43], [2,44], [3,45]]) {
+    for (const [position, expected] of [[0,22], [1,23]]) {
       await Promise.all([page.waitForEvent('download'), page.locator('article').nth(position).locator('a[aria-label]').click()]);
       await waitTotal(expected);
     }
-    assert.ok(reads > readsBefore); assert.equal(binaries, 4);
-    // One shared response must refresh the four cards as well as the aggregate.
+    assert.ok(reads > readsBefore); assert.equal(binaries, 2);
+    // One shared response must refresh the two cards as well as the aggregate.
     for (const asset of assets) {
       const card = page.locator(`article[data-asset-key="${asset.key}"]`);
       const i = assets.indexOf(asset);
       assert.ok((await card.textContent()).includes(String(official[i] + 7)));
     }
-    report.push({width, test: 'all four download cards refresh without reloading', passed: true, total: await total()});
+    report.push({width, test: 'both download cards refresh without reloading', passed: true, total: await total()});
     // Reopening the statistics details also refreshes, without downloading anything.
     official[1]++;
     await page.locator('[data-download-count] summary').click();
-    await waitTotal(46);
-    assert.equal(binaries, 4);
+    await waitTotal(24);
+    assert.equal(binaries, 2);
     assert.deepEqual(errors, []);
     await page.screenshot({path: `${dir}/refreshed-${width}.png`, fullPage: false});
     await context.close();

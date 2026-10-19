@@ -23,9 +23,9 @@ for(let i=0;i<45;i++){try{const r=await fetch(origin+'/download',{signal:AbortSi
 const versions={stable:'1.2.3',beta:'1.3.0-beta.1',nightly:'1.3.0-0.nightly.9'};
 function release(channel){
  const version=versions[channel],tag='v'+version,base=`https://github.com/turboism/Turboism/releases/download/${tag}/`;
- const names=[`TurboismInstaller-${version}.exe`,`TurboismInstaller-${version}.jar`,`turboism-${version}-full.zip`,`turboism-${version}-lite.zip`];
+ const names=[`TurboismInstaller-${version}.exe`,`turboism-${version}.zip`];
  const a=name=>({name,key:`files/${'b'.repeat(64)}/${name}`,url:base+name,size:1234567,sha256:'b'.repeat(64),mediaType:'application/octet-stream'});
- return{schemaVersion:1,channel,status:'ready',updatedAt:'2026-09-11T00:00:00Z',release:{version,tag,channel,buildNumber:9,sourceRevision:'a'.repeat(40),publishedAt:'2026-09-11T00:00:00Z',githubReleaseUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,changelogUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,notes:'Browser-only fixture',assets:names.map((n,i)=>({...a(n),kind:['windows-installer','java-installer','full','lite'][i],sources:[{id:'github',url:base+n}],checksum:a(n+'.sha256')}))}};
+ return{schemaVersion:1,channel,status:'ready',updatedAt:'2026-09-11T00:00:00Z',release:{version,tag,channel,buildNumber:9,sourceRevision:'a'.repeat(40),publishedAt:'2026-09-11T00:00:00Z',githubReleaseUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,changelogUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,notes:'Browser-only fixture',assets:names.map((n,i)=>({...a(n),kind:['windows-installer','full'][i],sources:[{id:'github',url:base+n}],checksum:a(n+'.sha256')}))}};
 }
 function stats(version,total=1234){return{schemaVersion:1,version,tag:'v'+version,status:'ready',unit:'download_requests',total,official:{count:0,since:'2026-09-11T00:00:00.000Z',dedupWindowSeconds:1800},github:{count:total,asOf:'2026-09-11T00:01:00.000Z'},asOf:'2026-09-11T00:01:00.000Z'};}
 const browser=await chromium.launch({headless:true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || defaultChromium});
@@ -85,7 +85,7 @@ try{
    for(const state of ['zero','partial','wrong','error']){
     mode=state;await page.locator('[data-channel=stable]').click();await page.locator('article').first().waitFor();
     await page.waitForFunction(expected=>document.querySelector('[data-count-total]')?.textContent.includes(expected),state==='zero'?'0':'—');
-    assert.equal(await page.locator('article').count(),4);
+    assert.equal(await page.locator('article').count(),2);
    }
    mode='race';await page.locator('[data-channel=beta]').click();await page.waitForFunction(v=>document.querySelector('[data-count-version]')?.getAttribute('data-count-version')===v,versions.beta);
    await page.locator('[data-channel=nightly]').click();await page.waitForFunction(v=>document.querySelector('[data-count-version]')?.getAttribute('data-count-version')===v,versions.nightly);await page.waitForTimeout(1000);

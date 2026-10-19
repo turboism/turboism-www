@@ -20,7 +20,7 @@ const defaultChromium = ['/usr/bin/chromium', '/usr/bin/google-chrome'].find(p =
 const origin = process.env.SITE_ORIGIN || 'http://127.0.0.1:3000', api = 'https://api.turboism.dev', dir = 'artifacts/downloads-offline';
 await mkdir(dir, {recursive: true});
 await mkdir('artifacts', {recursive: true});
-const report = {scope: 'Offline UI and browser-only fixtures; validates new and legacy release shapes', checks: []};
+const report = {scope: 'Offline UI and browser-only fixtures; validates standard packages and rejects retired shapes', checks: []};
 
 for (let i = 0; i < 60; i++) {
   try {
@@ -35,14 +35,9 @@ function newFixture(channel = 'beta') {
   const version = channel === 'beta' ? '0.67.0-beta.3' : '1.0.0';
   const tag = 'v' + version;
   const root = `https://github.com/turboism/Turboism/releases/download/${tag}/`;
-  const names = [
-    `TurboismInstaller-${version}-full.exe`,
-    `TurboismInstaller-${version}-thin.exe`,
-    `turboism-${version}-full.zip`,
-    `turboism-${version}-thin.zip`
-  ];
-  const kinds = ['windows-installer-full', 'windows-installer-thin', 'full', 'thin'];
-  const variants = ['full', 'thin', 'full', 'thin'];
+  const names=[`TurboismInstaller-${version}.exe`,`turboism-${version}.zip`];
+  const kinds=['windows-installer','full'];
+  const variants=[null,null];
   const a = name => ({
     name,
     key: `files/${'b'.repeat(64)}/${name}`,
@@ -168,6 +163,7 @@ try {
     page.on('pageerror', e => errors.push(String(e)));
 
     await page.goto(origin + '/download', {waitUntil: 'domcontentloaded'});
+    await page.waitForLoadState('networkidle');
     const header = page.locator('header.tb-header');
     await header.waitFor();
     assert.equal(await page.locator('main h1').count(), 1);
@@ -218,55 +214,18 @@ try {
       await page.waitForFunction(l => document.documentElement.lang === (l === 'zh' ? 'zh-CN' : l), locale);
       await page.evaluate(() => document.fonts.ready);
 
-      // Verify 4 product download articles: 2 in Full column, 2 in Thin column
-      assert.equal(await page.locator('article').count(), 4);
-      assert.equal(await page.locator('[data-variant=full]').count(), 1);
-      assert.equal(await page.locator('[data-variant=thin]').count(), 1);
-      assert.equal(await page.locator('[data-variant=full] article').count(), 2);
-      assert.equal(await page.locator('[data-variant=thin] article').count(), 2);
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      assert.equal(await page.locator('article').count(),2);
+      assert.equal(await page.locator('[data-variant-toggle]').count(),0);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
 
       // Verify that every data-asset-key on the page is unique
       const keys = await page.locator('[data-asset-key]').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-asset-key')));
       assert.equal(new Set(keys).size, keys.length, 'Every data-asset-key on the page must be unique');
 
-      // Verify Full and Thin descriptions
-      const expectedCopy = {
-        en: {
-          fullDesc: 'Includes the framework and all first-party plugins',
-          thinDesc: 'Framework only, no plugins included; install plugins via the Plugin Market in Cubism or at turboism.dev/plugins',
-          fullVariant: 'Full',
-          thinVariant: 'Thin',
-        },
-        zh: {
-          fullDesc: '包含框架与全部第一方插件',
-          thinDesc: '仅框架，不含任何插件；可在 Cubism 内的插件市场或 turboism.dev/plugins 安装插件',
-          fullVariant: '完整版',
-          thinVariant: '精简版',
-        },
-        ja: {
-          fullDesc: 'フレームワークとすべての公式プラグインを同梱',
-          thinDesc: 'フレームワークのみでプラグインは含まれません。Cubism 内のプラグインマーケットまたは turboism.dev/plugins から導入できます',
-          fullVariant: '完全版',
-          thinVariant: 'Thin',
-        },
-        ko: {
-          fullDesc: '프레임워크와 모든 공식 플러그인 포함',
-          thinDesc: '프레임워크만 포함하며 플러그인은 포함되지 않습니다. Cubism 내 플러그인 마켓이나 turboism.dev/plugins에서 설치할 수 있습니다',
-          fullVariant: '전체 버전',
-          thinVariant: 'Thin',
-        },
-      }[locale];
+      assert.match(await page.locator('article').nth(1).textContent(),/GraalJS/);
 
-      const fullColText = await page.locator('[data-variant=full]').textContent();
-      const thinColText = await page.locator('[data-variant=thin]').textContent();
-      assert.ok(fullColText.includes(expectedCopy.fullDesc), `Full column in ${locale} must include exact full description`);
-      assert.ok(thinColText.includes(expectedCopy.thinDesc), `Thin column in ${locale} must include exact thin description`);
-      assert.ok(fullColText.includes(expectedCopy.fullVariant), `Full column in ${locale} must show ${expectedCopy.fullVariant}`);
-      assert.ok(thinColText.includes(expectedCopy.thinVariant), `Thin column in ${locale} must show ${expectedCopy.thinVariant}`);
-
-      // Verify "Lite" is NOT rendered anywhere
-      assert.doesNotMatch(await page.locator('main').textContent(), /\bLite\b/);
+      // Wait for release details to render after the language preference changes.
+      await page.locator(`[data-notes-language=${locale}]`).waitFor();
 
       // Verify notes and compatibility
       assert.equal(await page.locator('[data-notes-language]').getAttribute('data-notes-language'), locale);
@@ -291,65 +250,17 @@ try {
       report.checks.push({test: 'new-fixture-layout', width, locale, passed: true});
     }
 
-    // Segmented control filtering
-    await page.locator('[data-variant-toggle=full]').click();
-    assert.equal(await page.locator('article').count(), 2);
-    assert.equal(await page.locator('[data-variant=full]').count(), 1);
-    assert.equal(await page.locator('[data-variant=thin]').count(), 0);
-
-    await page.locator('[data-variant-toggle=thin]').click();
-    assert.equal(await page.locator('article').count(), 2);
-    assert.equal(await page.locator('[data-variant=full]').count(), 0);
-    assert.equal(await page.locator('[data-variant=thin]').count(), 1);
-
-    await page.locator('[data-variant-toggle=all]').click();
-    assert.equal(await page.locator('article').count(), 4);
-
     // Default download links point to official direct files
     assert.match(await page.locator('article a[aria-label]').first().getAttribute('href'), /^https:\/\/api\.turboism\.dev\/files\//);
     await page.locator('article details').first().locator('summary').click();
     assert.ok((await page.locator('article').first().textContent()).includes('b'.repeat(64)));
 
-    // Test legacy release shape mapping: single legacy installer in Full, thin zip only in Thin, java extra
-    mode = 'legacy-shape';
+    // Retired formats must fail closed rather than expose alternate package variants.
+    mode='legacy-shape';
     await page.locator('[data-channel=beta]').click();
-    await page.locator('article').first().waitFor();
-
-    // Assert that every data-asset-key on the page is unique in legacy releases
-    const legacyKeys = await page.locator('[data-asset-key]').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-asset-key')));
-    assert.equal(new Set(legacyKeys).size, legacyKeys.length, 'Every data-asset-key on the page must be unique in legacy release');
-
-    // Exactly 4 articles total: 2 in Full, 1 in Thin, 1 in LegacyJavaExtra
-    assert.equal(await page.locator('article').count(), 4);
-    assert.equal(await page.locator('[data-variant=full] article').count(), 2);
-    assert.equal(await page.locator('[data-variant=thin] article').count(), 1);
-    assert.equal(await page.locator('[data-legacy-java]').count(), 1, 'Legacy Java installer must be shown as a muted extra');
-
-    const legacyMainText = await page.locator('main').textContent();
-    assert.ok(
-      legacyMainText.includes('Installer (choose components during setup)') ||
-      legacyMainText.includes('安装器（安装时选择组件）') ||
-      legacyMainText.includes('インストーラー（セットアップ時にコンポーネントを選択）') ||
-      legacyMainText.includes('설치 프로그램(설치 중 구성 요소 선택)'),
-      'Legacy installer must be mapped to "Installer (choose components during setup)"'
-    );
-    assert.doesNotMatch(legacyMainText, /\bLite\b/, 'Lite must not appear in legacy mode either');
-
-    // Screenshots for legacy fixture in zh and en
-    if (width === 1440) {
-      for (const locale of ['zh', 'en']) {
-        await header.locator('.tb-header-row > .tb-language .tb-locale')
-          .locator(`button[lang="${locale === 'zh' ? 'zh-CN' : locale}"]`).click();
-        await page.waitForFunction(l => document.documentElement.lang === (l === 'zh' ? 'zh-CN' : l), locale);
-        await page.evaluate(() => document.fonts.ready);
-        await page.screenshot({path: `artifacts/download-legacy-${locale}.png`, fullPage: true});
-        await page.screenshot({path: `${dir}/fixture-legacy-${locale}-${width}.png`, fullPage: true});
-      }
-      await header.locator('.tb-header-row > .tb-language .tb-locale')
-        .locator('button[lang="ko"]').click();
-      await page.waitForFunction(() => document.documentElement.lang === 'ko');
-    }
-    report.checks.push({test: 'legacy-shape-mapping', width, passed: true});
+    await page.locator('[data-release-status=unavailable]').waitFor();
+    assert.equal(await page.locator('article').count(),0);
+    report.checks.push({test:'retired-format-rejected',width,passed:true});
 
     // Notes fallback test (in Korean locale where Korean notes are deleted)
     mode = 'legacy-notes';
@@ -389,4 +300,4 @@ try {
   await writeFile(dir + '/report.json', JSON.stringify(report, null, 2));
 }
 
-console.log('Offline UI checks passed for both new and legacy release shapes.');
+console.log('Offline UI checks passed for standard packages and retired format rejection.');

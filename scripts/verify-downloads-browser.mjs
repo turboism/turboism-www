@@ -51,20 +51,13 @@ for (const channel of ['stable', 'beta', 'nightly']) {
 assert.equal((await fetch(origin + '/download/update-api.md')).status, 200);
 
 function fixture(channel, official = false) {
-  const isNew = channel === 'beta' || channel === 'nightly';
   const version = channel === 'nightly' ? '0.67.0-0.nightly.10428' : channel === 'beta' ? '0.67.0-beta.3' : '0.44.0';
   const tag = 'v' + version;
   const root = `https://github.com/turboism/Turboism/releases/download/${tag}/`;
 
-  const names = isNew
-    ? [`TurboismInstaller-${version}-full.exe`, `TurboismInstaller-${version}-thin.exe`, `turboism-${version}-full.zip`, `turboism-${version}-thin.zip`]
-    : [`TurboismInstaller-${version}.exe`, `TurboismInstaller-${version}.jar`, `turboism-${version}-full.zip`, `turboism-${version}-lite.zip`];
-  const kinds = isNew
-    ? ['windows-installer-full', 'windows-installer-thin', 'full', 'thin']
-    : ['windows-installer', 'java-installer', 'full', 'lite'];
-  const variants = isNew
-    ? ['full', 'thin', 'full', 'thin']
-    : [null, null, 'full', 'thin'];
+  const names=[`TurboismInstaller-${version}.exe`,`turboism-${version}.zip`];
+  const kinds=['windows-installer','full'];
+  const variants=[null,null];
 
   const artifact = name => ({
     name,
@@ -127,6 +120,7 @@ try {
     page.on('pageerror', e => errors.push(String(e)));
 
     await page.goto(origin + '/download', {waitUntil: 'domcontentloaded'});
+    await page.waitForLoadState('networkidle');
     await page.locator('article').first().waitFor({timeout: 30000});
     const header = page.locator('header.tb-header');
 
@@ -139,7 +133,7 @@ try {
       await page.evaluate(() => document.fonts.ready);
 
       assert.equal(await page.locator('main h1').count(), 1);
-      assert.equal(await page.locator('article').count(), 4);
+      assert.equal(await page.locator('article').count(), 2);
       assert.equal(await page.locator('[data-channel=stable]').getAttribute('aria-pressed'), 'true');
 
       // Verify no Lite wording
@@ -206,9 +200,7 @@ try {
       // Test new release shape in beta
       await page.locator('[data-channel=beta]').click();
       await page.locator('article').first().waitFor();
-      assert.equal(await page.locator('article').count(), 4);
-      assert.equal(await page.locator('[data-variant=full]').count(), 1);
-      assert.equal(await page.locator('[data-variant=thin]').count(), 1);
+      assert.equal(await page.locator('article').count(), 2);
       assert.ok((await page.locator('main').textContent()).includes('Build 10427'));
       assert.doesNotMatch(await page.locator('main').textContent(), /\bLite\b/);
 
@@ -254,7 +246,7 @@ try {
   const context = await browser.newContext({javaScriptEnabled: false});
   const page = await context.newPage();
   await page.goto(origin + '/download', {waitUntil: 'domcontentloaded'});
-  assert.equal(await page.locator('article').count(), 4);
+  assert.equal(await page.locator('article').count(), 2);
   assert.equal(await page.locator('header.tb-header').count(), 1);
   await context.close();
   report.push({test: 'server-rendered-downloads-without-javascript', passed: true});
