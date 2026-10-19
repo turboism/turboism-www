@@ -23,11 +23,8 @@ export function validateDownloadCounts(value, version) {
   require(count(total) && d.total === total && (d.status === 'ready') === complete);
   let assets;
   if (d.assets !== undefined) {
-    require(Array.isArray(d.assets) && d.assets.length === 4);
-    const isNew = d.assets.some(a => a?.name === `TurboismInstaller-${version}-full.exe` || a?.name === `turboism-${version}-thin.zip`);
-    const names = isNew
-      ? [`TurboismInstaller-${version}-full.exe`,`TurboismInstaller-${version}-thin.exe`,`turboism-${version}-full.zip`,`turboism-${version}-thin.zip`]
-      : [`TurboismInstaller-${version}.exe`,`TurboismInstaller-${version}.jar`,`turboism-${version}-full.zip`,`turboism-${version}-lite.zip`];
+    require(Array.isArray(d.assets) && d.assets.length === 2);
+    const names=[`TurboismInstaller-${version}.exe`,`turboism-${version}.zip`];
     const seen = new Set();
     assets = d.assets.map(a => {
       require(a && names.includes(a.name) && !seen.has(a.name)); seen.add(a.name);

@@ -15,7 +15,6 @@ import type { FileDownloadCount } from '@/lib/releases/download-counts.mjs';
 export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDocument; initialLocale: Language }) {
   const [lang, setLang] = useState(initialLocale), [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
   const [data, setData] = useState<UpdateDocument>(initial), [busy, setBusy] = useState(false);
-  const [selectedVariant, setSelectedVariant] = useState<'all' | 'full' | 'thin'>('all');
   const pending = useRef<AbortController|null>(null), sequence = useRef(0);
   const text = downloadCopy[lang];
 
@@ -41,27 +40,6 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
   const mirrored=Boolean(release?.assets.every(a=>a.sources.some(s=>s.id==='official')));
   const selectedSource:SourceId=mirrored?'official':'github';
   const guide=`/docs/${lang}/use/overview`;
-
-  const isNew = Boolean(release?.assets.some(a =>
-    a.kind === 'windows-installer-full' ||
-    a.kind === 'windows-installer-thin' ||
-    a.kind === 'thin'
-  ));
-
-  const fullInstaller = release?.assets.find(a =>
-    a.kind === 'windows-installer-full' || (!isNew && a.kind === 'windows-installer')
-  );
-  const fullZip = release?.assets.find(a => a.kind === 'full');
-
-  // For legacy releases, the single legacy installer is shown once in Full; Thin shows only the thin/lite zip.
-  const thinInstaller = isNew
-    ? release?.assets.find(a => a.kind === 'windows-installer-thin')
-    : null;
-  const thinZip = release?.assets.find(a =>
-    a.kind === 'thin' || (!isNew && a.kind === 'lite')
-  );
-
-  const legacyJava = !isNew ? release?.assets.find(a => a.kind === 'java-installer') : null;
 
   return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
     <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{text.title}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
@@ -95,109 +73,12 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
     {channel !== 'stable' && <p className={styles.warning}>{channel === 'nightly' ? text.nightlyWarning : text.betaWarning}</p>}
     <div aria-busy={busy} aria-live="polite" className={styles.results}>
       {busy ? <div className={styles.state}><span className={styles.loader} aria-hidden="true"/><h2>{text.loading}</h2></div> : release ? <>
-        <div className={styles.variantFilter} role="group" aria-label={text.variantSelect}>
-          {(['all', 'full', 'thin'] as const).map(variant => (
-            <button
-              key={variant}
-              type="button"
-              data-variant-toggle={variant}
-              aria-pressed={selectedVariant === variant}
-              onClick={() => setSelectedVariant(variant)}
-            >
-              {variant === 'all' ? text.allVariants : variant === 'full' ? text.fullVariant : text.thinVariant}
-            </button>
-          ))}
-        </div>
-
         <div className={styles.variantsContainer}>
-          {(selectedVariant === 'all' || selectedVariant === 'full') && (
-            <section className={styles.variantColumn} data-variant="full">
-              <div className={styles.variantHeader}>
-                <div className={styles.variantTitleRow}>
-                  <h2>{text.fullVariant}</h2>
-                  <span className={styles.variantTag}>Full</span>
-                </div>
-                <p className={styles.variantDesc}>{text.fullDesc}</p>
-              </div>
-              <div className={styles.variantCards}>
-                {fullInstaller && (
-                  <AssetCard
-                    key={`full-${fullInstaller.key}`}
-                    asset={fullInstaller}
-                    source={selectedSource}
-                    text={text}
-                    lang={lang}
-                    counts={countForAsset(counts, fullInstaller)}
-                    overrideTitle={!isNew ? text.legacyInstaller : text.windows}
-                    overrideHint={!isNew ? text.legacyInstallerHint : text.windowsHint}
-                    isRecommended={true}
-                  />
-                )}
-                {fullZip && (
-                  <AssetCard
-                    key={`full-${fullZip.key}`}
-                    asset={fullZip}
-                    source={selectedSource}
-                    text={text}
-                    lang={lang}
-                    counts={countForAsset(counts, fullZip)}
-                    overrideTitle={text.full}
-                    overrideHint={text.fullHint}
-                  />
-                )}
-              </div>
-            </section>
-          )}
-
-          {(selectedVariant === 'all' || selectedVariant === 'thin') && (
-            <section className={styles.variantColumn} data-variant="thin">
-              <div className={styles.variantHeader}>
-                <div className={styles.variantTitleRow}>
-                  <h2>{text.thinVariant}</h2>
-                  <span className={styles.variantTag}>Thin</span>
-                </div>
-                <p className={styles.variantDesc}>{text.thinDesc}</p>
-              </div>
-              <div className={styles.variantCards}>
-                {thinInstaller && (
-                  <AssetCard
-                    key={`thin-${thinInstaller.key}`}
-                    asset={thinInstaller}
-                    source={selectedSource}
-                    text={text}
-                    lang={lang}
-                    counts={countForAsset(counts, thinInstaller)}
-                    overrideTitle={text.windows}
-                    overrideHint={text.windowsHint}
-                    isRecommended={false}
-                  />
-                )}
-                {thinZip && (
-                  <AssetCard
-                    key={`thin-${thinZip.key}`}
-                    asset={thinZip}
-                    source={selectedSource}
-                    text={text}
-                    lang={lang}
-                    counts={countForAsset(counts, thinZip)}
-                    overrideTitle={text.thin}
-                    overrideHint={text.thinHint}
-                  />
-                )}
-              </div>
-            </section>
-          )}
+          {release.assets.map(asset => <AssetCard
+            key={asset.key} asset={asset} source={selectedSource} text={text} lang={lang}
+            counts={countForAsset(counts, asset)} isRecommended={asset.kind === 'windows-installer'}
+          />)}
         </div>
-
-        {legacyJava && (
-          <LegacyJavaExtra
-            asset={legacyJava}
-            source={selectedSource}
-            text={text}
-            lang={lang}
-            counts={countForAsset(counts, legacyJava)}
-          />
-        )}
 
         <p className={styles.developerNote}>
           <span>{text.developerFiles}</span>
@@ -251,8 +132,8 @@ function AssetCard({
     }
   }
   const checksum = source === 'github' ? asset.sources.find(s => s.id === 'github')!.url + '.sha256' : asset.checksum.url;
-  const title = overrideTitle ?? (asset.kind.startsWith('windows-installer') ? text.windows : asset.kind === 'full' ? text.full : text.thin);
-  const hint = overrideHint ?? (asset.kind.startsWith('windows-installer') ? text.windowsHint : asset.kind === 'full' ? text.fullHint : text.thinHint);
+  const title = overrideTitle ?? (asset.kind.startsWith('windows-installer') ? text.windows : text.portable);
+  const hint = overrideHint ?? (asset.kind.startsWith('windows-installer') ? text.windowsHint : text.portableHint);
   const showRecommended = Boolean(isRecommended);
 
   return (
@@ -285,62 +166,6 @@ function AssetCard({
           <a href={checksum}>{text.checksum} ↗</a>
         </div>
       </details>
-    </article>
-  );
-}
-
-function LegacyJavaExtra({
-  asset,
-  source,
-  text,
-  lang,
-  counts,
-}: {
-  asset: DownloadAsset;
-  source: SourceId;
-  text: DownloadCopy;
-  lang: Language;
-  counts: FileDownloadCount | null;
-}) {
-  const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no');
-  const href = asset.sources.find(item => item.id === source)?.url ?? asset.sources[0].url;
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(asset.sha256);
-      setCopied('yes');
-    } catch {
-      setCopied('failed');
-    }
-  }
-  const checksum = source === 'github' ? asset.sources.find(s => s.id === 'github')!.url + '.sha256' : asset.checksum.url;
-  return (
-    <article className={styles.legacyExtra} data-legacy-java data-asset-key={asset.key}>
-      <div className={styles.legacyExtraTop}>
-        <span className={styles.fileType}>JAR</span>
-        <strong className={styles.legacyExtraTitle}>{text.java}</strong>
-        <span className={styles.fileMeta}>
-          <span className={styles.size}>{formatArtifactSize(asset.size)}</span>
-          <span aria-hidden="true">·</span>
-          <FileDownloadCountLabel data={counts} lang={lang} />
-        </span>
-      </div>
-      <p className={styles.legacyExtraHint}>{text.javaHint}</p>
-      <div className={styles.legacyExtraBottom}>
-        <a className={styles.legacyDownload} href={href} aria-label={`${text.download} ${asset.name}`}>
-          {text.download} <code>{asset.name}</code><span aria-hidden="true">↓</span>
-        </a>
-        <details className={styles.integrity}>
-          <summary>{text.integrity}</summary>
-          <code className={styles.filename}>{asset.name}</code>
-          <code className={styles.hash}>{asset.sha256}</code>
-          <div>
-            <button type="button" onClick={() => void copy()}>
-              {copied === 'yes' ? text.copied : copied === 'failed' ? text.copyFailed : text.copy}
-            </button>
-            <a href={checksum}>{text.checksum} ↗</a>
-          </div>
-        </details>
-      </div>
     </article>
   );
 }

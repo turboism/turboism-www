@@ -4,9 +4,9 @@ import {validateUpdateDocument,loadUpdateDocument} from '../../src/lib/releases/
 function fixture(channel='nightly'){
  const version=channel==='nightly'?'1.2.4-0.nightly.42':channel==='beta'?'1.2.4-beta.2':'1.2.4',tag='v'+version;
  const root=`https://github.com/turboism/Turboism/releases/download/${tag}/`;
- const names=[`TurboismInstaller-${version}.exe`,`TurboismInstaller-${version}.jar`,`turboism-${version}-full.zip`,`turboism-${version}-lite.zip`];
+ const names=[`TurboismInstaller-${version}.exe`,`turboism-${version}.zip`];
  const asset=name=>({name,key:`files/${'a'.repeat(64)}/${name}`,url:root+name,sha256:'a'.repeat(64),size:1234});
- return{schemaVersion:1,channel,status:'ready',updatedAt:'2026-09-09T00:00:00Z',release:{version,tag,channel,buildNumber:42,sourceRevision:'b'.repeat(40),publishedAt:'2026-09-09T00:00:00Z',githubReleaseUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,changelogUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,notes:'Development build',assets:names.map((name,i)=>({...asset(name),kind:['windows-installer','java-installer','full','lite'][i],sources:[{id:'github',url:root+name}],checksum:asset(name+'.sha256')}))}};
+ return{schemaVersion:1,channel,status:'ready',updatedAt:'2026-09-09T00:00:00Z',release:{version,tag,channel,buildNumber:42,sourceRevision:'b'.repeat(40),publishedAt:'2026-09-09T00:00:00Z',githubReleaseUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,changelogUrl:`https://github.com/turboism/Turboism/releases/tag/${tag}`,notes:'Development build',assets:names.map((name,i)=>({...asset(name),kind:['windows-installer','full'][i],sources:[{id:'github',url:root+name}],checksum:asset(name+'.sha256')}))}};
 }
 test('nightly has its own validated API channel with the real build number',()=>{
  const data=validateUpdateDocument(fixture(),'nightly');assert.equal(data.release.buildNumber,42);assert.equal(data.release.version,'1.2.4-0.nightly.42');

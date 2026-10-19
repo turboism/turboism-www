@@ -5,7 +5,7 @@ import { validateCompatibility, validateUpdateDocument } from './client.mjs';
 function ready(compatibility = undefined) {
   const version = '1.2.3', tag = 'v' + version;
   const root = `https://github.com/turboism/Turboism/releases/download/${tag}/`;
-  const names = [`TurboismInstaller-${version}.exe`, `TurboismInstaller-${version}.jar`, `turboism-${version}-full.zip`, `turboism-${version}-lite.zip`];
+  const names = [`TurboismInstaller-${version}.exe`, `turboism-${version}.zip`];
   const asset = name => ({ name, key: `files/${'a'.repeat(64)}/${name}`, url: root + name, size: 1234, sha256: 'a'.repeat(64), mediaType: 'application/octet-stream' });
   return {
     schemaVersion: 1,
@@ -25,7 +25,7 @@ function ready(compatibility = undefined) {
       ...(compatibility !== undefined ? { compatibility } : {}),
       assets: names.map((name, i) => ({
         ...asset(name),
-        kind: ['windows-installer', 'java-installer', 'full', 'lite'][i],
+        kind: ['windows-installer', 'full'][i],
         sources: [{ id: 'github', url: root + name }],
         checksum: asset(name + '.sha256'),
       })),
