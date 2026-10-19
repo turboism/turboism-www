@@ -1,8 +1,8 @@
 export type ReleaseChannel='stable'|'beta'|'nightly';
 export type SourceId='official'|'github';
 export interface Artifact {name:string;key:string;url:string;size:number;sha256:string;mediaType:string}
-export type AssetKind='windows-installer-full'|'windows-installer-thin'|'full'|'thin'|'windows-installer'|'java-installer'|'lite';
-export type AssetVariant='full'|'thin'|null;
+export type AssetKind='windows-installer'|'full';
+export type AssetVariant=null;
 export interface DownloadAsset extends Artifact {kind:AssetKind;variant:AssetVariant;platform:'windows'|null;architecture:null;sources:Array<{id:SourceId;url:string}>;checksum:Artifact}
 export interface CompatibilityRange {from:string;to:string}
 export interface ReleaseCompatibility {cubismEditor:{versions:string[];ranges:CompatibilityRange[]};platforms:string[];matrixUrl:string}
