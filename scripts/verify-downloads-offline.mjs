@@ -188,6 +188,25 @@ try {
         body = legacyFixture(channel);
       } else {
         body = newFixture(channel);
+        if (mode === 'markdown') {
+          for (const locale of ['en', 'zh', 'ja', 'ko']) {
+            body.release.notesByLanguage[locale] = `### Changes
+
+- **Fixed** \`apiVersion\`
+
+| Format | Included |
+| --- | --- |
+| ZIP | GraalJS |
+
+\`\`\`js
+const ready = true;
+\`\`\`
+
+[Details](https://github.com/turboism/Turboism)
+
+<script>alert(1)</script>`;
+          }
+        }
         if (mode === 'legacy-notes') {
           delete body.release.notesByLanguage.ko;
           body.release.compatibility = null;
@@ -254,6 +273,20 @@ try {
     assert.match(await page.locator('article a[aria-label]').first().getAttribute('href'), /^https:\/\/api\.turboism\.dev\/files\//);
     await page.locator('article details').first().locator('summary').click();
     assert.ok((await page.locator('article').first().textContent()).includes('b'.repeat(64)));
+
+    mode = 'markdown';
+    await page.locator('[data-channel=beta]').click();
+    const markdown = page.locator('[data-notes-language]');
+    await markdown.locator('h3').waitFor();
+    assert.equal(await markdown.locator('h3').textContent(), 'Changes');
+    assert.equal(await markdown.locator('li strong').textContent(), 'Fixed');
+    assert.equal(await markdown.locator('table td').last().textContent(), 'GraalJS');
+    assert.match(await markdown.locator('pre code').textContent(), /const ready = true/);
+    assert.equal(await markdown.locator('a').getAttribute('href'), 'https://github.com/turboism/Turboism');
+    assert.equal(await markdown.locator('script').count(), 0);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.screenshot({path: `${dir}/markdown-${width}.png`, fullPage: true});
+    report.checks.push({test: 'markdown-rendering', width, passed: true});
 
     // Retired formats must fail closed rather than expose alternate package variants.
     mode='legacy-shape';
