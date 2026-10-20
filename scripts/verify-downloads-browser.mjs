@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import Markdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
@@ -142,7 +146,22 @@ try {
       const expectedNotes = selectReleaseNotes(stable.release, locale);
       if (expectedNotes.text) {
         assert.equal(await page.locator('[data-notes-language]').getAttribute('data-notes-language'), expectedNotes.language);
-        assert.equal(await page.locator('[data-notes-language]').textContent(), expectedNotes.text);
+        const expectedHtml = renderToStaticMarkup(createElement(Markdown, {
+          remarkPlugins: [remarkGfm], skipHtml: true, components: {h1: 'h3', h2: 'h3'}
+        }, expectedNotes.text));
+        const renderedNotes = await page.locator('[data-notes-language]').evaluate((node, html) => {
+          const reference = document.createElement('div');
+          reference.innerHTML = html;
+          const structure = element => ({
+            text: element.textContent,
+            headings: element.querySelectorAll('h3,h4,h5,h6').length,
+            items: element.querySelectorAll('li').length,
+            code: element.querySelectorAll('code').length,
+            links: [...element.querySelectorAll('a')].map(link => link.getAttribute('href'))
+          });
+          return {actual: structure(node), expected: structure(reference)};
+        }, expectedHtml);
+        assert.deepEqual(renderedNotes.actual, renderedNotes.expected);
       }
       assert.equal(await page.locator('[data-notes-fallback]').count(), expectedNotes.fallback ? 1 : 0);
       assert.equal(
