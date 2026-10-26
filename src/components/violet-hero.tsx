@@ -133,6 +133,12 @@ function keyboard(event: KeyboardEvent<HTMLButtonElement>) {
   if (event.key === 'Home') { event.preventDefault(); place(button, 0, 0); }
   else if (delta[event.key]) { event.preventDefault(); place(button, Number(button.dataset.x || 0) + delta[event.key][0], Number(button.dataset.y || 0) + delta[event.key][1]); }
 }
+// Deterministic per-word drift so server and client render identical markup.
+function wander(index: number): CSSProperties {
+  const r = (n: number) => { const v = Math.sin((index + 1) * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const signed = (n: number, min: number, max: number) => Math.round((r(n) < .5 ? -1 : 1) * (min + r(n + 7) * (max - min)));
+  return { '--i': index, '--dx': `${signed(1, 14, 32)}px`, '--dy': `${signed(2, 12, 26)}px`, '--dur': `${Math.round(26 + r(3) * 20)}s`, '--delay': `${-Math.round(r(4) * 40)}s` } as CSSProperties;
+}
 export function VioletHero({ lang }: { lang: BrandLocale }) {
   const text = copy[lang];
   return <section className="violet-home" lang={lang === 'zh' ? 'zh-CN' : lang} aria-labelledby="violet-heading" onKeyDown={event => { if (event.key === 'Escape') { const node = event.currentTarget; node.dataset.paused = node.dataset.paused === 'true' ? 'false' : 'true'; } }}>
@@ -143,6 +149,6 @@ export function VioletHero({ lang }: { lang: BrandLocale }) {
       <p className="vh-compat"><a href="https://turboism.dev/docs/use/compatibility">{text.compatibility}</a></p>
     </div>
     <p className="vh-sr" id="capability-help">{text.help}</p>
-    <div className="vh-field" role="group" aria-label={text.field} aria-describedby="capability-help">{capabilities[lang].map((label, index) => <button key={index} type="button" className={`vh-word vh-word-${index}`} aria-label={`${text.move} ${label}`} style={{ '--i': index } as CSSProperties} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end} onKeyDown={keyboard}><span>{label}</span></button>)}</div>
+    <div className="vh-field" role="group" aria-label={text.field} aria-describedby="capability-help">{capabilities[lang].map((label, index) => <button key={index} type="button" className={`vh-word vh-word-${index}`} aria-label={`${text.move} ${label}`} style={wander(index)} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end} onKeyDown={keyboard}><span>{label}</span></button>)}</div>
   </section>;
 }
