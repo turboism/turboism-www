@@ -42,6 +42,18 @@ const nextConfig = {
       },
     ];
   },
+  async headers() {
+    return [
+      {
+        source: "/announcement.txt",
+        headers: [
+          { key: "Access-Control-Allow-Origin", value: "*" },
+          { key: "Cache-Control", value: "public, max-age=60, s-maxage=60" },
+          { key: "Content-Type", value: "text/plain; charset=utf-8" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return [
       {

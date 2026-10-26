@@ -5,6 +5,7 @@ import '@/brand/brand.css';
 import '@/brand/typography.css';
 import './violet-home.css';
 import './violet-typography.css';
+import { AnnouncementBanner } from '@/components/announcement-banner';
 import { siteConfig } from '@/data/site';
 
 export const metadata: Metadata = {
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${brandFontVariables} h-full antialiased`}>
-      <body className="relative flex min-h-full flex-col">{children}</body>
+      <body className="relative flex min-h-full flex-col"><AnnouncementBanner />{children}</body>
     </html>
   );
 }

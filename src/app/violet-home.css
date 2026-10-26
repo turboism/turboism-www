@@ -9,11 +9,12 @@
 .vh-copy h1 em::before { content: ''; position: absolute; z-index: -1; inset: auto -.02em .08em .03em; height: .26em; background: var(--tb-yellow); transform: rotate(-2.5deg); }
 
 .vh-description { color: var(--tb-muted); font-size: 13px; line-height: 1.9; margin: 26px 0 0; }
-.vh-actions { display: flex; justify-content: center; gap: 14px; margin-top: 30px; }
+.vh-actions { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 14px; margin-top: 30px; }
 .vh-actions a { pointer-events: auto; min-height: 49px; padding: 12px 22px; border: 1px solid var(--tb-border); border-radius: 5px; display: inline-flex; align-items: center; gap: 22px; font-size: 13px; text-decoration: none; }
 .vh-actions .vh-primary { background: var(--tb-violet); color: #fff; border-color: var(--tb-violet); }
 .vh-primary:hover { background: var(--tb-deep); }
 .vh-secondary { color: var(--tb-violet); }
+.vh-actions .vh-about { grid-column: 1 / -1; justify-content: center; }
 .vh-secondary:hover { background: var(--tb-soft); }
 .vh-compat { margin: 18px 0 0; font-size: 11px; line-height: 1.6; color: var(--tb-muted); }
 .vh-compat a { pointer-events: auto; color: var(--tb-muted); text-decoration: none; border-bottom: 1px solid var(--tb-border); padding-bottom: 1px; }
