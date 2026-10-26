@@ -21,7 +21,7 @@ try {
     assert.equal(await page.locator('.vh-lead').count(), 0);
     assert.equal(await page.locator('.vh-description').innerText(), descriptions[locale]);
     assert.equal(await page.locator('.vh-description br').count(), 0);
-    assert.equal(await page.locator('.vh-actions a').count(), 2);
+    assert.equal(await page.locator('.vh-actions a').count(), 3);
     await page.screenshot({ path: `artifacts/qq-explicit/home-${locale}-${width}.png` });
     await page.goto(origin + '/sponsor', { waitUntil: 'networkidle' });
     await page.waitForFunction(value => document.documentElement.lang === value, locale === 'zh' ? 'zh-CN' : locale);
@@ -31,6 +31,7 @@ try {
     assert.equal(await hero.getByText(removedSponsorLeads[locale], { exact: true }).count(), 0);
     assert.ok((await hero.locator('h1 + p').innerText()).trim(), 'The explanation must immediately follow the title');
     assert.equal(await hero.locator('a[href="https://ifdian.net/a/raintrap341"]').count(), 1);
+    assert.equal(await hero.locator('a[href="https://app.unifans.io/c/raintrap341"]').count(), 1);
     if (locale === 'zh') assert.ok((await hero.innerText()).includes('Turboism是一个个人维护的开源项目, 开发者无法从中获取收益, 如果你愿意让这个项目长期发展, 请考虑支持我们'));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.screenshot({ path: `artifacts/qq-explicit/sponsor-${locale}-${width}.png`, fullPage: true });

@@ -34,7 +34,7 @@ const sponsorCopy = JSON.parse(JSON.stringify(runInNewContext(`(${sponsorMatch[1
 for (const language of ['zh', 'en', 'ja', 'ko']) {
   test(`${language} sponsor page removes only the introductory tagline`, () => {
     assert.equal(sponsorCopy[language].lead, undefined);
-    for (const key of ['eyebrow', 'first', 'mark', 'body', 'button', 'other', 'contribute', 'github', 'footer']) {
+    for (const key of ['eyebrow', 'first', 'mark', 'body', 'button', 'unifans', 'other', 'contribute', 'github', 'footer']) {
       assert.ok(sponsorCopy[language][key].trim(), `${language} ${key} must be retained`);
     }
   });
@@ -43,5 +43,6 @@ test('sponsor page omits the tagline paragraph but retains support destinations'
   assert.doesNotMatch(sponsor, /text\.lead|styles\.lead/);
   assert.match(sponsor, /<p className=\{styles\.body\}>\{text\.body\}<\/p>/);
   assert.match(sponsor, /href="https:\/\/ifdian\.net\/a\/raintrap341"/);
+  assert.match(sponsor, /href="https:\/\/app\.unifans\.io\/c\/raintrap341"/);
   assert.match(sponsor, /href="https:\/\/github\.com\/turboism\/Turboism"/);
 });

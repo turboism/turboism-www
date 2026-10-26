@@ -13,7 +13,7 @@ function BrandQQ({ locale }: { locale: BrandLocale }) {
 export function BrandSocials({ locale = 'en' }: { locale?: BrandLocale } = {}) {
   return <div className="tb-socials">{navigation.socials.map(social => <Fragment key={social.name}><a className="tb-icon" href={social.href} target="_blank" rel="noopener noreferrer" aria-label={`Turboism ${social.name}`} title={social.name}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={social.path}/></svg></a>{social.name === 'Discord' && <BrandQQ locale={locale}/>}</Fragment>)}</div>;
 }
-export function BrandHeader({ active, locale = 'en', languageControl }: { active: BrandSite; locale?: BrandLocale; languageControl?: ReactNode }) {
+export function BrandHeader({ active, locale = 'en', languageControl }: { active?: BrandSite; locale?: BrandLocale; languageControl?: ReactNode }) {
   const text = navigation.labels[locale];
   useEffect(() => { document.documentElement.lang = locale === 'zh' ? 'zh-CN' : locale; }, [locale]);
   const nav = <nav className="tb-nav" aria-label={text.nav}>{navigation.links.map(([key, href]) => <a key={key} href={href} aria-current={key === active ? 'page' : undefined}>{text[key as BrandSite]}</a>)}</nav>;
