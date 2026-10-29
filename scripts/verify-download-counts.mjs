@@ -56,6 +56,15 @@ try{
   }
   await page.goto(origin+'/download',{waitUntil:'domcontentloaded'});
   await page.locator('[data-download-count]').waitFor({timeout:30000});
+  const downloadCards=page.locator('article[data-asset-key]');
+  await downloadCards.first().waitFor();
+  for(const card of await downloadCards.all()){
+   const primary=card.locator('a[data-auto-source]');
+   assert.equal(await primary.count(),1,'Exactly one prominent download control');
+   assert.equal((await primary.textContent())?.includes('↓'),false,'No arrow glyph in the main button');
+   assert.equal(await card.locator('a').count(),2,'Only the main download and SHA-256 checksum link remain');
+   assert.equal(await card.locator('[aria-live="polite"]').count(),0,'Do not expose automatic routing labels');
+  }
   if(live){
    const version=await page.locator('[data-download-count]').getAttribute('data-count-version');
    const r=await fetch(`${api}/v1/downloads/${version}.json`);assert.equal(r.status,200);

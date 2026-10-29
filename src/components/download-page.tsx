@@ -164,7 +164,6 @@ function AssetCard({
     : null;
   const useEdge = autoStatus === 'ready' && autoRoute === 'edge' && Boolean(edgeHref);
   const primaryHref = useEdge ? edgeHref! : href;
-  const githubMirror = source === 'official' ? asset.sources.find(item => item.id === 'github')?.url : undefined;
   async function copy() {
     try {
       await navigator.clipboard.writeText(asset.sha256);
@@ -195,23 +194,8 @@ function AssetCard({
       <h2>{title}</h2>
       <p>{hint}</p>
       <a className={styles.download} href={primaryHref} aria-label={`${text.download} ${asset.name}`} data-auto-source={useEdge?'edge':'official'}>
-        {text.download}<span aria-hidden="true">↓</span>
+        {text.download}
       </a>
-      {edgeHref && (
-        <p className={styles.routeHint} aria-live="polite">
-          {autoStatus === 'checking' ? text.routeChecking : useEdge ? text.routeEdge : text.routeOfficial}
-        </p>
-      )}
-      {edgeHref && (
-        <a className={styles.mirrorLink} href={useEdge?href:edgeHref} aria-label={`${useEdge?text.officialFallback:text.edgeDownload}: ${asset.name}`}>
-          {useEdge?text.officialFallback:text.edgeDownload} <span aria-hidden="true">↗</span>
-        </a>
-      )}
-      {githubMirror && (
-        <a className={styles.mirrorLink} href={githubMirror} aria-label={`${text.githubFallback}: ${asset.name}`} rel="noopener noreferrer">
-          {text.githubFallback} <span aria-hidden="true">↗</span>
-        </a>
-      )}
       <details className={styles.integrity}>
         <summary>{text.integrity}</summary>
         <code className={styles.filename}>{asset.name}</code>
