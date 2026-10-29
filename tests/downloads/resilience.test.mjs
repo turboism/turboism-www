@@ -71,6 +71,16 @@ test('resilient loader serves the last verified release while the feed is failin
   clock=2000;results.push(unavailable('stable','TIMEOUT'));assert.equal((await load('stable')).status,'unavailable');
 });
 
+test('data that fails validation fails closed and discards the remembered release',async()=>{
+  const results=[];const ready=validated('1.2.3');
+  const load=createResilientLoader({load:async()=>results.shift()});
+  results.push(ready);await load('stable');
+  results.push(unavailable('stable','INVALID_RESPONSE'));
+  assert.equal((await load('stable')).error.code,'INVALID_RESPONSE');
+  results.push(unavailable('stable','TIMEOUT'));
+  assert.equal((await load('stable')).status,'unavailable');
+});
+
 test('stale fallback is per channel and cleared when a channel stops publishing',async()=>{
   const results=[];
   const load=createResilientLoader({load:async()=>results.shift()});
