@@ -125,6 +125,7 @@ function AssetCard({
   const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no');
   const fileType = asset.name.endsWith('.exe') ? 'EXE' : asset.name.endsWith('.jar') ? 'JAR' : 'ZIP';
   const href = asset.sources.find(item => item.id === source)?.url ?? asset.sources[0].url;
+  const githubMirror = source === 'official' ? asset.sources.find(item => item.id === 'github')?.url : undefined;
   async function copy() {
     try {
       await navigator.clipboard.writeText(asset.sha256);
@@ -157,6 +158,11 @@ function AssetCard({
       <a className={styles.download} href={href} aria-label={`${text.download} ${asset.name}`}>
         {text.download}<span aria-hidden="true">↓</span>
       </a>
+      {githubMirror && (
+        <a className={styles.mirrorLink} href={githubMirror} aria-label={`${text.githubFallback}: ${asset.name}`} rel="noopener noreferrer">
+          {text.githubFallback} <span aria-hidden="true">↗</span>
+        </a>
+      )}
       <details className={styles.integrity}>
         <summary>{text.integrity}</summary>
         <code className={styles.filename}>{asset.name}</code>
