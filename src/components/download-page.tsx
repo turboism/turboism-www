@@ -18,8 +18,7 @@ import type { FileDownloadCount } from '@/lib/releases/download-counts.mjs';
 export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDocument; initialLocale: Language }) {
   const [lang, setLang] = useState(initialLocale), [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
   const [data, setData] = useState<UpdateDocument>(initial), [busy, setBusy] = useState(false);
-  const [autoRoute, setAutoRoute] = useState<'official'|'edge'>('official');
-  const [autoStatus, setAutoStatus] = useState<'checking'|'ready'|'skipped'>('checking');
+  const [routeResult, setRouteResult] = useState<{key:string;route:'official'|'edge';status:'ready'|'skipped'}|null>(null);
   const pending = useRef<AbortController|null>(null), sequence = useRef(0);
   const text = downloadCopy[lang];
 
@@ -44,35 +43,30 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
   const compatibility=selectReleaseCompatibility(release,lang);
   const mirrored=Boolean(release?.assets.every(a=>a.sources.some(s=>s.id==='official')));
   const selectedSource:SourceId=mirrored?'official':'github';
-  // Probe only the installer once per published release and share its recommendation
-  // across both download cards. The original href is always immediately clickable.
+  // Probe the installer once and share the result across both cards.
+  // Store the release key with its result to prevent stale selections on channel changes.
   const sampleAsset=release?.assets[0] ?? null;
+  const probeKey=sampleAsset?`${channel}:${sampleAsset.key}`:'';
+  const autoRoute=routeResult?.key===probeKey?routeResult.route:'official';
+  const autoStatus=routeResult?.key===probeKey?routeResult.status:'checking';
   useEffect(() => {
-    setAutoRoute('official');
-    setAutoStatus('checking');
-    if(!sampleAsset || !mirrorCandidates(sampleAsset,channel)){
-      setAutoStatus('skipped');
-      return;
-    }
-    // Respect metered connections and privacy/data-saver preferences.
-    const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
-    if(navigator.onLine===false || connection?.saveData || ['slow-2g','2g'].includes(connection?.effectiveType??'')){
-      setAutoStatus('skipped');
-      return;
-    }
+    if(!sampleAsset)return;
     const controller=new AbortController();
     const timer=setTimeout(()=>{
+      const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+      if(!mirrorCandidates(sampleAsset,channel) || navigator.onLine===false ||
+         connection?.saveData || ['slow-2g','2g'].includes(connection?.effectiveType??'')){
+        if(!controller.signal.aborted)setRouteResult({key:probeKey,route:'official',status:'skipped'});
+        return;
+      }
       void chooseDownloadRoute(sampleAsset,channel,fetch,controller.signal).then(route=>{
-        if(!controller.signal.aborted){
-          setAutoRoute(route);
-          setAutoStatus('ready');
-        }
+        if(!controller.signal.aborted)setRouteResult({key:probeKey,route,status:'ready'});
       }).catch(()=>{
-        if(!controller.signal.aborted)setAutoStatus('skipped');
+        if(!controller.signal.aborted)setRouteResult({key:probeKey,route:'official',status:'skipped'});
       });
     },350);
     return ()=>{clearTimeout(timer);controller.abort();};
-  },[sampleAsset,channel]);
+  },[sampleAsset,channel,probeKey]);
   const guide=`/docs/${lang}/use/overview`;
 
   return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
