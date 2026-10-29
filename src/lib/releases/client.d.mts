@@ -7,10 +7,11 @@ export interface DownloadAsset extends Artifact {kind:AssetKind;variant:AssetVar
 export interface CompatibilityRange {from:string;to:string}
 export interface ReleaseCompatibility {cubismEditor:{versions:string[];ranges:CompatibilityRange[]};platforms:string[];matrixUrl:string}
 export interface Release {version:string;tag:string;channel:ReleaseChannel;buildNumber:number|null;sourceRevision:string;publishedAt:string;githubReleaseUrl:string;changelogUrl:string;notes:string;notesByLanguage?:Partial<Record<'en'|'zh'|'ja'|'ko',string>>;notesCompareUrl?:string;compatibility:ReleaseCompatibility|null;assets:DownloadAsset[]}
+export type UnavailableCode='SYNC_UNAVAILABLE'|'BLOCKED'|'TIMEOUT'|'NETWORK'|'HTTP_ERROR'|'INVALID_RESPONSE'|'ABORTED';
 interface Base {schemaVersion:1;channel:ReleaseChannel;metadataUrl:string}
-export type UpdateDocument=(Base&{status:'ready';updatedAt:string;release:Release})|(Base&{status:'not_published';updatedAt:string;release:null})|(Base&{status:'unavailable';release:null;error:{code:string;retryAfterSeconds:number}});
+export type UpdateDocument=(Base&{status:'ready';updatedAt:string;release:Release})|(Base&{status:'not_published';updatedAt:string;release:null})|(Base&{status:'unavailable';release:null;error:{code:UnavailableCode;retryAfterSeconds:number}});
 export const API_ORIGIN:string;
-export function unavailable(channel:ReleaseChannel):Extract<UpdateDocument,{status:'unavailable'}>;
+export function unavailable(channel:ReleaseChannel,code?:UnavailableCode):Extract<UpdateDocument,{status:'unavailable'}>;
 export function validateCompatibility(value:unknown):ReleaseCompatibility|null;
 export function validateUpdateDocument(value:unknown,channel:ReleaseChannel):UpdateDocument;
 export function loadUpdateDocument(channel:ReleaseChannel,fetcher?:typeof fetch,signal?:AbortSignal):Promise<UpdateDocument>;

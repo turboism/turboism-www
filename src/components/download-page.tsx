@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { persistLanguage, type Language } from '@/lib/i18n';
-import { API_ORIGIN, formatArtifactSize, loadUpdateDocument, type ReleaseChannel, type SourceId, type DownloadAsset, type UpdateDocument } from '@/lib/releases/client.mjs';
-import { downloadCopy, type DownloadCopy } from './download-copy';
+import { API_ORIGIN, formatArtifactSize, type ReleaseChannel, type SourceId, type DownloadAsset, type UpdateDocument } from '@/lib/releases/client.mjs';
+import { loadUpdateDocumentResilient } from '@/lib/releases/resilient.mjs';
+import { downloadCopy, unavailableMessage, type DownloadCopy } from './download-copy';
 import styles from './download-page.module.css';
 import { ReleaseNotes } from './release-notes';
 import { DownloadCount } from './download-counts';
@@ -27,7 +28,7 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
     const request = ++sequence.current;
     setChannel(next); setBusy(true);
     if(updateHistory) window.history.pushState(null,'',next==='stable'?'/download':`/download?channel=${next}`);
-    const parsed = await loadUpdateDocument(next,fetch,controller.signal);
+    const parsed = await loadUpdateDocumentResilient(next,fetch,controller.signal);
     if(!controller.signal.aborted && request===sequence.current) { setData(parsed); setBusy(false); }
   }
   useEffect(()=>{
@@ -91,9 +92,9 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
 
         <p className={styles.safety}>{text.safety}</p>
         <section className={styles.notes} data-release-notes><h2>{text.notes}</h2>{notes?.fallback && <p data-notes-fallback>{lang==='zh'?'此版本暂无中文说明，显示英文原文':lang==='ko'?'이 버전의 한국어 변경 사항이 아직 없어 영어 원문을 표시합니다.':'このバージョンの日本語訳は未提供のため、英語の原文を表示しています'}</p>}{notes?.text?<ReleaseNotes text={notes.text} language={notes.language} className={styles.markdown}/>:<p>{text.notesFallback}</p>}{release.notesCompareUrl && <a data-notes-compare href={release.notesCompareUrl} target="_blank" rel="noopener noreferrer">{lang==='zh'?'完整变更':lang==='ja'?'すべての変更':lang==='ko'?'전체 변경 사항':'Full changes'} ↗</a>}<a href={release.changelogUrl} target="_blank" rel="noopener noreferrer">{release.tag} ↗</a></section>
-      </> : <section className={styles.state} data-release-status={data.status}>
+      </> : <section className={styles.state} data-release-status={data.status} data-release-error={data.status==='unavailable'?data.error.code:undefined}>
         <p className={styles.stateLabel}>{text[channel]}</p><h2>{data.status==='not_published'?text.empty:text.unavailable}</h2>
-        <p>{data.status==='not_published'?text.emptyText:text.unavailableText}</p>
+        <p>{data.status==='not_published'?text.emptyText:unavailableMessage(text,data.status==='unavailable'?data.error.code:'')}</p>
         <div className={styles.stateActions}><button type="button" onClick={()=>void choose(channel,false)}>{text.retry} ↻</button><a href="https://github.com/turboism/Turboism/releases" target="_blank" rel="noopener noreferrer">{text.githubPage} ↗</a></div>
       </section>}
     </div>

@@ -30,7 +30,8 @@ export function validateCompatibility(value){
   return{cubismEditor:{versions:[...ce.versions],ranges},platforms:[...value.platforms],matrixUrl:url.href};
  }catch{return null;}
 }
-export function unavailable(channel){return{schemaVersion:1,channel,metadataUrl:`${API_ORIGIN}/v1/releases/${channel}.json`,status:'unavailable',release:null,error:{code:'SYNC_UNAVAILABLE',retryAfterSeconds:60}};}
+/** Codes: SYNC_UNAVAILABLE (API says so), BLOCKED (browser challenge), TIMEOUT, NETWORK, HTTP_ERROR, INVALID_RESPONSE, ABORTED. */
+export function unavailable(channel,code='SYNC_UNAVAILABLE'){return{schemaVersion:1,channel,metadataUrl:`${API_ORIGIN}/v1/releases/${channel}.json`,status:'unavailable',release:null,error:{code,retryAfterSeconds:60}};}
 export function validateUpdateDocument(value,channel){
  require(['stable','beta','nightly'].includes(channel));const d=object(value);require(d.schemaVersion===1&&d.channel===channel);
  if(d.status==='unavailable')return unavailable(channel);
@@ -72,14 +73,45 @@ export function validateUpdateDocument(value,channel){
  require(typeof r.notes==='string'&&r.notes.length<=24000);
  return{...common,status:'ready',release:{version:r.version,tag:r.tag,channel,buildNumber:r.buildNumber,sourceRevision:r.sourceRevision,publishedAt:date(r.publishedAt),githubReleaseUrl:r.githubReleaseUrl,changelogUrl:r.changelogUrl,notes:r.notes,...optionalReleaseNotes(r),compatibility:validateCompatibility(r.compatibility),assets}};
 }
-export async function loadUpdateDocument(channel,fetcher=fetch,signal){
+const ATTEMPT_TIMEOUT_MS=10000,RETRY_DELAY_MS=300,MAX_ATTEMPTS=2,MAX_DOCUMENT_BYTES=128*1024;
+class ReleaseFetchError extends Error{constructor(code,detail,retryable=false){super(detail);this.code=code;this.retryable=retryable;}}
+function failureFrom(error){
+ if(error instanceof ReleaseFetchError)return error;
+ if(error?.name==='TimeoutError')return new ReleaseFetchError('TIMEOUT','request timed out',true);
+ if(error?.name==='AbortError')return new ReleaseFetchError('ABORTED','request aborted by caller');
+ return new ReleaseFetchError('NETWORK',String(error?.message??error),true);
+}
+async function fetchUpdateDocument(channel,fetcher,signal){
+ const timeout=AbortSignal.timeout(ATTEMPT_TIMEOUT_MS);
+ let response;
+ try{response=await fetcher(`${API_ORIGIN}/v1/releases/${channel}.json`,{headers:{Accept:'application/json'},redirect:'error',cache:'no-store',signal:signal?AbortSignal.any([signal,timeout]):timeout});}
+ catch(error){throw failureFrom(error);}
+ const type=response.headers.get('content-type')??'';
+ if(response.headers.has('cf-mitigated')||([403,503].includes(response.status)&&type.includes('text/html')))throw new ReleaseFetchError('BLOCKED',`HTTP ${response.status} browser challenge`);
+ if(!response.ok)throw new ReleaseFetchError('HTTP_ERROR',`HTTP ${response.status}`,response.status>=500||response.status===429);
+ if(!type.includes('application/json')||!response.body)throw new ReleaseFetchError('INVALID_RESPONSE',`unexpected content-type "${type}"`);
+ let bytes;
  try{
-  const response=await fetcher(`${API_ORIGIN}/v1/releases/${channel}.json`,{headers:{Accept:'application/json'},redirect:'error',cache:'no-store',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000)});
-  if(!response.ok||!response.headers.get('content-type')?.includes('application/json')||!response.body)return unavailable(channel);
   const reader=response.body.getReader();let size=0;const chunks=[];
-  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>128*1024){await reader.cancel();throw new Error('Oversized update document');}chunks.push(value);}}finally{reader.releaseLock();}
-  const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
-  return validateUpdateDocument(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)),channel);
- }catch{return unavailable(channel);}
+  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>MAX_DOCUMENT_BYTES){await reader.cancel();throw new ReleaseFetchError('INVALID_RESPONSE','oversized update document');}chunks.push(value);}}finally{reader.releaseLock();}
+  bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
+ }catch(error){throw failureFrom(error);}
+ try{
+  const document=validateUpdateDocument(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)),channel);
+  if(document.status==='unavailable')console.warn(`[releases] ${channel} API reports status "unavailable"`);
+  return document;
+ }catch(error){throw new ReleaseFetchError('INVALID_RESPONSE',`${error?.message??error} @ ${error?.stack?.split('\n')[2]?.trim()??'unknown'}`);}
+}
+/** Never throws: any failure becomes an `unavailable` document carrying a specific error code, and is logged. */
+export async function loadUpdateDocument(channel,fetcher=fetch,signal){
+ for(let attempt=1;;attempt++){
+  try{return await fetchUpdateDocument(channel,fetcher,signal);}
+  catch(error){
+   const failure=failureFrom(error),retry=failure.retryable&&attempt<MAX_ATTEMPTS&&!signal?.aborted;
+   console.warn(`[releases] ${channel} ${failure.code} (attempt ${attempt}/${MAX_ATTEMPTS})${retry?', retrying':''}: ${failure.message}`);
+   if(!retry)return unavailable(channel,failure.code);
+   await new Promise(resolve=>setTimeout(resolve,RETRY_DELAY_MS));
+  }
+ }
 }
 export function formatArtifactSize(bytes){return bytes<1000000?`${Math.round(bytes/1000)} kB`:`${(bytes/1000000).toFixed(1)} MB`;}
