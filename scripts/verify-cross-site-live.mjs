@@ -26,6 +26,9 @@ try {
         assert.equal(response.status(), 200, `${path}: HTTP ${response.status()}`);
         const header = page.locator('header.tb-header').first();
         await header.waitFor();
+        // The server-rendered header is clickable before React hydrates, and such clicks are lost. The QQ trigger is
+        // enabled by the same mount effect (or static script) that makes the language controls live.
+        await page.waitForFunction(() => document.querySelector('header.tb-header [data-qq-trigger]')?.disabled === false, null, { timeout: 30000 });
         // Do not seed a fresh language per page: every destination must inherit
         // the preference selected on the preceding independently deployed site.
         if (index > 0) await page.waitForFunction(sdk => sdk ? document.querySelector('[data-turboism-nav]')?.lang === 'ko' : document.documentElement.lang === 'ko', sdk, { timeout: 15000 });
