@@ -32,8 +32,17 @@ const browser=await chromium.launch({headless:true, executablePath: process.env.
 try{
  for(const width of [1440,375,320]){
   const context=await browser.newContext({viewport:{width,height:1000},reducedMotion:'reduce'}),page=await context.newPage(),errors=[];
-  page.on('pageerror',e=>errors.push(String(e)));let mode='ready';const binaryRequests=[];
-  page.on('request',r=>{if(/\/files\//.test(r.url()))binaryRequests.push(r.url());});
+  page.on('pageerror',e=>errors.push(String(e)));let mode='ready';const binaryRequests=[],routeProbes=[];
+  page.on('request',request=>{
+   if(!/\/files\//.test(request.url()))return;
+   // Background route comparison reads 256 KiB at a NONZERO offset;
+   // only real downloads (or malformed probes) may affect download counts.
+   const validProbe=request.method()==='GET' &&
+     request.headers()['range']==='bytes=1-262144' &&
+     (request.url().startsWith(api+'/files/') || request.url().startsWith('https://dl.turboism.dev/'));
+   if(validProbe)routeProbes.push(request.url());
+   else binaryRequests.push(request.url());
+  });
   if(!live){
    await page.route(api+'/v1/downloads/*.json',async route=>{
     const version=new URL(route.request().url()).pathname.split('/').pop().slice(0,-5);
@@ -92,7 +101,11 @@ try{
    assert.ok(!(await page.locator('[data-count-total]').textContent()).includes('1,234'));
    report.push({test:'three-channels-zero-partial-error-race',width,passed:true});
   }
-  assert.deepEqual(errors,[]);assert.deepEqual(binaryRequests,[],'Reading statistics must not download binaries');await context.close();
+  assert.deepEqual(errors,[]);
+  assert.deepEqual(binaryRequests,[],'Reading statistics must not initiate full or counted downloads');
+  assert.ok(routeProbes.length<=2,'Only one pair of bounded source probes per page');
+  report.push({test:'route-probes-do-not-start-downloads',width,probes:routeProbes.length,passed:true});
+  await context.close();
  }
 }finally{await browser.close();await writeFile(dir+'/report.json',JSON.stringify(report,null,2));}
 console.log('Download counts, source details, responsive layouts and optional analytics verified.');
