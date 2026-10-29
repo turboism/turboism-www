@@ -1,9 +1,10 @@
 name: Deploy production
 
+# Inactive Cloudflare Workers path: it has never completed a deployment and its
+# environments hold no Cloudflare credentials. Production is deployed by
+# deploy-vercel.yml. Run this manually only when reviving the migration (see README).
 on:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
 
 permissions:
   contents: read
