@@ -127,9 +127,11 @@ function AssetCard({
   const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no');
   const fileType = asset.name.endsWith('.exe') ? 'EXE' : asset.name.endsWith('.jar') ? 'JAR' : 'ZIP';
   const href = asset.sources.find(item => item.id === source)?.url ?? asset.sources[0].url;
-  const edgeEnabled = process.env.NEXT_PUBLIC_TURBOISM_EDGE_DOWNLOADS === 'true' && source === 'official' && asset.key === `files/${asset.sha256}/${asset.name}`;
-  // Opt-in only after both the API start route and dl.turboism.dev canary are live.
-  const primaryHref = edgeEnabled ? `${API_ORIGIN}/v1/downloads/start/${channel}/${asset.key}` : href;
+  // Keep original source as the default because Cloudflare can be unstable for some mainland ISPs.
+  // An explicit accelerated choice uses the counted API start endpoint, never a direct CDN URL.
+  const edgeHref = source === 'official' && asset.key === `files/${asset.sha256}/${asset.name}`
+    ? `${API_ORIGIN}/v1/downloads/start/${channel}/${asset.key}`
+    : null;
   const githubMirror = source === 'official' ? asset.sources.find(item => item.id === 'github')?.url : undefined;
   async function copy() {
     try {
@@ -160,12 +162,12 @@ function AssetCard({
       </div>
       <h2>{title}</h2>
       <p>{hint}</p>
-      <a className={styles.download} href={primaryHref} aria-label={`${edgeEnabled ? text.edgeDownload : text.download} ${asset.name}`}>
-        {edgeEnabled ? text.edgeDownload : text.download}<span aria-hidden="true">↓</span>
+      <a className={styles.download} href={href} aria-label={`${text.download} ${asset.name}`}>
+        {text.download}<span aria-hidden="true">↓</span>
       </a>
-      {edgeEnabled && (
-        <a className={styles.mirrorLink} href={href} aria-label={`${text.officialFallback}: ${asset.name}`}>
-          {text.officialFallback} <span aria-hidden="true">↗</span>
+      {edgeHref && (
+        <a className={styles.mirrorLink} href={edgeHref} aria-label={`${text.edgeDownload}: ${asset.name}`}>
+          {text.edgeDownload} <span aria-hidden="true">↗</span>
         </a>
       )}
       {githubMirror && (
