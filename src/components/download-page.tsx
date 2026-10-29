@@ -77,7 +77,7 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
       {busy ? <div className={styles.state}><span className={styles.loader} aria-hidden="true"/><h2>{text.loading}</h2></div> : release ? <>
         <div className={styles.variantsContainer}>
           {release.assets.map(asset => <AssetCard
-            key={asset.key} asset={asset} source={selectedSource} text={text} lang={lang}
+            key={asset.key} asset={asset} channel={release.channel} source={selectedSource} text={text} lang={lang}
             counts={countForAsset(counts, asset)} isRecommended={asset.kind === 'windows-installer'}
           />)}
         </div>
@@ -105,6 +105,7 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
 
 function AssetCard({
   asset,
+  channel,
   source,
   text,
   lang,
@@ -114,6 +115,7 @@ function AssetCard({
   isRecommended,
 }: {
   asset: DownloadAsset;
+  channel: ReleaseChannel;
   source: SourceId;
   text: DownloadCopy;
   lang: Language;
@@ -125,6 +127,9 @@ function AssetCard({
   const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no');
   const fileType = asset.name.endsWith('.exe') ? 'EXE' : asset.name.endsWith('.jar') ? 'JAR' : 'ZIP';
   const href = asset.sources.find(item => item.id === source)?.url ?? asset.sources[0].url;
+  const edgeEnabled = process.env.NEXT_PUBLIC_TURBOISM_EDGE_DOWNLOADS === 'true' && source === 'official' && asset.key === `files/${asset.sha256}/${asset.name}`;
+  // Opt-in only after both the API start route and dl.turboism.dev canary are live.
+  const primaryHref = edgeEnabled ? `${API_ORIGIN}/v1/downloads/start/${channel}/${asset.key}` : href;
   const githubMirror = source === 'official' ? asset.sources.find(item => item.id === 'github')?.url : undefined;
   async function copy() {
     try {
@@ -155,9 +160,14 @@ function AssetCard({
       </div>
       <h2>{title}</h2>
       <p>{hint}</p>
-      <a className={styles.download} href={href} aria-label={`${text.download} ${asset.name}`}>
-        {text.download}<span aria-hidden="true">↓</span>
+      <a className={styles.download} href={primaryHref} aria-label={`${edgeEnabled ? text.edgeDownload : text.download} ${asset.name}`}>
+        {edgeEnabled ? text.edgeDownload : text.download}<span aria-hidden="true">↓</span>
       </a>
+      {edgeEnabled && (
+        <a className={styles.mirrorLink} href={href} aria-label={`${text.officialFallback}: ${asset.name}`}>
+          {text.officialFallback} <span aria-hidden="true">↗</span>
+        </a>
+      )}
       {githubMirror && (
         <a className={styles.mirrorLink} href={githubMirror} aria-label={`${text.githubFallback}: ${asset.name}`} rel="noopener noreferrer">
           {text.githubFallback} <span aria-hidden="true">↗</span>
