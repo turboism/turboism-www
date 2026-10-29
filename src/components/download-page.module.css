@@ -53,3 +53,5 @@
 .cardTop{flex-wrap:wrap;gap:8px 12px}.fileMeta{margin-left:auto;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--tb-muted);font-size:11px}.fileMeta .size{margin-left:0;white-space:nowrap}.fileMeta [data-file-download-count]{white-space:nowrap}.notes [data-notes-compare]{margin-right:18px}
 
 .mirrorLink{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:36px;margin-top:9px;padding:8px 10px;font-size:11px;text-decoration:underline;text-underline-offset:3px;color:var(--tb-muted)}.mirrorLink:hover{color:var(--tb-violet)}.mirrorLink:focus-visible{outline:2px solid var(--tb-violet);outline-offset:2px}
+
+.routeHint{font-size:11px;color:var(--tb-muted);margin:8px 0 1px;text-align:center;line-height:1.4}
