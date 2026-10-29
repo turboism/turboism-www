@@ -61,7 +61,9 @@ try {
     report.push({width, test: 'focus rereads authoritative totals', passed: true});
     const readsBefore = reads;
     for (const [position, expected] of [[0,22], [1,23]]) {
-      await Promise.all([page.waitForEvent('download'), page.locator('article').nth(position).locator('a[aria-label]').click()]);
+      const primary = page.locator('article').nth(position).locator('a[aria-label]').first();
+      assert.equal(await primary.getAttribute('href'), assets[position].url, 'Original official download remains primary');
+      await Promise.all([page.waitForEvent('download'), primary.click()]);
       await waitTotal(expected);
     }
     assert.ok(reads > readsBefore); assert.equal(binaries, 2);
