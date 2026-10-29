@@ -5,6 +5,7 @@ import { SiteFooter } from '@/components/site-footer';
 import { persistLanguage, type Language } from '@/lib/i18n';
 import { API_ORIGIN, formatArtifactSize, type ReleaseChannel, type SourceId, type DownloadAsset, type UpdateDocument } from '@/lib/releases/client.mjs';
 import { loadUpdateDocumentResilient } from '@/lib/releases/resilient.mjs';
+import { chooseDownloadRoute, mirrorCandidates } from '@/lib/releases/automatic-source.mjs';
 import { downloadCopy, unavailableMessage, type DownloadCopy } from './download-copy';
 import styles from './download-page.module.css';
 import { ReleaseNotes } from './release-notes';
@@ -17,6 +18,8 @@ import type { FileDownloadCount } from '@/lib/releases/download-counts.mjs';
 export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDocument; initialLocale: Language }) {
   const [lang, setLang] = useState(initialLocale), [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
   const [data, setData] = useState<UpdateDocument>(initial), [busy, setBusy] = useState(false);
+  const [autoRoute, setAutoRoute] = useState<'official'|'edge'>('official');
+  const [autoStatus, setAutoStatus] = useState<'checking'|'ready'|'skipped'>('checking');
   const pending = useRef<AbortController|null>(null), sequence = useRef(0);
   const text = downloadCopy[lang];
 
@@ -41,6 +44,35 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
   const compatibility=selectReleaseCompatibility(release,lang);
   const mirrored=Boolean(release?.assets.every(a=>a.sources.some(s=>s.id==='official')));
   const selectedSource:SourceId=mirrored?'official':'github';
+  // Probe only the installer once per published release and share its recommendation
+  // across both download cards. The original href is always immediately clickable.
+  const sampleAsset=release?.assets[0] ?? null;
+  useEffect(() => {
+    setAutoRoute('official');
+    setAutoStatus('checking');
+    if(!sampleAsset || !mirrorCandidates(sampleAsset,channel)){
+      setAutoStatus('skipped');
+      return;
+    }
+    // Respect metered connections and privacy/data-saver preferences.
+    const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+    if(navigator.onLine===false || connection?.saveData || ['slow-2g','2g'].includes(connection?.effectiveType??'')){
+      setAutoStatus('skipped');
+      return;
+    }
+    const controller=new AbortController();
+    const timer=setTimeout(()=>{
+      void chooseDownloadRoute(sampleAsset,channel,fetch,controller.signal).then(route=>{
+        if(!controller.signal.aborted){
+          setAutoRoute(route);
+          setAutoStatus('ready');
+        }
+      }).catch(()=>{
+        if(!controller.signal.aborted)setAutoStatus('skipped');
+      });
+    },350);
+    return ()=>{clearTimeout(timer);controller.abort();};
+  },[sampleAsset,channel]);
   const guide=`/docs/${lang}/use/overview`;
 
   return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
@@ -77,7 +109,7 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
       {busy ? <div className={styles.state}><span className={styles.loader} aria-hidden="true"/><h2>{text.loading}</h2></div> : release ? <>
         <div className={styles.variantsContainer}>
           {release.assets.map(asset => <AssetCard
-            key={asset.key} asset={asset} channel={release.channel} source={selectedSource} text={text} lang={lang}
+            key={asset.key} asset={asset} channel={release.channel} source={selectedSource} autoRoute={autoRoute} autoStatus={autoStatus} text={text} lang={lang}
             counts={countForAsset(counts, asset)} isRecommended={asset.kind === 'windows-installer'}
           />)}
         </div>
@@ -107,6 +139,8 @@ function AssetCard({
   asset,
   channel,
   source,
+  autoRoute,
+  autoStatus,
   text,
   lang,
   counts,
@@ -117,6 +151,8 @@ function AssetCard({
   asset: DownloadAsset;
   channel: ReleaseChannel;
   source: SourceId;
+  autoRoute: 'official'|'edge';
+  autoStatus: 'checking'|'ready'|'skipped';
   text: DownloadCopy;
   lang: Language;
   counts: FileDownloadCount | null;
@@ -127,11 +163,13 @@ function AssetCard({
   const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no');
   const fileType = asset.name.endsWith('.exe') ? 'EXE' : asset.name.endsWith('.jar') ? 'JAR' : 'ZIP';
   const href = asset.sources.find(item => item.id === source)?.url ?? asset.sources[0].url;
-  // Keep original source as the default because Cloudflare can be unstable for some mainland ISPs.
-  // An explicit accelerated choice uses the counted API start endpoint, never a direct CDN URL.
+  // No background probe uses /v1/downloads/start; the selected real download
+  // still enters the counted, verified API start and follows its 302 redirect.
   const edgeHref = source === 'official' && asset.key === `files/${asset.sha256}/${asset.name}`
     ? `${API_ORIGIN}/v1/downloads/start/${channel}/${asset.key}`
     : null;
+  const useEdge = autoStatus === 'ready' && autoRoute === 'edge' && Boolean(edgeHref);
+  const primaryHref = useEdge ? edgeHref! : href;
   const githubMirror = source === 'official' ? asset.sources.find(item => item.id === 'github')?.url : undefined;
   async function copy() {
     try {
@@ -162,12 +200,17 @@ function AssetCard({
       </div>
       <h2>{title}</h2>
       <p>{hint}</p>
-      <a className={styles.download} href={href} aria-label={`${text.download} ${asset.name}`}>
+      <a className={styles.download} href={primaryHref} aria-label={`${text.download} ${asset.name}`} data-auto-source={useEdge?'edge':'official'}>
         {text.download}<span aria-hidden="true">↓</span>
       </a>
       {edgeHref && (
-        <a className={styles.mirrorLink} href={edgeHref} aria-label={`${text.edgeDownload}: ${asset.name}`}>
-          {text.edgeDownload} <span aria-hidden="true">↗</span>
+        <p className={styles.routeHint} aria-live="polite">
+          {autoStatus === 'checking' ? text.routeChecking : useEdge ? text.routeEdge : text.routeOfficial}
+        </p>
+      )}
+      {edgeHref && (
+        <a className={styles.mirrorLink} href={useEdge?href:edgeHref} aria-label={`${useEdge?text.officialFallback:text.edgeDownload}: ${asset.name}`}>
+          {useEdge?text.officialFallback:text.edgeDownload} <span aria-hidden="true">↗</span>
         </a>
       )}
       {githubMirror && (
