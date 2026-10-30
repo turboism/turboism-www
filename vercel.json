@@ -70,5 +70,8 @@
       "destination": "/plugins/:path*",
       "permanent": true
     }
+  ],
+  "regions": [
+    "hkg1"
   ]
 }
