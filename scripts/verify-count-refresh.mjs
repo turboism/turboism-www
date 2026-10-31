@@ -64,19 +64,15 @@ try {
     report.push({width, test: 'focus rereads authoritative totals', passed: true});
     const readsBefore = reads;
     for (const [position, expected] of [[0,22], [1,23]]) {
-      const primary = page.locator('article').nth(position).locator('a[aria-label]').first();
+      const primary = position === 0
+        ? page.locator('article a[aria-label]').first()
+        : page.locator('[data-portable-section] a[aria-label]').first();
       assert.equal(await primary.getAttribute('href'), assets[position].url, 'Original official download remains primary');
       await Promise.all([page.waitForEvent('download'), primary.click()]);
       await waitTotal(expected);
     }
     assert.ok(reads > readsBefore); assert.equal(binaries, 2);
-    // One shared response must refresh the two cards as well as the aggregate.
-    for (const asset of assets) {
-      const card = page.locator(`article[data-asset-key="${asset.key}"]`);
-      const i = assets.indexOf(asset);
-      assert.ok((await card.textContent()).includes(String(official[i] + 7)));
-    }
-    report.push({width, test: 'both download cards refresh without reloading', passed: true, total: await total()});
+    report.push({width, test: 'channel totals refresh on download without reloading', passed: true, total: await total()});
     // Reopening the statistics details also refreshes, without downloading anything.
     official[1]++;
     await page.locator('[data-download-count] summary').click();

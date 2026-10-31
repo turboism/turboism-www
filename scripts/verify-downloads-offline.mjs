@@ -233,7 +233,7 @@ const ready = true;
       await page.waitForFunction(l => document.documentElement.lang === (l === 'zh' ? 'zh-CN' : l), locale);
       await page.evaluate(() => document.fonts.ready);
 
-      assert.equal(await page.locator('article').count(),2);
+      assert.equal(await page.locator('article').count(),1);
       assert.equal(await page.locator('[data-variant-toggle]').count(),0);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
 
@@ -241,7 +241,7 @@ const ready = true;
       const keys = await page.locator('[data-asset-key]').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-asset-key')));
       assert.equal(new Set(keys).size, keys.length, 'Every data-asset-key on the page must be unique');
 
-      assert.match(await page.locator('article').nth(1).textContent(),/GraalJS/);
+      assert.match(await page.locator('[data-portable-section]').textContent(),/GraalJS/);
 
       // Wait for release details to render after the language preference changes.
       await page.locator(`[data-notes-language=${locale}]`).waitFor();
@@ -271,7 +271,6 @@ const ready = true;
 
     // Default download links point to official direct files
     assert.match(await page.locator('article a[aria-label]').first().getAttribute('href'), /^https:\/\/api\.turboism\.dev\/files\//);
-    await page.locator('article details').first().locator('summary').click();
     assert.ok((await page.locator('article').first().textContent()).includes('b'.repeat(64)));
 
     mode = 'markdown';

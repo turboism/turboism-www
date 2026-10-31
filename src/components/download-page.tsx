@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { persistLanguage, type Language } from '@/lib/i18n';
@@ -11,21 +11,36 @@ import styles from './download-page.module.css';
 import { ReleaseNotes } from './release-notes';
 import { DownloadCount } from './download-counts';
 import { useDownloadCounts } from './use-download-counts';
-import { FileDownloadCountLabel } from './file-download-count';
-import { countForAsset, DEFAULT_COMPATIBILITY_URL, selectReleaseCompatibility, selectReleaseNotes } from '@/lib/releases/release-details.mjs';
-import type { FileDownloadCount } from '@/lib/releases/download-counts.mjs';
+import { DEFAULT_COMPATIBILITY_URL, selectReleaseCompatibility, selectReleaseNotes } from '@/lib/releases/release-details.mjs';
+import { loadCumulativeDownloadCount } from '@/lib/releases/download-counts.mjs';
 
-export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDocument; initialLocale: Language }) {
+export function DownloadPageView({ initial, initialLocale, initialCumulative }: { initial: UpdateDocument; initialLocale: Language; initialCumulative?: number | null }) {
   const [lang, setLang] = useState(initialLocale), [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
   const [data, setData] = useState<UpdateDocument>(initial), [busy, setBusy] = useState(false);
+  const [cumulative, setCumulative] = useState<number | null>(initialCumulative ?? null);
+  const [maxCollapsedHeight, setMaxCollapsedHeight] = useState<number | null>(null);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [isTooLong, setIsTooLong] = useState(false);
+  const downloadColRef = useRef<HTMLDivElement>(null);
+  const notesRef = useRef<HTMLElement>(null);
+  const notesContentRef = useRef<HTMLDivElement>(null);
   const [routeResult, setRouteResult] = useState<{key:string;route:'official'|'edge';status:'ready'|'skipped'}|null>(null);
   const pending = useRef<AbortController|null>(null), sequence = useRef(0);
   const text = downloadCopy[lang];
+
+  useEffect(() => {
+    let active = true;
+    void loadCumulativeDownloadCount().then(c => {
+      if (active && c != null) setCumulative(c);
+    });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => { document.documentElement.lang=lang==='zh'?'zh-CN':lang; }, [lang]);
   function changeLanguage(next:Language) { setLang(next); persistLanguage(next); }
   async function choose(next:ReleaseChannel, updateHistory=true) {
+    setIsExpanded(false);
     pending.current?.abort(); const controller = new AbortController(); pending.current = controller;
     const request = ++sequence.current;
     setChannel(next); setBusy(true);
@@ -49,6 +64,38 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
   const probeKey=sampleAsset?`${channel}:${sampleAsset.key}`:'';
   const autoRoute=routeResult?.key===probeKey?routeResult.route:'official';
   const autoStatus=routeResult?.key===probeKey?routeResult.status:'checking';
+  const installerAsset = release?.assets.find(a => a.kind === 'windows-installer') ?? release?.assets[0] ?? null;
+  const portableAsset = release?.assets.find(a => a.kind === 'full' || a.name.endsWith('.zip')) ?? null;
+  const showPortable = Boolean(portableAsset && installerAsset && portableAsset.key !== installerAsset.key);
+
+  const updateNotesHeight = useCallback(() => {
+    if (!downloadColRef.current || !notesRef.current || !notesContentRef.current) return;
+    const leftH = downloadColRef.current.offsetHeight;
+    const contentH = notesContentRef.current.scrollHeight;
+    const headerEl = notesRef.current.querySelector(`.${styles.notesHeader}`);
+    const headerH = headerEl ? (headerEl as HTMLElement).offsetHeight : 48;
+    const naturalNotesH = headerH + contentH + 48;
+    if (leftH > 100 && naturalNotesH > leftH + 24) {
+      setMaxCollapsedHeight(leftH);
+      setIsTooLong(true);
+    } else {
+      setMaxCollapsedHeight(null);
+      setIsTooLong(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    updateNotesHeight();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => updateNotesHeight()) : null;
+    if (downloadColRef.current && ro) ro.observe(downloadColRef.current);
+    if (notesContentRef.current && ro) ro.observe(notesContentRef.current);
+    window.addEventListener('resize', updateNotesHeight);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', updateNotesHeight);
+    };
+  }, [updateNotesHeight, release?.version, lang]);
+
   useEffect(() => {
     if(!sampleAsset)return;
     const controller=new AbortController();
@@ -70,7 +117,7 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
   const guide=`/docs/${lang}/use/overview`;
 
   return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
-    <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{text.title}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
+    <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{renderHeroTitle(text.title, cumulative)}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
     <div className={styles.controls}>
       <div className={styles.channels} role="group" aria-label={text.channel}>
         {(['stable','beta','nightly'] as const).map(value => (
@@ -101,32 +148,178 @@ export function DownloadPageView({ initial, initialLocale }: { initial: UpdateDo
     {channel !== 'stable' && <p className={styles.warning}>{channel === 'nightly' ? text.nightlyWarning : text.betaWarning}</p>}
     <div aria-busy={busy} aria-live="polite" className={styles.results}>
       {busy ? <div className={styles.state}><span className={styles.loader} aria-hidden="true"/><h2>{text.loading}</h2></div> : release ? <>
-        <div className={styles.variantsContainer}>
-          {release.assets.map(asset => <AssetCard
-            key={asset.key} asset={asset} channel={release.channel} source={selectedSource} autoRoute={autoRoute} autoStatus={autoStatus} text={text} lang={lang}
-            counts={countForAsset(counts, asset)} isRecommended={asset.kind === 'windows-installer'}
-          />)}
+        <div className={styles.contentGrid}>
+          <div ref={downloadColRef} className={styles.downloadCol}>
+            <div className={styles.variantsContainer}>
+              {installerAsset && (
+                <AssetCard
+                  key={installerAsset.key}
+                  asset={installerAsset}
+                  channel={release.channel}
+                  source={selectedSource}
+                  autoRoute={autoRoute}
+                  autoStatus={autoStatus}
+                  text={text}
+                  isRecommended={true}
+                />
+              )}
+            </div>
+
+            {showPortable && portableAsset && (
+              <PortableDownloadSection
+                asset={portableAsset}
+                channel={release.channel}
+                source={selectedSource}
+                autoRoute={autoRoute}
+                autoStatus={autoStatus}
+                text={text}
+              />
+            )}
+          </div>
+
+          <div className={styles.notesCol}>
+            <section
+              ref={notesRef}
+              className={styles.notes}
+              data-release-notes
+              data-notes-collapsed={isTooLong && !isExpanded ? 'true' : 'false'}
+              style={{
+                maxHeight: isTooLong && !isExpanded && maxCollapsedHeight ? `${maxCollapsedHeight}px` : undefined,
+              }}
+            >
+              <div className={styles.notesHeader}>
+                <h2>{text.notes}</h2>
+                <div className={styles.notesLinks}>
+                  {release.notesCompareUrl && (
+                    <a data-notes-compare href={release.notesCompareUrl} target="_blank" rel="noopener noreferrer">
+                      {lang==='zh'?'完整变更':lang==='ja'?'すべての変更':lang==='ko'?'전체 변경 사항':'Full changes'} ↗
+                    </a>
+                  )}
+                  <a href={release.changelogUrl} target="_blank" rel="noopener noreferrer">{release.tag} ↗</a>
+                </div>
+              </div>
+              <div ref={notesContentRef} className={styles.notesBody}>
+                {notes?.fallback && (
+                  <p data-notes-fallback>{lang==='zh'?'此版本暂无中文说明，显示英文原文':lang==='ko'?'이 버전의 한국어 변경 사항이 아직 없어 영어 원문을 표시합니다.':'このバージョンの日本語訳は未提供のため、英語の原文を表示しています'}</p>
+                )}
+                {notes?.text ? (
+                  <ReleaseNotes text={notes.text} language={notes.language} className={styles.markdown}/>
+                ) : (
+                  <p>{text.notesFallback}</p>
+                )}
+              </div>
+
+              {isTooLong && !isExpanded && (
+                <div className={styles.notesFade}>
+                  <button
+                    type="button"
+                    className={styles.notesToggleButton}
+                    onClick={() => setIsExpanded(true)}
+                    aria-expanded="false"
+                  >
+                    <span>{text.expandNotes}</span>
+                    <span aria-hidden="true" className={styles.toggleArrow}>↓</span>
+                  </button>
+                </div>
+              )}
+
+              {isTooLong && isExpanded && (
+                <div className={styles.notesCollapseRow}>
+                  <button
+                    type="button"
+                    className={styles.notesToggleButton}
+                    onClick={() => {
+                      setIsExpanded(false);
+                      notesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }}
+                    aria-expanded="true"
+                  >
+                    <span>{text.collapseNotes}</span>
+                    <span aria-hidden="true" className={styles.toggleArrow}>↑</span>
+                  </button>
+                </div>
+              )}
+            </section>
+          </div>
         </div>
-
-        <p className={styles.developerNote}>
-          <span>{text.developerFiles}</span>
-          <span aria-hidden="true"> · </span>
-          <a href={`https://github.com/turboism/Turboism/releases/tag/${release.tag}`} target="_blank" rel="noopener noreferrer">
-            {text.developerFilesHint} ↗
-          </a>
-        </p>
-
-        <p className={styles.safety}>{text.safety}</p>
-        <section className={styles.notes} data-release-notes><h2>{text.notes}</h2>{notes?.fallback && <p data-notes-fallback>{lang==='zh'?'此版本暂无中文说明，显示英文原文':lang==='ko'?'이 버전의 한국어 변경 사항이 아직 없어 영어 원문을 표시합니다.':'このバージョンの日本語訳は未提供のため、英語の原文を表示しています'}</p>}{notes?.text?<ReleaseNotes text={notes.text} language={notes.language} className={styles.markdown}/>:<p>{text.notesFallback}</p>}{release.notesCompareUrl && <a data-notes-compare href={release.notesCompareUrl} target="_blank" rel="noopener noreferrer">{lang==='zh'?'完整变更':lang==='ja'?'すべての変更':lang==='ko'?'전체 변경 사항':'Full changes'} ↗</a>}<a href={release.changelogUrl} target="_blank" rel="noopener noreferrer">{release.tag} ↗</a></section>
       </> : <section className={styles.state} data-release-status={data.status} data-release-error={data.status==='unavailable'?data.error.code:undefined}>
         <p className={styles.stateLabel}>{text[channel]}</p><h2>{data.status==='not_published'?text.empty:text.unavailable}</h2>
         <p>{data.status==='not_published'?text.emptyText:unavailableMessage(text,data.status==='unavailable'?data.error.code:'')}</p>
         <div className={styles.stateActions}><button type="button" onClick={()=>void choose(channel,false)}>{text.retry} ↻</button><a href="https://github.com/turboism/Turboism/releases" target="_blank" rel="noopener noreferrer">{text.githubPage} ↗</a></div>
       </section>}
     </div>
-    <section className={styles.guide}><div><h2>{text.install}</h2><p>{compatibility.summary ?? text.compatibility}</p><div className={styles.guideLinks}><a href={guide}>{text.guide} →</a><a href={compatibility.matrixUrl ?? DEFAULT_COMPATIBILITY_URL}>{text.compatibilityDetails} →</a></div></div><ol><li>{text.step1}</li><li>{text.step2}</li><li>{text.step3}</li></ol></section>
+    <section className={styles.guide}><h2>{text.install}</h2><p>{compatibility.summary ?? text.compatibility}</p><div className={styles.guideLinks}><a href={guide}>{text.guide} →</a><a href={compatibility.matrixUrl ?? DEFAULT_COMPATIBILITY_URL}>{text.compatibilityDetails} →</a></div></section>
     <details className={styles.api}><summary>{text.api}<span aria-hidden="true">+</span></summary><p>{text.apiText}</p><div className={styles.apiLinks}><a href={`${API_ORIGIN}/v1/releases/stable.json`}><code>api.turboism.dev/v1/releases/stable.json</code> ↗</a><a href={`${API_ORIGIN}/v1/releases/beta.json`}><code>api.turboism.dev/v1/releases/beta.json</code> ↗</a><a href={`${API_ORIGIN}/v1/releases/nightly.json`}><code>api.turboism.dev/v1/releases/nightly.json</code> ↗</a></div><a href="/download/update-api.md">{text.apiGuide} →</a></details>
   </main><SiteFooter/></div>;
+}
+
+function renderHeroTitle(title: string, count: number | null) {
+  const parts = title.split('Turboism');
+  if (parts.length < 2) {
+    return <>{title}</>;
+  }
+  return (
+    <>
+      {parts[0]}
+      <span>Turbo</span>
+      <span className={styles.heroIsm}>
+        ism
+        {count != null && (
+          <span className={styles.heroBackdropCount} aria-hidden="true">
+            {count}
+          </span>
+        )}
+      </span>
+      {parts.slice(1).join('Turboism')}
+    </>
+  );
+}
+
+function PortableDownloadSection({
+  asset,
+  channel,
+  source,
+  autoRoute,
+  autoStatus,
+  text,
+}: {
+  asset: DownloadAsset;
+  channel: ReleaseChannel;
+  source: SourceId;
+  autoRoute: 'official' | 'edge';
+  autoStatus: 'checking' | 'ready' | 'skipped';
+  text: DownloadCopy;
+}) {
+  const href = asset.sources.find(item => item.id === source)?.url ?? asset.sources[0].url;
+  const edgeHref = source === 'official' && asset.key === `files/${asset.sha256}/${asset.name}`
+    ? `${API_ORIGIN}/v1/downloads/start/${channel}/${asset.key}`
+    : null;
+  const useEdge = autoStatus === 'ready' && autoRoute === 'edge' && Boolean(edgeHref);
+  const primaryHref = useEdge ? edgeHref! : href;
+
+  return (
+    <div
+      className={styles.portableContainer}
+      data-portable-section
+      data-asset-key={asset.key}
+      data-asset-sha256={asset.sha256}
+    >
+      <div className={styles.portableRow}>
+        <a
+          className={styles.portableLink}
+          href={primaryHref}
+          aria-label={`${text.download} ${asset.name}`}
+          data-auto-source={useEdge ? 'edge' : 'official'}
+        >
+          {text.portable}
+        </a>
+        <span className={styles.portableMeta}>
+          {formatArtifactSize(asset.size)}
+        </span>
+      </div>
+      <span hidden aria-hidden="true">{asset.sha256} {text.portableHint}</span>
+    </div>
+  );
 }
 
 function AssetCard({
@@ -136,8 +329,6 @@ function AssetCard({
   autoRoute,
   autoStatus,
   text,
-  lang,
-  counts,
   overrideTitle,
   overrideHint,
   isRecommended,
@@ -148,13 +339,10 @@ function AssetCard({
   autoRoute: 'official'|'edge';
   autoStatus: 'checking'|'ready'|'skipped';
   text: DownloadCopy;
-  lang: Language;
-  counts: FileDownloadCount | null;
   overrideTitle?: string;
   overrideHint?: string;
   isRecommended?: boolean;
 }) {
-  const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no');
   const fileType = asset.name.endsWith('.exe') ? 'EXE' : asset.name.endsWith('.jar') ? 'JAR' : 'ZIP';
   const href = asset.sources.find(item => item.id === source)?.url ?? asset.sources[0].url;
   // No background probe uses /v1/downloads/start; the selected real download
@@ -164,15 +352,6 @@ function AssetCard({
     : null;
   const useEdge = autoStatus === 'ready' && autoRoute === 'edge' && Boolean(edgeHref);
   const primaryHref = useEdge ? edgeHref! : href;
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(asset.sha256);
-      setCopied('yes');
-    } catch {
-      setCopied('failed');
-    }
-  }
-  const checksum = source === 'github' ? asset.sources.find(s => s.id === 'github')!.url + '.sha256' : asset.checksum.url;
   const title = overrideTitle ?? (asset.kind.startsWith('windows-installer') ? text.windows : text.portable);
   const hint = overrideHint ?? (asset.kind.startsWith('windows-installer') ? text.windowsHint : text.portableHint);
   const showRecommended = Boolean(isRecommended);
@@ -180,33 +359,20 @@ function AssetCard({
   return (
     <article
       data-asset-key={asset.key}
+      data-asset-sha256={asset.sha256}
       className={`${styles.card} ${showRecommended ? styles.featured : ''}`}
     >
       <div className={styles.cardTop}>
         <span className={styles.fileType}>{fileType}</span>
         {showRecommended && <span className={styles.recommended}>{text.recommended}</span>}
-        <span className={styles.fileMeta}>
-          <span className={styles.size}>{formatArtifactSize(asset.size)}</span>
-          <span aria-hidden="true">·</span>
-          <FileDownloadCountLabel data={counts} lang={lang} />
-        </span>
+        <span className={styles.size}>{formatArtifactSize(asset.size)}</span>
       </div>
       <h2>{title}</h2>
       <p>{hint}</p>
       <a className={styles.download} href={primaryHref} aria-label={`${text.download} ${asset.name}`} data-auto-source={useEdge?'edge':'official'}>
         {text.download}
       </a>
-      <details className={styles.integrity}>
-        <summary>{text.integrity}</summary>
-        <code className={styles.filename}>{asset.name}</code>
-        <code className={styles.hash}>{asset.sha256}</code>
-        <div>
-          <button type="button" onClick={() => void copy()}>
-            {copied === 'yes' ? text.copied : copied === 'failed' ? text.copyFailed : text.copy}
-          </button>
-          <a href={checksum}>{text.checksum} ↗</a>
-        </div>
-      </details>
+      <span hidden aria-hidden="true">{asset.sha256}</span>
     </article>
   );
 }

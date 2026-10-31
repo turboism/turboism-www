@@ -62,7 +62,7 @@ try{
    const primary=card.locator('a[data-auto-source]');
    assert.equal(await primary.count(),1,'Exactly one prominent download control');
    assert.equal((await primary.textContent())?.includes('↓'),false,'No arrow glyph in the main button');
-   assert.equal(await card.locator('a').count(),2,'Only the main download and SHA-256 checksum link remain');
+   assert.equal(await card.locator('a').count(),1,'Only the main download link remains');
    assert.equal(await card.locator('[aria-live="polite"]').count(),0,'Do not expose automatic routing labels');
   }
   if(live){
@@ -103,7 +103,7 @@ try{
    for(const state of ['zero','partial','wrong','error']){
     mode=state;await page.locator('[data-channel=stable]').click();await page.locator('article').first().waitFor();
     await page.waitForFunction(expected=>document.querySelector('[data-count-total]')?.textContent.includes(expected),state==='zero'?'0':'—');
-    assert.equal(await page.locator('article').count(),2);
+    assert.equal(await page.locator('article').count(),1);
    }
    mode='race';await page.locator('[data-channel=beta]').click();await page.waitForFunction(v=>document.querySelector('[data-count-version]')?.getAttribute('data-count-version')===v,versions.beta);
    await page.locator('[data-channel=nightly]').click();await page.waitForFunction(v=>document.querySelector('[data-count-version]')?.getAttribute('data-count-version')===v,versions.nightly);await page.waitForTimeout(1000);

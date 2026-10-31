@@ -35,14 +35,18 @@ export function DownloadCount({ version, lang, data }: { version: string; lang: 
   }, []);
   const counts = data?.version === version ? data : null;
   const locale = lang === 'zh' ? 'zh-CN' : lang;
+  const formattedNumber = counts?.total == null ? '—' : new Intl.NumberFormat(locale).format(counts.total);
   const number = (value: number | null | undefined) => value == null ? '—' : new Intl.NumberFormat(locale).format(value);
-  const summary = `${text.label} ${number(counts?.total)}${text.suffix}`;
   const sinceDate = counts?.official.since ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(counts.official.since)) : null;
   const title = counts ? `${text.official}: ${number(counts.official.count)} · GitHub: ${number(counts.github.count)}${sinceDate ? `\n${text.since} ${sinceDate} UTC` : ''}` : text.unknown;
   return <details ref={root} className={styles.counter} data-download-count data-count-version={version}>
-    <summary title={title} aria-label={`${text.title}: ${number(counts?.total)}`}>
+    <summary title={title} aria-label={`${text.title}: ${formattedNumber}`}>
       <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 17v4h14v-4"/></svg>
-      <span data-count-total>{summary}</span>
+      <span data-count-total className={styles.totalLabel}>
+        <span>{text.label} </span>
+        <strong className={styles.countNumber}>{formattedNumber}</strong>
+        {text.suffix && <span>{text.suffix}</span>}
+      </span>
     </summary>
     <div className={styles.panel} data-count-details>
       <p className={styles.heading}>{text.title}</p>

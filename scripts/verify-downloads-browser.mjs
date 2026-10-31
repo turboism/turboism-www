@@ -137,7 +137,7 @@ try {
       await page.evaluate(() => document.fonts.ready);
 
       assert.equal(await page.locator('main h1').count(), 1);
-      assert.equal(await page.locator('article').count(), 2);
+      assert.equal(await page.locator('article').count(), 1);
       assert.equal(await page.locator('[data-channel=stable]').getAttribute('aria-pressed'), 'true');
 
       // Verify no Lite wording
@@ -219,7 +219,7 @@ try {
       // Test new release shape in beta
       await page.locator('[data-channel=beta]').click();
       await page.locator('article').first().waitFor();
-      assert.equal(await page.locator('article').count(), 2);
+      assert.equal(await page.locator('article').count(), 1);
       assert.ok((await page.locator('main').textContent()).includes('Build 10427'));
       assert.doesNotMatch(await page.locator('main').textContent(), /\bLite\b/);
 
@@ -227,8 +227,6 @@ try {
       const betaKeys = await page.locator('[data-asset-key]').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-asset-key')));
       assert.equal(new Set(betaKeys).size, betaKeys.length, 'Every data-asset-key in beta fixture must be unique');
       assert.match(await page.locator('article a[aria-label]').first().getAttribute('href'), /^https:\/\/api\.turboism\.dev\/files\//);
-
-      await page.locator('article details').first().locator('summary').click();
       assert.ok((await page.locator('article').first().textContent()).includes('b'.repeat(64)));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
@@ -265,7 +263,7 @@ try {
   const context = await browser.newContext({javaScriptEnabled: false});
   const page = await context.newPage();
   await page.goto(origin + '/download', {waitUntil: 'domcontentloaded'});
-  assert.equal(await page.locator('article').count(), 2);
+  assert.equal(await page.locator('article').count(), 1);
   assert.equal(await page.locator('header.tb-header').count(), 1);
   await context.close();
   report.push({test: 'server-rendered-downloads-without-javascript', passed: true});

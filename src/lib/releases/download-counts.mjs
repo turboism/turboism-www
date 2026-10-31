@@ -69,3 +69,53 @@ export async function loadDownloadCounts(version, fetcher = fetch, signal) {
     return validateDownloadCounts(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)), version);
   } catch { return null; }
 }
+
+const HISTORICAL_BASE = 47;
+const CHANNELS = ['stable', 'beta', 'nightly'];
+
+export async function loadCumulativeDownloadCount(fetcher = fetch, signal) {
+  if (signal?.aborted) return null;
+  try {
+    const versionTotals = new Map();
+    await Promise.allSettled(CHANNELS.map(async (c) => {
+      try {
+        const timeout = AbortSignal.timeout(4000);
+        const res = await fetcher(`${API_ORIGIN}/v1/releases/${c}.json`, {
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+          signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        });
+        if (res.ok) {
+          const doc = await res.json();
+          const v = doc?.release?.version;
+          if (v && !versionTotals.has(v)) versionTotals.set(v, null);
+        }
+      } catch {}
+    }));
+
+    if (versionTotals.size === 0) versionTotals.set('0.67.4', null);
+
+    await Promise.allSettled([...versionTotals.keys()].map(async (v) => {
+      try {
+        const data = await loadDownloadCounts(v, fetcher, signal);
+        if (data && typeof data.total === 'number') {
+          versionTotals.set(v, data.total);
+        }
+      } catch {}
+    }));
+
+    let activeSum = 0;
+    let hasCount = false;
+    for (const count of versionTotals.values()) {
+      if (typeof count === 'number') {
+        activeSum += count;
+        hasCount = true;
+      }
+    }
+
+    return hasCount ? HISTORICAL_BASE + activeSum : null;
+  } catch {
+    return null;
+  }
+}
+

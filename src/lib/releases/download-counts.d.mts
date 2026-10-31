@@ -13,3 +13,4 @@ export interface DownloadCounts {
 }
 export function validateDownloadCounts(value: unknown, version: string): DownloadCounts;
 export function loadDownloadCounts(version: string, fetcher?: typeof fetch, signal?: AbortSignal): Promise<DownloadCounts | null>;
+export function loadCumulativeDownloadCount(fetcher?: typeof fetch, signal?: AbortSignal): Promise<number | null>;

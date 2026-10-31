@@ -12,7 +12,7 @@ test('Chinese download page omits the introductory tagline', () => {
 });
 
 test('Chinese EXE description uses the requested concise setup wording', () => {
-  assert.equal(downloadCopy.zh.windowsHint, '通过安装向导配置');
+  assert.equal(downloadCopy.zh.windowsHint, '最佳选择, 通过安装向导配置, 带有卸载入口');
 });
 
 test('all four languages describe portable ZIP with bundled offline GraalJS',()=>{
