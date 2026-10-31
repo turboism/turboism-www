@@ -75,7 +75,8 @@ try {
       assert.equal(await page.locator('.tb-qq-panel').isVisible(), true);
       const qq = await page.locator('.tb-qq-panel').boundingBox();
       assert.ok(qq && qq.x >= 0 && qq.x + qq.width <= width + 1 && qq.y + qq.height <= height + 1, 'QQ dialog must fit the viewport');
-      await page.locator('[data-qq-close]').click();
+      await page.mouse.click(4, height - 4);
+      assert.equal(await page.locator('.tb-qq-panel').isHidden(), true, 'Clicking outside must close the QQ dialog');
       assert.deepEqual(errors, []);
     }
     // The homepage-only scroll lock must not leak into long content routes.

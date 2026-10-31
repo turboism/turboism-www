@@ -62,31 +62,27 @@ try {
       assert.equal(await panel.locator('[data-qq-status]').textContent(), '');
       assert.equal(await page.evaluate(() => window.__qqRequests.length), before, 'Opening the panel must not request QQ');
       assert.equal(page.url(), currentUrl);
-      const launch = panel.locator('[data-qq-launch]');
-      assert.match(await launch.getAttribute('href'), width < 700 ? /^mqqapi:\/\// : /^tencent:\/\//);
+      assert.equal(await panel.locator('[data-qq-launch], [data-qq-close]').count(), 0, 'Panel offers no launch link or close button');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
       const bounds = await panel.boundingBox(); assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
       await panel.locator('[data-qq-copy]').click();
       await page.waitForFunction(() => window.__qqClipboard === '726739398');
       await page.waitForFunction(() => document.querySelector('[data-qq-status]')?.textContent.length > 0);
       assert.equal(await page.evaluate(() => window.__qqRequests.length), before, 'Copying must not request QQ');
-      await launch.click();
-      assert.equal(await page.evaluate(() => window.__qqRequests.length), before + 1, 'Only the explicit link requests QQ');
-      assert.equal(await panel.locator('[data-qq-status]').textContent(), '');
       await page.screenshot({ path: `${output}/${site}-${route.replace(/[^a-z0-9]/gi, '_')}-${locale}-${width}.png`, fullPage: false });
       await page.keyboard.press('Escape');
       assert.equal(await panel.isHidden(), true); assert.equal(await trigger.evaluate(node => node === document.activeElement), true);
       for (const key of ['Enter', 'Space']) {
         await trigger.focus(); await trigger.press(key); await panel.waitFor({ state: 'visible' });
-        assert.equal(await page.evaluate(() => window.__qqRequests.length), before + 1, 'Keyboard opening must not request QQ');
+        assert.equal(await page.evaluate(() => window.__qqRequests.length), before, 'Keyboard opening must not request QQ');
         await page.keyboard.press('Escape');
       }
-      await trigger.click(); await panel.locator('[data-qq-close]').click(); assert.equal(await panel.isHidden(), true);
-      report.checks.push({ route, width, locale, explicitLaunchOnly: true, copy: true, keyboard: true, escape: true, close: true, layout: true });
+      await trigger.click(); await page.mouse.click(4, 700); assert.equal(await panel.isHidden(), true);
+      report.checks.push({ route, width, locale, noLaunchLink: true, copy: true, keyboard: true, escape: true, close: true, layout: true });
     }
     await trigger.click(); await page.evaluate(() => { window.__qqDenyCopy = true; }); await panel.locator('[data-qq-copy]').click();
     await page.waitForFunction(() => window.getSelection()?.toString() === '726739398');
     await page.mouse.click(4, 700); assert.equal(await panel.isHidden(), true); assert.deepEqual(errors, []); await context.close();
   }
 } finally { await browser.close(); await writeFile(output + '/report.json', JSON.stringify(report, null, 2)); }
-console.log(JSON.stringify({ site, checks: report.checks.length, explicitLaunchOnly: true, nativeQQTested: false }));
+console.log(JSON.stringify({ site, checks: report.checks.length, noLaunchLink: true, nativeQQTested: false }));
