@@ -44,6 +44,9 @@ try {
     });
     await context.route(api + '/files/**', async route => {
       const i = assets.findIndex(asset => asset.url === route.request().url());
+      // The unmocked live beta release may be large enough to trigger the page's
+      // uncounted offset-1 Range probe (see automatic-source.mjs); it is not a download.
+      if (i < 0 && /^bytes=[1-9]\d*-/.test(route.request().headers().range ?? '')) return route.abort();
       assert.ok(i >= 0, 'Only an explicitly clicked binary is requested');
       binaries++; official[i]++;
       await route.fulfill({status: 200, headers: {'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${assets[i].name}"`, 'Access-Control-Allow-Origin': '*'}, body: Buffer.alloc(1024)});
