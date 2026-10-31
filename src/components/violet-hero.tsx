@@ -97,10 +97,10 @@ export const capabilities = {
   ],
 } satisfies Record<BrandLocale, string[]>;
 const copy = {
-  ko: { title: ['창작에 ', '집중', '.'], description: '도구, 플러그인, 그리고 자동화.', compatibility: 'Cubism Editor 5.x 지원 · 지원 버전은 릴리스마다 다릅니다', download: 'Turboism 다운로드', docs: '문서 읽기', about: '이게 무엇인가요?', help: '기능 이름을 드래그하거나 방향키로 이동하세요. Home 키로 위치를 초기화하고 Escape 키로 움직임을 멈추거나 다시 시작할 수 있습니다.', move: '이동', field: '기능' },
-  en: { title: ['Just ', 'create', '.'], description: 'Tools, plugins, and automation.', compatibility: 'Cubism Editor 5.x · supported versions vary by release', download: 'Get Turboism', docs: 'Read the docs', about: 'What is this?', help: 'Drag capabilities to move them. Arrow keys move a focused word; Home resets it. Escape pauses or resumes ambient motion.', move: 'Move', field: 'Capabilities' },
-  zh: { title: ['专注', '创作', '。'], description: '工具、插件与自动化', compatibility: '适配 Cubism Editor 5.x · 各发布支持的版本见兼容性说明', download: '下载 Turboism', docs: '阅读文档', about: '这是什么？', help: '拖动能力词改变位置；方向键移动，Home 归位，Escape 暂停或继续漂浮。', move: '移动', field: '能力' },
-  ja: { title: ['創作に', '集中', '。'], description: 'ツール、プラグイン、そして自動化。', compatibility: 'Cubism Editor 5.x 対応 · 対応バージョンはリリースごとに異なります', download: 'Turboism を入手', docs: 'ドキュメント', about: 'これは何？', help: 'ドラッグまたは矢印キーで移動。Home で戻し、Escape で動きを切り替えます。', move: '移動', field: '機能' },
+  ko: { title: ['창작에 ', '집중', '.'], description: '도구, 플러그인, 그리고 자동화.', supportBefore: '', supportAfter: ' 5.0.00 – 5.3.04 지원', compatibility: '호환성 안내', download: 'Turboism 다운로드', docs: '문서 읽기', features: '기능 데모', about: '이게 무엇인가요?', help: '기능 이름을 드래그하거나 방향키로 이동하세요. Home 키로 위치를 초기화하고 Escape 키로 움직임을 멈추거나 다시 시작할 수 있습니다.', move: '이동', field: '기능' },
+  en: { title: ['Just ', 'create', '.'], description: 'Tools, plugins, and automation.', supportBefore: 'Supports ', supportAfter: ' 5.0.00 – 5.3.04', compatibility: 'Compatibility notes', download: 'Get Turboism', docs: 'Read the docs', features: 'See it in action', about: 'What is this?', help: 'Drag capabilities to move them. Arrow keys move a focused word; Home resets it. Escape pauses or resumes ambient motion.', move: 'Move', field: 'Capabilities' },
+  zh: { title: ['专注', '创作', '。'], description: '工具、插件与自动化', supportBefore: '支持 ', supportAfter: ' 5.0.00 – 5.3.04', compatibility: '兼容性说明', download: '下载 Turboism', docs: '阅读文档', features: '功能演示', about: '这是什么？', help: '拖动能力词改变位置；方向键移动，Home 归位，Escape 暂停或继续漂浮。', move: '移动', field: '能力' },
+  ja: { title: ['創作に', '集中', '。'], description: 'ツール、プラグイン、そして自動化。', supportBefore: '', supportAfter: ' 5.0.00 – 5.3.04 対応', compatibility: '互換性について', download: 'Turboism を入手', docs: 'ドキュメント', features: '機能デモ', about: 'これは何？', help: 'ドラッグまたは矢印キーで移動。Home で戻し、Escape で動きを切り替えます。', move: '移動', field: '機能' },
 };
 function place(button: HTMLButtonElement, x: number, y: number) {
   const field = button.offsetParent as HTMLElement | null;
@@ -145,8 +145,8 @@ export function VioletHero({ lang }: { lang: BrandLocale }) {
     <div className="vh-copy"><p className="vh-eyebrow">LESS ROUTINE, MORE CREATION</p>
       <h1 id="violet-heading">{text.title[0]}<em>{text.title[1]}</em>{text.title[2]}</h1>
       <p className="vh-description">{text.description}</p>
-      <div className="vh-actions"><Link className="vh-secondary vh-about" href="/about">{text.about}</Link><Link className="vh-primary" href="/download">{text.download}<span aria-hidden="true">↓</span></Link><a className="vh-secondary" href="https://turboism.dev/docs">{text.docs}<span aria-hidden="true">→</span></a></div>
-      <p className="vh-compat"><a href="https://turboism.dev/docs/use/compatibility">{text.compatibility}</a></p>
+      <div className="vh-actions"><Link className="vh-secondary vh-about" href="/about">{text.about}</Link><Link className="vh-primary" href="/download">{text.download}<span aria-hidden="true">↓</span></Link><Link className="vh-secondary" href="/features">{text.features}</Link></div>
+      <p className="vh-compat">{text.supportBefore}<span className="vh-support">Cubism Editor</span>{text.supportAfter} · <a href="https://turboism.dev/docs/use/compatibility">{text.compatibility}</a></p>
     </div>
     <p className="vh-sr" id="capability-help">{text.help}</p>
     <div className="vh-field" role="group" aria-label={text.field} aria-describedby="capability-help">{capabilities[lang].map((label, index) => <button key={index} type="button" className={`vh-word vh-word-${index}`} aria-label={`${text.move} ${label}`} style={wander(index)} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end} onKeyDown={keyboard}><span>{label}</span></button>)}</div>

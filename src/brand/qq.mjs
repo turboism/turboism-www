@@ -21,50 +21,47 @@ export function qqLink(userAgent = '', now) {
 export function qqMarkup(locale = 'en') {
   const t = QQ_TEXT[locale] || QQ_TEXT.en;
   // Every interpolated value is our own constant. No user HTML or invitation tokens.
-  return `<span class="tb-qq" data-tb-qq data-qq-locale="${QQ_TEXT[locale] ? locale : 'en'}"><style>${QQ_CSS}</style><button type="button" class="tb-icon tb-qq-trigger" data-qq-trigger disabled aria-label="${t.label}" title="${t.label}" aria-haspopup="dialog" aria-expanded="false" aria-controls="tb-qq-panel"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${QQ_ICON}"/></svg></button><section class="tb-qq-panel" id="tb-qq-panel" role="dialog" aria-label="${t.subtitle}" tabindex="-1" hidden><div class="tb-qq-top"><span class="tb-qq-eyebrow">QQ COMMUNITY</span><button type="button" class="tb-qq-close" data-qq-close aria-label="${t.close}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div><h2 data-qq-text="title">${t.title}</h2><p class="tb-qq-subtitle" data-qq-text="subtitle">${t.subtitle}</p><div class="tb-qq-number"><code data-qq-number>${QQ_GROUP}</code><button type="button" class="tb-qq-copy" data-qq-copy data-qq-text="copy">${t.copy}</button></div><a class="tb-qq-open" data-qq-launch href="${qqLink('Mobile')}"><span data-qq-text="open">${t.open}</span><span aria-hidden="true">↗</span></a><p class="tb-qq-hint" data-qq-text="hint">${t.hint}</p><p class="tb-qq-status" data-qq-status aria-live="polite"></p></section></span>`;
+  return `<span class="tb-qq" data-tb-qq data-qq-locale="${QQ_TEXT[locale] ? locale : 'en'}"><style>${QQ_CSS}</style><button type="button" class="tb-icon tb-qq-trigger" data-qq-trigger disabled aria-label="${t.label}" title="${t.label}" aria-haspopup="dialog" aria-expanded="false" aria-controls="tb-qq-panel"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${QQ_ICON}"/></svg></button><section class="tb-qq-panel" id="tb-qq-panel" role="dialog" aria-label="${t.subtitle}" tabindex="-1" hidden><div class="tb-qq-top"><span class="tb-qq-eyebrow">QQ COMMUNITY</span></div><div class="tb-qq-number"><code data-qq-number>${QQ_GROUP}</code><button type="button" class="tb-qq-copy" data-qq-copy data-qq-text="copy">${t.copy}</button></div><p class="tb-qq-status" data-qq-status aria-live="polite"></p></section></span>`;
 }
 export function attachQQ(root) {
   const node = root.matches?.('[data-tb-qq]') ? root : root.querySelector('[data-tb-qq]');
   if (!node) return () => {};
   const doc = node.ownerDocument, win = doc.defaultView;
   const trigger = node.querySelector('[data-qq-trigger]'), panel = node.querySelector('[role=dialog]');
-  const copy = node.querySelector('[data-qq-copy]'), close = node.querySelector('[data-qq-close]');
-  const launch = node.querySelector('[data-qq-launch]'), status = node.querySelector('[data-qq-status]');
+  const copy = node.querySelector('[data-qq-copy]');
+  const status = node.querySelector('[data-qq-status]');
   let t = QQ_TEXT[node.dataset.qqLocale] || QQ_TEXT.en, disposed = false;
   const localize = () => {
     const language = (node.closest('header')?.lang || doc.documentElement.lang || node.dataset.qqLocale).split('-')[0];
     t = QQ_TEXT[language] || QQ_TEXT.en;
     node.querySelectorAll('[data-qq-text]').forEach(el => { el.textContent = t[el.dataset.qqText]; });
     trigger.setAttribute('aria-label', t.label); trigger.title = t.label;
-    panel.setAttribute('aria-label', t.subtitle); close.setAttribute('aria-label', t.close); status.textContent = '';
+    panel.setAttribute('aria-label', t.subtitle); status.textContent = '';
   };
-  const updateLink = () => { launch.href = qqLink(win.navigator.userAgent); };
   const hide = (restore = false) => { panel.hidden = true; trigger.setAttribute('aria-expanded', 'false'); if (restore) trigger.focus(); };
   const click = event => {
     event.preventDefault();
     if (event.button > 0) return;
     if (!panel.hidden) { event.preventDefault(); hide(true); return; }
-    updateLink(); panel.hidden = false; trigger.setAttribute('aria-expanded', 'true');
+    panel.hidden = false; trigger.setAttribute('aria-expanded', 'true');
     status.textContent = ''; panel.focus({preventScroll:true});
     // Opening the panel never requests a native URI; only the separate link can.
   };
   const outside = event => { if (!node.contains(event.target)) hide(); };
   const key = event => { if (event.key === 'Escape' && !panel.hidden) { event.preventDefault(); hide(true); } };
-  const onClose = () => hide(true);
-  const onLaunch = () => { updateLink(); status.textContent = ''; };
   const onCopy = async () => {
     try { await win.navigator.clipboard.writeText(QQ_GROUP); if (!disposed) status.textContent = t.copied; }
     catch { if (!disposed) { const range = doc.createRange(); range.selectNodeContents(node.querySelector('[data-qq-number]')); const selection = win.getSelection(); selection?.removeAllRanges(); selection?.addRange(range); status.textContent = t.failed; } }
   };
   const focusOut = event => { if (event.relatedTarget && !node.contains(event.relatedTarget)) hide(); };
   trigger.addEventListener('click', click);
-  launch.addEventListener('click', onLaunch); copy.addEventListener('click', onCopy); close.addEventListener('click', onClose);
+  copy.addEventListener('click', onCopy);
   doc.addEventListener('pointerdown', outside); doc.addEventListener('keydown', key); node.addEventListener('focusout', focusOut);
   const observer = new win.MutationObserver(localize);
   observer.observe(doc.documentElement, {attributes:true, attributeFilter:['lang']});
   const header = node.closest('header'); if (header) observer.observe(header, {attributes:true, attributeFilter:['lang']});
-  localize(); updateLink(); trigger.disabled = false;
-  return () => { disposed = true; trigger.disabled = true; observer.disconnect(); trigger.removeEventListener('click', click); launch.removeEventListener('click', onLaunch); copy.removeEventListener('click', onCopy); close.removeEventListener('click', onClose); doc.removeEventListener('pointerdown', outside); doc.removeEventListener('keydown', key); node.removeEventListener('focusout', focusOut); };
+  localize(); trigger.disabled = false;
+  return () => { disposed = true; trigger.disabled = true; observer.disconnect(); trigger.removeEventListener('click', click); copy.removeEventListener('click', onCopy); doc.removeEventListener('pointerdown', outside); doc.removeEventListener('keydown', key); node.removeEventListener('focusout', focusOut); };
 }
 export function qqStaticScript() {
   return `(()=>{const QQ_GROUP=${JSON.stringify(QQ_GROUP)};const QQ_TEXT=${JSON.stringify(QQ_TEXT)};const qqLink=${qqLink.toString()};const attachQQ=${attachQQ.toString()};document.querySelectorAll('[data-tb-qq]').forEach(node=>attachQQ(node));})();`;

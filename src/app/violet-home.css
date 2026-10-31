@@ -9,14 +9,16 @@
 .vh-copy h1 em::before { content: ''; position: absolute; z-index: -1; inset: auto -.02em .08em .03em; height: .26em; background: var(--tb-yellow); transform: rotate(-2.5deg); }
 
 .vh-description { color: var(--tb-muted); font-size: 13px; line-height: 1.9; margin: 26px 0 0; }
-.vh-actions { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 14px; margin-top: 30px; }
+.vh-actions { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; gap: 14px; margin-top: 30px; }
 .vh-actions a { pointer-events: auto; min-height: 49px; padding: 12px 22px; border: 1px solid var(--tb-border); border-radius: 5px; display: inline-flex; align-items: center; gap: 22px; font-size: 13px; text-decoration: none; }
 .vh-actions .vh-primary { background: var(--tb-violet); color: #fff; border-color: var(--tb-violet); }
 .vh-primary:hover { background: var(--tb-deep); }
 .vh-secondary { color: var(--tb-violet); }
-.vh-actions .vh-about { grid-column: 1 / -1; justify-content: center; }
 .vh-secondary:hover { background: var(--tb-soft); }
-.vh-compat { margin: 18px 0 0; font-size: 11px; line-height: 1.6; color: var(--tb-muted); }
+.vh-actions .vh-about { grid-column: 1 / -1; justify-content: center; border-color: var(--tb-violet); }
+@media(max-width:700px){.vh-actions{grid-template-columns:auto auto}}
+.vh-support { color: #CD853F; font-weight: 500; }
+.vh-compat { margin: 18px 0 0; font-size: 12px; line-height: 1.6; color: var(--tb-muted); }
 .vh-compat a { pointer-events: auto; color: var(--tb-muted); text-decoration: none; border-bottom: 1px solid var(--tb-border); padding-bottom: 1px; }
 .vh-compat a:hover { color: var(--tb-violet); border-bottom-color: var(--tb-violet); }
 .vh-field { position: absolute; inset: 0; pointer-events: none; }
@@ -65,7 +67,7 @@
   .tb-homepage .vh-eyebrow { margin-bottom: 20px; }
   .tb-homepage .vh-description { margin-top: 20px; }
   .tb-homepage .vh-actions { margin-top: 22px; }
-  .tb-homepage .vh-compat { margin-top: 14px; font-size: 11px; }
+  .tb-homepage .vh-compat { margin-top: 14px; font-size: 12px; }
   .tb-homepage .tb-footer {
     position: absolute;
     inset: auto 0 0;
@@ -103,4 +105,25 @@
   .tb-homepage .vh-actions a { min-height: 40px; padding: 8px 14px; }
   .tb-homepage .vh-compat { display: none; }
   .tb-homepage .vh-field { display: none; }
+}
+
+/* Desktop landing page: fit exactly one viewport, including the announcement
+   banner's height, so the document never scrolls. */
+@media (min-width: 1200px) {
+  html:has(.tb-homepage), body:has(.tb-homepage) {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .tb-homepage {
+    height: calc(100dvh - var(--tb-announcement-height, 0px));
+    min-height: 0;
+    overflow: clip;
+  }
+  .tb-homepage > main { min-height: 0; }
+  .tb-homepage .violet-home { min-height: 0; }
+  .tb-homepage .vh-copy { padding-block: 0; }
+}
+@media (min-width: 1200px) and (max-height: 640px) {
+  .tb-homepage .vh-compat { display: none; }
 }

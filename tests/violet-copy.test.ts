@@ -148,10 +148,11 @@ test('headline punctuation remains unchanged', () => {
   assert.equal(copy.ko.title.join(''), '창작에 집중.');
 });
 
-test('hero compatibility line states 5.x release-dependent support and links to the compatibility page', () => {
-  assert.equal(copy.en.compatibility, 'Cubism Editor 5.x · supported versions vary by release');
-  assert.equal(copy.zh.compatibility, '适配 Cubism Editor 5.x · 各发布支持的版本见兼容性说明');
-  assert.equal(copy.ja.compatibility, 'Cubism Editor 5.x 対応 · 対応バージョンはリリースごとに異なります');
-  assert.equal(copy.ko.compatibility, 'Cubism Editor 5.x 지원 · 지원 버전은 릴리스마다 다릅니다');
+test('hero compatibility line states the supported Cubism Editor range and links to the compatibility page', () => {
+  assert.equal(copy.en.compatibility, 'Compatibility notes');
+  assert.equal(copy.zh.compatibility, '兼容性说明');
+  assert.equal(copy.ja.compatibility, '互換性について');
+  assert.equal(copy.ko.compatibility, '호환성 안내');
+  for (const locale of ['en', 'zh', 'ja', 'ko'] as const) assert.match(copy[locale].supportAfter, /5\.0\.00 – 5\.3\.04/);
   assert.match(source, /href="https:\/\/turboism\.dev\/docs\/use\/compatibility"/);
 });

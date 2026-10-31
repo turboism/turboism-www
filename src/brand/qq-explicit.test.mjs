@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { qqMarkup, qqStaticScript } from './qq.mjs';
 
 for (const locale of ['en', 'zh', 'ja', 'ko']) {
-  test(`${locale}: the QQ icon is a non-navigating button; native launch requires the separate action`, () => {
+  test(`${locale}: the QQ icon is a non-navigating button and the panel offers no QQ launch link`, () => {
     const markup = qqMarkup(locale);
     const trigger = markup.match(/<[^>]+data-qq-trigger[^>]*>/)?.[0];
     assert.match(trigger ?? '', /^<button\b/);
     assert.match(trigger, /type="button"/);
     assert.doesNotMatch(trigger, /\bhref=/);
-    assert.match(markup, /<a[^>]+data-qq-launch[^>]+href="mqqapi:\/\//);
+    assert.doesNotMatch(markup, /data-qq-launch|mqqapi:|tencent:/);
     assert.match(markup, /data-qq-copy/);
     assert.match(markup, /aria-live="polite"/);
   });
