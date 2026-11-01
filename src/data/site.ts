@@ -9,5 +9,6 @@ export const siteConfig = {
     plugins: "/plugins",
     learn: "/learn",
     sponsor: "/sponsor",
+    about: "/about",
   },
 };
