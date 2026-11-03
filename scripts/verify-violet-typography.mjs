@@ -32,7 +32,7 @@ try {
       if (locale === 'zh') {
         check(`${width}: removed supporting lead leaves no empty element`, await page.locator('.vh-lead').count(), 0);
         check(`${width}: Chinese description has no terminal full stops`, await page.locator('.vh-description').innerText(), '工具、插件与自动化');
-        check(`${width}: headline punctuation is preserved`, await page.locator('#violet-heading').innerText(), '专注创作。');
+        check(`${width}: headline carries no terminal full stop`, await page.locator('#violet-heading').innerText(), '专注创作');
       }
       const first = page.locator('.vh-word').first();
       await first.focus();

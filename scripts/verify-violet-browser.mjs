@@ -13,7 +13,7 @@ try{
   const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin,{waitUntil:'networkidle'});
-  for(const [locale,label,title] of [['en','EN','Just create.'],['zh','中文','专注创作。'],['ja','日本語','創作に集中。'],['ko','한국어','창작에 집중.']]){
+  for(const [locale,label,title] of [['en','EN','Just create'],['zh','中文','专注创作'],['ja','日本語','創作に集中'],['ko','한국어','창작에 집중']]){
    const mobile=width<1200;
    if(mobile)await page.locator('.tb-menu summary').click();
    const controls=page.locator(mobile?'.tb-menu-panel .tb-locale':'.tb-header-row > .tb-language .tb-locale');
