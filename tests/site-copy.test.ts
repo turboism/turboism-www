@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const hero = readFileSync('src/components/violet-hero.tsx', 'utf8');
 const sponsor = readFileSync('src/components/sponsor-page.tsx', 'utf8');
+const about = readFileSync('src/components/about-page.tsx', 'utf8');
 test('homepage removes the requested supporting lines rather than leaving empty layout elements', () => {
   assert.doesNotMatch(hero, /为 Live2D Cubism，多添一点可能|少一点重复，把时间留给真正喜欢的事/);
   assert.doesNotMatch(hero, /className="vh-lead"|text\.description\[1\]/);
@@ -17,4 +18,12 @@ test('sponsor copy explains personal maintenance and removes the optional note a
   assert.doesNotMatch(sponsor, /text\.note|text\.thanks|href="\/thanks"/);
   assert.match(sponsor, /https:\/\/ifdian.net\/a\/raintrap341/);
   assert.match(sponsor, /https:\/\/app\.unifans\.io\/c\/raintrap341/);
+});
+test('about page merges the maintainer section into one pricing question and keeps support links', () => {
+  assert.doesNotMatch(about, /openTitle|Who makes it\?|谁在维护|誰が作っている|누가 만드나요/);
+  assert.doesNotMatch(about, /Is it paid\?|这是收费的吗|有料ですか|유료인가요/);
+  assert.match(about, /我需要付费吗？/);
+  assert.match(about, /这是一束来自另一个人的花/);
+  assert.match(about, /href="\/sponsor"/);
+  assert.match(about, /https:\/\/www\.raintrap341\.com\//);
 });
