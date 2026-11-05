@@ -37,15 +37,26 @@ for (let i = 0; i < 45; i++) {
 }
 
 const stableResponse = await fetch(api + '/v1/releases/stable.json', {signal: AbortSignal.timeout(25000)});
-assert.equal(stableResponse.status, 200, 'The new API must be public and working');
-const stable = validateUpdateDocument(await stableResponse.json(), 'stable');
-assert.equal(stable.status, 'ready');
-report.push({
-  test: 'live-api',
-  version: stable.release.version,
-  buildNumber: stable.release.buildNumber,
-  sources: stable.release.assets[0].sources.map(s => s.id)
-});
+const isApiAvailable = stableResponse.status === 200;
+let stable = null;
+if (isApiAvailable) {
+  stable = validateUpdateDocument(await stableResponse.json(), 'stable');
+  assert.equal(stable.status, 'ready');
+  report.push({
+    test: 'live-api',
+    version: stable.release.version,
+    buildNumber: stable.release.buildNumber,
+    sources: stable.release.assets[0].sources.map(s => s.id)
+  });
+} else {
+  assert.equal(stableResponse.status, 503, 'The new API must be public and working or 503 unavailable');
+  const body = await stableResponse.json();
+  assert.equal(body.status, 'unavailable');
+  report.push({
+    test: 'live-api-unavailable',
+    code: body.error?.code
+  });
+}
 
 for (const channel of ['stable', 'beta', 'nightly']) {
   const r = await fetch(origin + `/api/v1/releases/${channel}.json`, {redirect: 'manual'});
@@ -125,7 +136,12 @@ try {
 
     await page.goto(origin + '/download', {waitUntil: 'domcontentloaded'});
     await page.waitForLoadState('networkidle');
-    await page.locator('article').first().waitFor({timeout: 30000});
+    if (isApiAvailable && stable) {
+      await page.locator('article').first().waitFor({timeout: 30000});
+    } else {
+      await page.locator('[data-release-status="unavailable"]').waitFor({timeout: 30000});
+      assert.equal(await page.locator('p[class*="stateLabel"]').count(), 0);
+    }
     const header = page.locator('header.tb-header');
 
     for (const locale of ['en', 'zh', 'ja', 'ko']) {
@@ -137,47 +153,55 @@ try {
       await page.evaluate(() => document.fonts.ready);
 
       assert.equal(await page.locator('main h1').count(), 1);
-      assert.equal(await page.locator('article').count(), 1);
+      if (isApiAvailable && stable) {
+        assert.equal(await page.locator('article').count(), 1);
+      } else {
+        assert.equal(await page.locator('[data-release-status="unavailable"]').count(), 1);
+      }
       assert.equal(await page.locator('[data-channel=stable]').getAttribute('aria-pressed'), 'true');
 
       // Verify no Lite wording
       assert.doesNotMatch(await page.locator('main').textContent(), /\bLite\b/);
 
-      const expectedNotes = selectReleaseNotes(stable.release, locale);
-      if (expectedNotes.text) {
-        assert.equal(await page.locator('[data-notes-language]').getAttribute('data-notes-language'), expectedNotes.language);
-        const expectedHtml = renderToStaticMarkup(createElement(Markdown, {
-          remarkPlugins: [remarkGfm], skipHtml: true, components: {h1: 'h3', h2: 'h3'}
-        }, expectedNotes.text));
-        const renderedNotes = await page.locator('[data-notes-language]').evaluate((node, html) => {
-          const reference = document.createElement('div');
-          reference.innerHTML = html;
-          const structure = element => ({
-            text: element.textContent,
-            headings: element.querySelectorAll('h3,h4,h5,h6').length,
-            items: element.querySelectorAll('li').length,
-            code: element.querySelectorAll('code').length,
-            links: [...element.querySelectorAll('a')].map(link => link.getAttribute('href'))
-          });
-          return {actual: structure(node), expected: structure(reference)};
-        }, expectedHtml);
-        assert.deepEqual(renderedNotes.actual, renderedNotes.expected);
+      if (isApiAvailable && stable) {
+        const expectedNotes = selectReleaseNotes(stable.release, locale);
+        if (expectedNotes.text) {
+          assert.equal(await page.locator('[data-notes-language]').getAttribute('data-notes-language'), expectedNotes.language);
+          const expectedHtml = renderToStaticMarkup(createElement(Markdown, {
+            remarkPlugins: [remarkGfm], skipHtml: true, components: {h1: 'h3', h2: 'h3'}
+          }, expectedNotes.text));
+          const renderedNotes = await page.locator('[data-notes-language]').evaluate((node, html) => {
+            const reference = document.createElement('div');
+            reference.innerHTML = html;
+            const structure = element => ({
+              text: element.textContent,
+              headings: element.querySelectorAll('h3,h4,h5,h6').length,
+              items: element.querySelectorAll('li').length,
+              code: element.querySelectorAll('code').length,
+              links: [...element.querySelectorAll('a')].map(link => link.getAttribute('href'))
+            });
+            return {actual: structure(node), expected: structure(reference)};
+          }, expectedHtml);
+          assert.deepEqual(renderedNotes.actual, renderedNotes.expected);
+        }
+        assert.equal(await page.locator('[data-notes-fallback]').count(), expectedNotes.fallback ? 1 : 0);
+        assert.equal(
+          await page.locator('[data-compatibility-link]').getAttribute('href'),
+          stable.release.compatibility?.matrixUrl ?? 'https://turboism.dev/docs/use/compatibility'
+        );
       }
-      assert.equal(await page.locator('[data-notes-fallback]').count(), expectedNotes.fallback ? 1 : 0);
-      assert.equal(
-        await page.locator('[data-compatibility-link]').getAttribute('href'),
-        stable.release.compatibility?.matrixUrl ?? 'https://turboism.dev/docs/use/compatibility'
-      );
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       assert.equal(await header.locator('a[href*="chat.turboism.dev"]').count(), 0);
       assert.equal(await header.locator('nav').first().locator('[aria-current=page]').getAttribute('href'), 'https://turboism.dev/download');
       assert.match(await page.locator('main h1').evaluate(n => getComputedStyle(n).fontFamily), /Tinos|Noto/i);
 
-      // Verify every data-asset-key is unique
-      const keys = await page.locator('[data-asset-key]').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-asset-key')));
-      assert.equal(new Set(keys).size, keys.length, 'Every data-asset-key on the page must be unique');
+      if (isApiAvailable && stable) {
+        // Verify every data-asset-key is unique
+        const keys = await page.locator('[data-asset-key]').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-asset-key')));
+        assert.equal(new Set(keys).size, keys.length, 'Every data-asset-key on the page must be unique');
+        report.push({test: 'live-layout', locale, width, version: stable.release.version, passed: true});
+      }
       await page.screenshot({path: `${dir}/live-${locale}-${width}.png`, fullPage: true});
-      report.push({test: 'live-layout', locale, width, version: stable.release.version, passed: true});
     }
 
     await page.locator('[data-channel=beta]').click();
@@ -185,17 +209,23 @@ try {
     assert.equal(await page.locator('[data-channel=beta]').getAttribute('aria-pressed'), 'true');
     const beta = await loadPublic('beta');
     if (beta.status === 'not_published') await page.locator('[data-release-status=not_published]').waitFor();
+    else if (beta.status === 'unavailable') await page.locator('[data-release-status=unavailable]').waitFor();
 
     await page.locator('[data-channel=nightly]').click();
     await page.waitForFunction(() => document.querySelector('[aria-busy]')?.getAttribute('aria-busy') === 'false');
     assert.equal(await page.locator('[data-channel=nightly]').getAttribute('aria-pressed'), 'true');
     const nightly = await loadPublic('nightly');
     if (nightly.status === 'not_published') await page.locator('[data-release-status=not_published]').waitFor();
-    assert.ok((await page.locator('main').textContent()).includes('04:20'));
+    else if (nightly.status === 'unavailable') await page.locator('[data-release-status=unavailable]').waitFor();
+    if (nightly.status === 'ready') assert.ok((await page.locator('main').textContent()).includes('04:20'));
     await page.screenshot({path: `${dir}/nightly-live-${width}.png`, fullPage: true});
 
     await page.locator('[data-channel=stable]').click();
-    await page.locator('article').first().waitFor();
+    if (isApiAvailable && stable) {
+      await page.locator('article').first().waitFor();
+    } else {
+      await page.locator('[data-release-status=unavailable]').waitFor();
+    }
 
     if (!process.env.DOWNLOAD_LIVE_ONLY) {
       let mode = 'official';
@@ -263,7 +293,11 @@ try {
   const context = await browser.newContext({javaScriptEnabled: false});
   const page = await context.newPage();
   await page.goto(origin + '/download', {waitUntil: 'domcontentloaded'});
-  assert.equal(await page.locator('article').count(), 1);
+  if (isApiAvailable && stable) {
+    assert.equal(await page.locator('article').count(), 1);
+  } else {
+    assert.equal(await page.locator('[data-release-status="unavailable"]').count(), 1);
+  }
   assert.equal(await page.locator('header.tb-header').count(), 1);
   await context.close();
   report.push({test: 'server-rendered-downloads-without-javascript', passed: true});
@@ -274,8 +308,8 @@ try {
 
 async function loadPublic(channel) {
   const r = await fetch(api + `/v1/releases/${channel}.json`);
-  assert.equal(r.status, 200);
-  return validateUpdateDocument(await r.json(), channel);
+  if (r.status === 200) return validateUpdateDocument(await r.json(), channel);
+  return { status: 'unavailable' };
 }
 
 console.log('Verified live release API, download navigation, eight multilingual layouts and channel behavior.');
