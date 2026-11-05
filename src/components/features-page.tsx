@@ -1,6 +1,6 @@
 "use client";
 import Link from 'next/link';
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { DEFAULT_LANGUAGE, type Language, persistLanguage, readStoredLanguage } from '@/lib/i18n';
@@ -21,21 +21,71 @@ const copy: Record<Language, {eyebrow:string;title:string;lead:string;play:strin
   ja:{eyebrow:'機能紹介',title:'動作を見る',lead:'どれも 30 秒以内の短いデモです。再生を押すまで動画は読み込まれません。',play:'再生',channel:'Bilibili でもっと見る',download:'Turboism を入手'},
   ko:{eyebrow:'기능 소개',title:'직접 확인해 보세요',lead:'모두 30초 이내의 짧은 데모입니다. 재생을 누를 때까지 영상은 로드되지 않습니다.',play:'재생',channel:'Bilibili에서 더 보기',download:'Turboism 다운로드'},
 };
+const closeCopy: Record<Language, string> = {
+  en: 'Close',
+  zh: '关闭',
+  ja: '閉じる',
+  ko: '닫기',
+};
 function subscribe(callback:()=>void){window.addEventListener('turboism:language',callback);window.addEventListener('storage',callback);return()=>{window.removeEventListener('turboism:language',callback);window.removeEventListener('storage',callback);};}
 const snapshot=()=>readStoredLanguage()??DEFAULT_LANGUAGE;
 const serverSnapshot=()=>DEFAULT_LANGUAGE;
-function Video({id,title,play}:{id:string;title:string;play:string}){
-  const [active,setActive]=useState(false);
-  return <figure className={styles.card}><div className={styles.frame}>{active
-    ? <iframe src={`https://player.bilibili.com/player.html?bvid=${id}&page=1&autoplay=1&high_quality=1&danmaku=0`} title={title} allow="autoplay; fullscreen" allowFullScreen referrerPolicy="no-referrer-when-downgrade"/>
-    : <button type="button" onClick={()=>setActive(true)} aria-label={`${play}: ${title}`}><img src={`/features/${id}.webp`} alt="" width={800} height={450} loading="lazy" decoding="async"/><span className={styles.play} aria-hidden="true">▶</span></button>}</div><figcaption>{title}</figcaption></figure>;
+function VideoCard({id,title,play,onPlay}:{id:string;title:string;play:string;onPlay:()=>void}){
+  return <figure className={styles.card}><div className={styles.frame}>
+    <button type="button" onClick={onPlay} aria-label={`${play}: ${title}`}><img src={`/features/${id}.webp`} alt="" width={800} height={450} loading="lazy" decoding="async"/><span className={styles.play} aria-hidden="true">▶</span></button></div><figcaption>{title}</figcaption></figure>;
 }
 export function FeaturesPage(){
   const lang=useSyncExternalStore(subscribe,snapshot,serverSnapshot),text=copy[lang];
+  const [activeVideo, setActiveVideo] = useState<{ id: string; title: string } | null>(null);
+
+  useEffect(() => {
+    if (!activeVideo) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveVideo(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeVideo]);
+
   function changeLanguage(next:Language){persistLanguage(next);window.dispatchEvent(new Event('turboism:language'));}
   return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main} lang={lang==='zh'?'zh-CN':lang}>
     <section className={styles.hero} aria-labelledby="features-title"><p className={styles.eyebrow}>{text.eyebrow}</p><h1 id="features-title">{text.title}</h1><p className={styles.lead}>{text.lead}</p></section>
-    <div className={styles.grid}>{videos.map(([id,t])=><Video key={id} id={id} title={t[lang]} play={text.play}/>)}</div>
+    <div className={styles.grid}>{videos.map(([id,t])=><VideoCard key={id} id={id} title={t[lang]} play={text.play} onPlay={()=>setActiveVideo({id, title: t[lang]})}/>)}</div>
     <div className={styles.actions}><Link className={styles.primary} href="/download">{text.download}<span aria-hidden="true">↓</span></Link><a href="https://space.bilibili.com/4204300/lists?sid=9225838" target="_blank" rel="noopener noreferrer">{text.channel}<span aria-hidden="true">↗</span></a></div>
+    {activeVideo && (
+      <div
+        className={styles.modalBackdrop}
+        onClick={() => setActiveVideo(null)}
+        role="dialog"
+        aria-modal="true"
+        aria-label={activeVideo.title}
+      >
+        <div
+          className={styles.modalContent}
+          onClick={e => e.stopPropagation()}
+        >
+          <div className={styles.modalHeader}>
+            <h2 className={styles.modalTitle}>{activeVideo.title}</h2>
+            <button
+              type="button"
+              className={styles.modalClose}
+              onClick={() => setActiveVideo(null)}
+              aria-label={closeCopy[lang]}
+            >
+              ✕
+            </button>
+          </div>
+          <div className={styles.modalPlayer}>
+            <iframe
+              src={`https://player.bilibili.com/player.html?bvid=${activeVideo.id}&page=1&autoplay=1&high_quality=1&danmaku=0`}
+              title={activeVideo.title}
+              allow="autoplay; fullscreen"
+              allowFullScreen
+              referrerPolicy="no-referrer-when-downgrade"
+            />
+          </div>
+        </div>
+      </div>
+    )}
   </main><SiteFooter/></div>;
 }

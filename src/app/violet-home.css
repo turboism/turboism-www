@@ -16,8 +16,8 @@
 .vh-secondary { color: var(--tb-violet); }
 .vh-secondary:hover { background: var(--tb-soft); }
 .vh-actions .vh-about { grid-column: 1 / -1; justify-content: center; border-color: var(--tb-violet); }
-.vh-actions a[href="/features"] { background: transparent; color: var(--tb-violet); border-color: var(--tb-yellow); justify-content: center; }
-.vh-actions a[href="/features"]:hover { background: #eee8aa30; border-color: #d8ce7b; }
+.vh-actions a[href="/features"] { background: #eee8aa30; color: var(--tb-violet); border-color: #d8ce7b; justify-content: center; }
+.vh-actions a[href="/features"]:hover { background: #eee8aa66; border-color: #b8ab45; }
 @media(max-width:700px){.vh-actions{grid-template-columns:auto auto}}
 .vh-support { color: #CD853F; font-weight: 500; }
 .vh-compat { margin: 18px 0 0; font-size: 12px; line-height: 1.6; color: var(--tb-muted); }
