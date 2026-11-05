@@ -71,7 +71,7 @@ try {
       assert.ok(menu && menu.y + menu.height <= height + 1, 'Mobile menu must fit the viewport');
       await page.locator('.tb-menu summary').click();
       await page.locator('.tb-menu-panel').waitFor({ state: 'hidden' });
-      await page.locator('[data-qq-trigger]').click();
+      await page.locator('[data-qq-trigger]:not([disabled])').click();
       assert.equal(await page.locator('.tb-qq-panel').isVisible(), true);
       const qq = await page.locator('.tb-qq-panel').boundingBox();
       assert.ok(qq && qq.x >= 0 && qq.x + qq.width <= width + 1 && qq.y + qq.height <= height + 1, 'QQ dialog must fit the viewport');
