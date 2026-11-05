@@ -56,6 +56,9 @@ try{
    });
   }
   await page.goto(origin+'/download',{waitUntil:'domcontentloaded'});
+  if(!live && await page.locator('[data-release-status="unavailable"]').count()){
+    await page.locator('[data-release-status="unavailable"] button').click();
+  }
   await page.locator('[data-download-count]').waitFor({timeout:30000});
   const downloadCards=page.locator('article[data-asset-key]');
   await downloadCards.first().waitFor();
