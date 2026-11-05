@@ -22,8 +22,12 @@ test('sponsor copy explains personal maintenance and removes the optional note a
 test('about page merges the maintainer section into one pricing question and keeps support links', () => {
   assert.doesNotMatch(about, /openTitle|Who makes it\?|谁在维护|誰が作っている|누가 만드나요/);
   assert.doesNotMatch(about, /Is it paid\?|这是收费的吗|有料ですか|유료인가요/);
+  assert.doesNotMatch(about, /由我个人维护|本可以私下收费分发它|maintained by me personally|心血を注いできたのだから|많은 정성을 쏟았기에/);
   assert.match(about, /我需要付费吗？/);
-  assert.match(about, /这是一束来自另一个人的花/);
+  assert.match(about, /目前由我单人维护。我把它分享给你，这是一束来自另一个人的花。/);
+  assert.match(about, /currently maintained by me alone\. I am sharing it with you: a bouquet from another person\./);
+  assert.match(about, /現在は私一人でメンテナンスしています。あなたにこれを贈ります。これは、別の人からの花束です。/);
+  assert.match(about, /현재 저 혼자 유지·관리하고 있습니다\. 이것을 당신에게 나눕니다\. 이것은 다른 사람이 건네는 꽃다발입니다\./);
   assert.match(about, /href="\/sponsor"/);
   assert.match(about, /https:\/\/www\.raintrap341\.com\//);
 });
