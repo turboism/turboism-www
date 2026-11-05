@@ -59,6 +59,11 @@ try{
   if(!live && await page.locator('[data-release-status="unavailable"]').count()){
     await page.locator('[data-release-status="unavailable"] button').click();
   }
+  if(live && await page.locator('[data-release-status="unavailable"]').count()){
+    report.push({test:'public-statistics-unavailable',width,status:'unavailable'});
+    await context.close();
+    continue;
+  }
   await page.locator('[data-download-count]').waitFor({timeout:30000});
   const downloadCards=page.locator('article[data-asset-key]');
   await downloadCards.first().waitFor();
