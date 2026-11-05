@@ -12,10 +12,12 @@ import { ReleaseNotes } from './release-notes';
 import { DownloadCount } from './download-counts';
 import { useDownloadCounts } from './use-download-counts';
 import { DEFAULT_COMPATIBILITY_URL, selectReleaseCompatibility, selectReleaseNotes } from '@/lib/releases/release-details.mjs';
+import { loadCumulativeDownloadCount } from '@/lib/releases/download-counts.mjs';
 
-export function DownloadPageView({ initial, initialLocale, initialCount, initialCumulative }: { initial: UpdateDocument; initialLocale: Language; initialCount?: number | null; initialCumulative?: number | null }) {
+export function DownloadPageView({ initial, initialLocale, initialCumulative }: { initial: UpdateDocument; initialLocale: Language; initialCumulative?: number | null }) {
   const [lang, setLang] = useState(initialLocale), [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
   const [data, setData] = useState<UpdateDocument>(initial), [busy, setBusy] = useState(false);
+  const [cumulative, setCumulative] = useState<number | null>(initialCumulative ?? null);
   const [maxCollapsedHeight, setMaxCollapsedHeight] = useState<number | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [isTooLong, setIsTooLong] = useState(false);
@@ -25,6 +27,14 @@ export function DownloadPageView({ initial, initialLocale, initialCount, initial
   const [routeResult, setRouteResult] = useState<{key:string;route:'official'|'edge';status:'ready'|'skipped'}|null>(null);
   const pending = useRef<AbortController|null>(null), sequence = useRef(0);
   const text = downloadCopy[lang];
+
+  useEffect(() => {
+    let active = true;
+    void loadCumulativeDownloadCount().then(c => {
+      if (active && c != null) setCumulative(c);
+    });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => { document.documentElement.lang=lang==='zh'?'zh-CN':lang; }, [lang]);
@@ -44,10 +54,6 @@ export function DownloadPageView({ initial, initialLocale, initialCount, initial
   },[]);
   const release=!busy && data.channel===channel && data.status==='ready'?data.release:null;
   const counts=useDownloadCounts(release?.version??null);
-  const initialBaseCount = initialCount ?? initialCumulative ?? null;
-  const activeCount = release
-    ? (counts?.version === release.version ? counts.total : release.version === (initial.status === 'ready' ? initial.release.version : null) ? initialBaseCount : null)
-    : null;
   const notes=release?selectReleaseNotes(release,lang):null;
   const compatibility=selectReleaseCompatibility(release,lang);
   const mirrored=Boolean(release?.assets.every(a=>a.sources.some(s=>s.id==='official')));
@@ -111,7 +117,7 @@ export function DownloadPageView({ initial, initialLocale, initialCount, initial
   const guide=`/docs/${lang}/use/overview`;
 
   return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
-    <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{renderHeroTitle(text.title, activeCount)}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
+    <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{renderHeroTitle(text.title, cumulative)}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
     <div className={styles.controls}>
       <div className={styles.channels} role="group" aria-label={text.channel}>
         {(['stable','beta','nightly'] as const).map(value => (
