@@ -12,12 +12,10 @@ import { ReleaseNotes } from './release-notes';
 import { DownloadCount } from './download-counts';
 import { useDownloadCounts } from './use-download-counts';
 import { DEFAULT_COMPATIBILITY_URL, selectReleaseCompatibility, selectReleaseNotes } from '@/lib/releases/release-details.mjs';
-import { loadCumulativeDownloadCount } from '@/lib/releases/download-counts.mjs';
 
-export function DownloadPageView({ initial, initialLocale, initialCumulative }: { initial: UpdateDocument; initialLocale: Language; initialCumulative?: number | null }) {
+export function DownloadPageView({ initial, initialLocale, initialCount, initialCumulative }: { initial: UpdateDocument; initialLocale: Language; initialCount?: number | null; initialCumulative?: number | null }) {
   const [lang, setLang] = useState(initialLocale), [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
   const [data, setData] = useState<UpdateDocument>(initial), [busy, setBusy] = useState(false);
-  const [cumulative, setCumulative] = useState<number | null>(initialCumulative ?? null);
   const [maxCollapsedHeight, setMaxCollapsedHeight] = useState<number | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [isTooLong, setIsTooLong] = useState(false);
@@ -27,14 +25,6 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative }: 
   const [routeResult, setRouteResult] = useState<{key:string;route:'official'|'edge';status:'ready'|'skipped'}|null>(null);
   const pending = useRef<AbortController|null>(null), sequence = useRef(0);
   const text = downloadCopy[lang];
-
-  useEffect(() => {
-    let active = true;
-    void loadCumulativeDownloadCount().then(c => {
-      if (active && c != null) setCumulative(c);
-    });
-    return () => { active = false; };
-  }, []);
 
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => { document.documentElement.lang=lang==='zh'?'zh-CN':lang; }, [lang]);
@@ -54,6 +44,10 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative }: 
   },[]);
   const release=!busy && data.channel===channel && data.status==='ready'?data.release:null;
   const counts=useDownloadCounts(release?.version??null);
+  const initialBaseCount = initialCount ?? initialCumulative ?? null;
+  const activeCount = release
+    ? (counts?.version === release.version ? counts.total : release.version === (initial.status === 'ready' ? initial.release.version : null) ? initialBaseCount : null)
+    : null;
   const notes=release?selectReleaseNotes(release,lang):null;
   const compatibility=selectReleaseCompatibility(release,lang);
   const mirrored=Boolean(release?.assets.every(a=>a.sources.some(s=>s.id==='official')));
@@ -117,7 +111,7 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative }: 
   const guide=`/docs/${lang}/use/overview`;
 
   return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
-    <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{renderHeroTitle(text.title, cumulative)}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
+    <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{renderHeroTitle(text.title, activeCount)}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
     <div className={styles.controls}>
       <div className={styles.channels} role="group" aria-label={text.channel}>
         {(['stable','beta','nightly'] as const).map(value => (
@@ -243,13 +237,13 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative }: 
           </div>
         </div>
       </> : <section className={styles.state} data-release-status={data.status} data-release-error={data.status==='unavailable'?data.error.code:undefined}>
-        <p className={styles.stateLabel}>{text[channel]}</p><h2>{data.status==='not_published'?text.empty:text.unavailable}</h2>
+        {data.status !== 'unavailable' && <p className={styles.stateLabel}>{text[channel]}</p>}
+        <h2>{data.status==='not_published'?text.empty:text.unavailable}</h2>
         <p>{data.status==='not_published'?text.emptyText:unavailableMessage(text,data.status==='unavailable'?data.error.code:'')}</p>
         <div className={styles.stateActions}><button type="button" onClick={()=>void choose(channel,false)}>{text.retry} ↻</button><a href="https://github.com/turboism/Turboism/releases" target="_blank" rel="noopener noreferrer">{text.githubPage} ↗</a></div>
       </section>}
     </div>
     <section className={styles.guide}><h2>{text.install}</h2><p>{compatibility.summary ?? text.compatibility}</p><div className={styles.guideLinks}><a href={guide}>{text.guide} →</a><a href={compatibility.matrixUrl ?? DEFAULT_COMPATIBILITY_URL}>{text.compatibilityDetails} →</a></div></section>
-    <details className={styles.api}><summary>{text.api}<span aria-hidden="true">+</span></summary><p>{text.apiText}</p><div className={styles.apiLinks}><a href={`${API_ORIGIN}/v1/releases/stable.json`}><code>api.turboism.dev/v1/releases/stable.json</code> ↗</a><a href={`${API_ORIGIN}/v1/releases/beta.json`}><code>api.turboism.dev/v1/releases/beta.json</code> ↗</a><a href={`${API_ORIGIN}/v1/releases/nightly.json`}><code>api.turboism.dev/v1/releases/nightly.json</code> ↗</a></div><a href="/download/update-api.md">{text.apiGuide} →</a></details>
   </main><SiteFooter/></div>;
 }
 

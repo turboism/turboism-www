@@ -20,3 +20,10 @@ test('download details retain source totals, real collection time and unavailabl
   assert.match(hook, /loadDownloadCounts\(version,fetch,controller\.signal\)/);
   assert.doesNotMatch(source, /loadDownloadCounts\(/);
 });
+
+test('hero title count follows the selected channel release instead of global cumulative', () => {
+  const page = readFileSync(new URL('../../src/components/download-page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /<h1>\{renderHeroTitle\(text\.title,\s*activeCount\)\}<\/h1>/);
+  assert.match(page, /activeCount\s*=\s*release\s*\?/);
+  assert.doesNotMatch(page, /renderHeroTitle\(text\.title,\s*cumulative\)/);
+});

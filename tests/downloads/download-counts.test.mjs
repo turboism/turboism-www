@@ -42,3 +42,18 @@ test('late responses after cancellation are ignored', async () => {
   const value=loadDownloadCounts('1.2.3',async()=>{controller.abort();return Response.json(sample());},controller.signal);
   assert.equal(await value,null);
 });
+
+test('loadChannelDownloadCount fetches release for the channel and resolves its total count', async () => {
+  const { loadChannelDownloadCount } = await implementation();
+  const fetcher = async (url) => {
+    if (url === 'https://api.turboism.dev/v1/releases/beta.json') {
+      return Response.json({ status: 'ready', release: { version: '1.3.0-beta.1' } });
+    }
+    if (url === 'https://api.turboism.dev/v1/downloads/1.3.0-beta.1.json') {
+      return Response.json(sample('1.3.0-beta.1'));
+    }
+    return new Response('Not Found', { status: 404 });
+  };
+  const count = await loadChannelDownloadCount('beta', fetcher);
+  assert.equal(count, 1234);
+});

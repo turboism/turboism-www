@@ -40,3 +40,8 @@ test('all four languages replace generic installation-guide compatibility copy a
     assert.match(downloadCopy[language].compatibility, /Cubism Editor/);
   }
 });
+
+test('download page hides the channel label when the release status is unavailable', () => {
+  const page = readFileSync(new URL('../../src/components/download-page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /data\.status\s*!==\s*['"]unavailable['"]\s*&&\s*<p className=\{styles\.stateLabel\}>\{text\[channel\]\}<\/p>/);
+});

@@ -73,6 +73,26 @@ export async function loadDownloadCounts(version, fetcher = fetch, signal) {
 const HISTORICAL_BASE = 47;
 const CHANNELS = ['stable', 'beta', 'nightly'];
 
+export async function loadChannelDownloadCount(channel, fetcher = fetch, signal) {
+  if (signal?.aborted) return null;
+  try {
+    const timeout = AbortSignal.timeout(4000);
+    const res = await fetcher(`${API_ORIGIN}/v1/releases/${channel}.json`, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+    if (!res.ok) return null;
+    const doc = await res.json();
+    const version = doc?.release?.version;
+    if (!version) return null;
+    const stats = await loadDownloadCounts(version, fetcher, signal);
+    return typeof stats?.total === 'number' ? stats.total : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadCumulativeDownloadCount(fetcher = fetch, signal) {
   if (signal?.aborted) return null;
   try {

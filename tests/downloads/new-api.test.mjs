@@ -59,3 +59,9 @@ test('compatibility field accepts valid turboism.dev metadata and safely rejects
     assert.equal(validateUpdateDocument(doc,'stable').release.compatibility,null);
   }
 });
+
+test('download page omits client and developer api section at the bottom',()=>{
+  const page = readFileSync('src/components/download-page.tsx','utf8');
+  assert.doesNotMatch(page, /<details\s+className=\{styles\.api\}/);
+  assert.doesNotMatch(page, /text\.apiText/);
+});
