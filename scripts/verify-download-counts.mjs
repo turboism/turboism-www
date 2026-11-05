@@ -44,6 +44,7 @@ try{
    else binaryRequests.push(request.url());
   });
   if(!live){
+   await page.route(api+'/v1/releases/*.json',async route=>{const c=new URL(route.request().url()).pathname.split('/').pop().slice(0,-5);await route.fulfill({headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*'},body:JSON.stringify(release(c))});});
    await page.route(api+'/v1/downloads/*.json',async route=>{
     const version=new URL(route.request().url()).pathname.split('/').pop().slice(0,-5);
     if(mode==='race'&&version===versions.beta)await new Promise(r=>setTimeout(r,800));
