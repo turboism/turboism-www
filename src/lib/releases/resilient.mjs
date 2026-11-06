@@ -51,7 +51,7 @@ export function parseGitHubReleaseFallback(raw, channel) {
   }
 
   let compatibility = null;
-  const compatMatch = /<!-- turboism-compatibility-v1 ([[\s\S]*?) -->/.exec(body);
+  const compatMatch = /<!-- turboism-compatibility-v1 ([\s\S]*?) -->/.exec(body);
   if (compatMatch) {
     try {
       compatibility = JSON.parse(compatMatch[1]);

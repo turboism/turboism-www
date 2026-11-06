@@ -176,6 +176,13 @@ try {
     });
 
     let mode = 'new-shape';
+    await page.route('**' + '/repos/turboism/Turboism/releases*', async route => {
+      if (mode === 'error') {
+        await route.fulfill({ status: 500, headers: {'Content-Type': 'application/json'}, body: '{}' });
+      } else {
+        await route.continue();
+      }
+    });
     await page.route(api + '/v1/releases/*.json', async route => {
       const channel = route.request().url().endsWith('beta.json') ? 'beta' : 'stable';
       if (mode === 'race' && channel === 'beta') await new Promise(r => setTimeout(r, 500));
@@ -214,7 +221,7 @@ const ready = true;
       }
       try {
         await route.fulfill({
-          status: mode === 'error' ? 503 : 200,
+          status: mode === "error" ? 503 : 200,
           headers: {'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*'},
           body: JSON.stringify(body)
         });
