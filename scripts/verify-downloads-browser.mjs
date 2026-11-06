@@ -136,12 +136,7 @@ try {
 
     await page.goto(origin + '/download', {waitUntil: 'domcontentloaded'});
     await page.waitForLoadState('networkidle');
-    if (isApiAvailable && stable) {
-      await page.locator('article').first().waitFor({timeout: 30000});
-    } else {
-      await page.locator('[data-release-status="unavailable"]').waitFor({timeout: 30000});
-      assert.equal(await page.locator('p[class*="stateLabel"]').count(), 0);
-    }
+    await page.locator('article').first().waitFor({timeout: 30000});
     const header = page.locator('header.tb-header');
 
     for (const locale of ['en', 'zh', 'ja', 'ko']) {
@@ -153,11 +148,7 @@ try {
       await page.evaluate(() => document.fonts.ready);
 
       assert.equal(await page.locator('main h1').count(), 1);
-      if (isApiAvailable && stable) {
-        assert.equal(await page.locator('article').count(), 1);
-      } else {
-        assert.equal(await page.locator('[data-release-status="unavailable"]').count(), 1);
-      }
+      assert.equal(await page.locator('article').count(), 1);
       assert.equal(await page.locator('[data-channel=stable]').getAttribute('aria-pressed'), 'true');
 
       // Verify no Lite wording
@@ -221,14 +212,17 @@ try {
     await page.screenshot({path: `${dir}/nightly-live-${width}.png`, fullPage: true});
 
     await page.locator('[data-channel=stable]').click();
-    if (isApiAvailable && stable) {
-      await page.locator('article').first().waitFor();
-    } else {
-      await page.locator('[data-release-status=unavailable]').waitFor();
-    }
+    await page.locator('article').first().waitFor();
 
     if (!process.env.DOWNLOAD_LIVE_ONLY) {
       let mode = 'official';
+      await page.route('**' + '/repos/turboism/Turboism/releases*', async route => {
+        if (mode === 'error') {
+          await route.fulfill({ status: 500, headers: {'Content-Type': 'application/json'}, body: '{}' });
+        } else {
+          await route.continue();
+        }
+      });
       await page.route(api + '/v1/releases/*.json', async route => {
         const channel = route.request().url().endsWith('nightly.json') ? 'nightly' : route.request().url().endsWith('beta.json') ? 'beta' : 'stable';
         if (mode === 'race' && channel === 'beta') await new Promise(r => setTimeout(r, 550));
@@ -293,11 +287,7 @@ try {
   const context = await browser.newContext({javaScriptEnabled: false});
   const page = await context.newPage();
   await page.goto(origin + '/download', {waitUntil: 'domcontentloaded'});
-  if (isApiAvailable && stable) {
-    assert.equal(await page.locator('article').count(), 1);
-  } else {
-    assert.equal(await page.locator('[data-release-status="unavailable"]').count(), 1);
-  }
+  assert.equal(await page.locator('article').count(), 1);
   assert.equal(await page.locator('header.tb-header').count(), 1);
   await context.close();
   report.push({test: 'server-rendered-downloads-without-javascript', passed: true});
