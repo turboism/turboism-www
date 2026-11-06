@@ -296,10 +296,9 @@ try {
   await writeFile(dir + '/report.json', JSON.stringify(report, null, 2));
 }
 
+import { loadUpdateDocumentResilient } from '../src/lib/releases/resilient.mjs';
 async function loadPublic(channel) {
-  const r = await fetch(api + `/v1/releases/${channel}.json`);
-  if (r.status === 200) return validateUpdateDocument(await r.json(), channel);
-  return { status: 'unavailable' };
+  return await loadUpdateDocumentResilient(channel);
 }
 
 console.log('Verified live release API, download navigation, eight multilingual layouts and channel behavior.');
