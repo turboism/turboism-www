@@ -2,7 +2,7 @@ import type { Language } from '@/lib/i18n';
 
 const en = {
   eyebrow:'A LITTLE MORE POSSIBILITY',title:'Download Turboism',intro:'',
-  stable:'Stable',beta:'Beta',nightly:'Nightly',nightlyHint:'Daily, when code changes',nightlyWarning:'Daily development builds are checked at 04:20 Beijing time, and published only when main has new changes. Back up projects before use.',stableHint:'For everyday work',betaHint:'Try upcoming changes',betaWarning:'Beta builds may change or contain bugs. Back up your projects before trying them.',
+  stable:'Stable',beta:'Beta',nightly:'Nightly',nightlyHint:'New changes built nightly',nightlyWarning:'Daily development builds are checked at 04:20 Beijing time, and published only when main has new changes. Back up projects before use.',stableHint:'For everyday work',betaHint:'Try upcoming changes',betaWarning:'Beta builds may change or contain bugs. Back up your projects before trying them.',
   unavailable:'Download information is unavailable',unavailableText:'The official update service did not return verifiable release information. No unverified package is offered here.',blocked:'The update service is requesting browser verification. Automated update checks cannot complete until that configuration is fixed.',unreachableText:'The release service did not respond in time. This is usually temporary — please try again in a moment.',invalidText:'The release service returned data that failed verification, so no package is offered. Please try again later, or use the GitHub releases page.',
   empty:'No release in this channel yet',emptyText:'This channel has not published a version. You can use the other channel without changing your update preference.',
   retry:'Try again',githubPage:'Open GitHub releases',githubFallback:'Alternative: GitHub mirror',edgeDownload:'Accelerated download',officialFallback:'Original direct download',routeChecking:'Automatically checking download routes…',routeEdge:'Auto-selected: accelerated CDN',routeOfficial:'Auto-selected: official direct',loading:'Checking release information…',channel:'Release channel',source:'Download source',official:'Official direct download',github:'GitHub',
@@ -31,7 +31,7 @@ export const downloadCopy: Record<Language, DownloadCopy> = {
   en,
   ko: {
     eyebrow:'더 많은 가능성',title:'Turboism 다운로드',intro:'',
-    stable:'안정 버전',beta:'베타 버전',nightly:'Nightly',nightlyHint:'변경 사항이 있을 때 매일 빌드',nightlyWarning:'매일 베이징 시간 04:20에 main의 변경 사항을 확인하고, 새 변경 사항이 있을 때만 개발 빌드를 게시합니다. 사용 전에 프로젝트를 백업하세요.',stableHint:'일상적인 작업에 권장',betaHint:'새로운 기능을 미리 체험',betaWarning:'베타 버전에는 아직 발견되지 않은 문제가 있을 수 있습니다. 사용 전에 프로젝트를 백업하세요.',
+    stable:'안정 버전',beta:'베타 버전',nightly:'Nightly',nightlyHint:'매일 밤 새 변경 사항 빌드',nightlyWarning:'매일 베이징 시간 04:20에 main의 변경 사항을 확인하고, 새 변경 사항이 있을 때만 개발 빌드를 게시합니다. 사용 전에 프로젝트를 백업하세요.',stableHint:'일상적인 작업에 권장',betaHint:'새로운 기능을 미리 체험',betaWarning:'베타 버전에는 아직 발견되지 않은 문제가 있을 수 있습니다. 사용 전에 프로젝트를 백업하세요.',
     unavailable:'다운로드 정보를 불러올 수 없습니다',unavailableText:'공식 업데이트 서비스에서 검증 가능한 릴리스 정보를 받지 못했습니다. 검증되지 않은 설치 파일은 제공하지 않습니다.',blocked:'업데이트 서비스에서 브라우저 인증을 요구하고 있습니다. 해당 설정이 수정되기 전에는 자동 업데이트 확인을 완료할 수 없습니다.',unreachableText:'릴리스 서비스에 연결하지 못했습니다. 일시적인 문제일 수 있으니 잠시 후 다시 확인해 주세요.',invalidText:'릴리스 서비스가 반환한 데이터가 검증을 통과하지 못해 설치 파일을 제공하지 않습니다. 잠시 후 다시 시도하거나 GitHub 릴리스를 이용해 주세요.',
     empty:'아직 게시된 버전이 없습니다',emptyText:'이 채널에는 아직 릴리스가 없습니다. 업데이트 설정을 변경하지 않고 다른 채널을 선택할 수 있습니다.',
     retry:'다시 확인',githubPage:'GitHub 릴리스 보기',githubFallback:'대체 다운로드: GitHub',edgeDownload:'가속 다운로드',officialFallback:'기존 직접 다운로드',routeChecking:'다운로드 경로를 자동 확인하는 중…',routeEdge:'자동 선택: 가속 CDN',routeOfficial:'자동 선택: 공식 직접 다운로드',loading:'릴리스 정보를 확인하는 중…',channel:'릴리스 채널',source:'다운로드 경로',official:'공식 직접 다운로드',github:'GitHub',sourceHint:'공식 파일은 GitHub를 거치지 않고 받을 수 있습니다. 다운로드 속도는 지역과 통신사에 따라 다릅니다.',
@@ -46,7 +46,7 @@ export const downloadCopy: Record<Language, DownloadCopy> = {
   },
   zh: {
     eyebrow:'A LITTLE MORE POSSIBILITY',title:'下载 Turboism',intro:'',
-    stable:'正式版',beta:'测试版',nightly:'Nightly',nightlyHint:'有新改动才构建',nightlyWarning:'每日北京时间 04:20 检查 main，仅有新改动时构建发布；可能包含未完成的功能，使用前请备份工程',stableHint:'用于日常创作',betaHint:'提前体验新改动',betaWarning:'测试版可能包含尚未发现的问题，体验前请先备份工程',
+    stable:'正式版',beta:'测试版',nightly:'Nightly',nightlyHint:'每晚构建新改动',nightlyWarning:'每日北京时间 04:20 检查 main，仅有新改动时构建发布；可能包含未完成的功能，使用前请备份工程',stableHint:'用于日常创作',betaHint:'提前体验新改动',betaWarning:'测试版可能包含尚未发现的问题，体验前请先备份工程',
     unavailable:'下载信息暂不可用',unavailableText:'官方更新服务暂未返回可验证的发布信息，因此这里不会提供未经验证的安装包',blocked:'更新服务正在要求浏览器人机验证，配置修正前，客户端暂时无法自动检查更新',unreachableText:'暂时连不上发布服务，通常很快就会恢复，请稍后重新检查',invalidText:'发布服务返回的数据未通过校验，因此不提供安装包；请稍后重试，或前往 GitHub 发行页下载',
     empty:'这个通道还没有发布版本',emptyText:'该通道暂未发布安装包，可以手动选择另一个通道查看，不会自动更改你的更新偏好',
     retry:'重新检查',githubPage:'查看 GitHub 发行页',githubFallback:'备用下载：GitHub',edgeDownload:'加速下载',officialFallback:'原始官方直连',routeChecking:'正在自动测试下载线路…',routeEdge:'智能选线：加速 CDN',routeOfficial:'智能选线：官方直连',loading:'正在检查发布信息…',channel:'发布通道',source:'下载来源',official:'官方直连',github:'GitHub',
@@ -62,7 +62,7 @@ export const downloadCopy: Record<Language, DownloadCopy> = {
   },
   ja: {
     eyebrow:'A LITTLE MORE POSSIBILITY',title:'Turboism をダウンロード',intro:'',
-    stable:'正式版',beta:'テスト版',nightly:'Nightly',nightlyHint:'変更がある日に構築',nightlyWarning:'毎日北京時間 04:20 に main を確認し、変更がある場合のみビルドを公開します。使用前にプロジェクトをバックアップしてください。',stableHint:'日々の制作に',betaHint:'新しい変更を試す',betaWarning:'テスト版には不具合が含まれる場合があります。使用前にプロジェクトをバックアップしてください。',
+    stable:'正式版',beta:'テスト版',nightly:'Nightly',nightlyHint:'毎晩、新しい変更をビルド',nightlyWarning:'毎日北京時間 04:20 に main を確認し、変更がある場合のみビルドを公開します。使用前にプロジェクトをバックアップしてください。',stableHint:'日々の制作に',betaHint:'新しい変更を試す',betaWarning:'テスト版には不具合が含まれる場合があります。使用前にプロジェクトをバックアップしてください。',
     unavailable:'ダウンロード情報を取得できません',unavailableText:'公式更新サービスから検証可能な情報が返されませんでした。未検証のファイルは表示しません。',blocked:'更新サービスがブラウザー認証を要求しています。設定が修正されるまで自動更新確認は利用できません。',unreachableText:'リリースサービスに接続できませんでした。一時的な問題の可能性があります。しばらくしてから再確認してください。',invalidText:'リリースサービスの応答が検証に通らなかったため、ファイルは表示しません。しばらくしてから再試行するか、GitHub のリリースをご利用ください。',
     empty:'このチャンネルはまだ未公開です',emptyText:'このチャンネルには公開済みバージョンがありません。別のチャンネルを手動で選べます。',
     retry:'再確認',githubPage:'GitHub のリリース',githubFallback:'代替ダウンロード：GitHub',edgeDownload:'高速ダウンロード',officialFallback:'従来の公式ダウンロード',routeChecking:'ダウンロード経路を確認中…',routeEdge:'自動選択：高速 CDN',routeOfficial:'自動選択：公式直接ダウンロード',loading:'リリースを確認中…',channel:'チャンネル',source:'ダウンロード元',official:'公式ダウンロード',github:'GitHub',
