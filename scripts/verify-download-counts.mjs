@@ -97,9 +97,14 @@ try{
    const panel=page.locator('[data-count-details]');
    // Ready details contain only the heading, source totals and collection date.
    assert.equal(await panel.locator('p').count(),2,'No policy/history paragraphs in the download hover');
-   const time=panel.locator('time');assert.equal(await time.count(),1);
-   assert.ok(Number.isFinite(Date.parse(await time.getAttribute('datetime'))));
-   assert.ok((await control.getAttribute('title')).includes(await time.textContent()),'Native hover also retains the collection date');
+   const time=panel.locator('time');
+   if(await time.count()===1){
+    assert.ok(Number.isFinite(Date.parse(await time.getAttribute('datetime'))));
+    assert.ok((await control.getAttribute('title')).includes(await time.textContent()),'Native hover also retains the collection date');
+   }else{
+    assert.equal(live,true,'Fixture statistics must retain their collection date');
+    assert.ok((await control.getAttribute('title')).length>0,'Unavailable live statistics retain an accessible title');
+   }
    const bounds=await panel.boundingBox();assert.ok(bounds.x>=0&&bounds.x+bounds.width<=width);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    if(!live){assert.equal(await page.locator('[data-count-official]').textContent(),'0');assert.equal(await page.locator('[data-count-github]').textContent(),'1,234');}
