@@ -79,11 +79,16 @@ try {
       assert.equal(await page.locator('.tb-qq-panel').isHidden(), true, 'Clicking outside must close the QQ dialog');
       assert.deepEqual(errors, []);
     }
-    // The homepage-only scroll lock must not leak into long content routes.
+    // The scroll lock must not leak into long content routes.
+    await page.goto(`${origin}/about`, { waitUntil: 'networkidle' });
+    const about = await page.evaluate(() => { window.scrollTo(0, 100); return { overflow: getComputedStyle(document.documentElement).overflowY, scroll: scrollY }; });
+    assert.notEqual(about.overflow, 'hidden');
+    if (height < 700) assert.ok(about.scroll > 0, 'Content pages must remain scrollable');
+    // The sponsor page is locked to a single screen and must not scroll.
     await page.goto(`${origin}/sponsor`, { waitUntil: 'networkidle' });
     const sponsor = await page.evaluate(() => { window.scrollTo(0, 100); return { overflow: getComputedStyle(document.documentElement).overflowY, scroll: scrollY }; });
-    assert.notEqual(sponsor.overflow, 'hidden');
-    if (height < 700) assert.ok(sponsor.scroll > 0, 'Content pages must remain scrollable');
+    assert.equal(sponsor.overflow, 'hidden');
+    assert.equal(sponsor.scroll, 0, 'Sponsor page must not scroll');
     await page.close();
   }
   console.log(`Passed ${report.length} mobile locale/viewport checks, including menu, QQ and content-page scroll isolation.`);

@@ -16,7 +16,7 @@ const serverSnapshot=()=>DEFAULT_LANGUAGE;
 export function SponsorPage(){
   const lang=useSyncExternalStore(subscribe,snapshot,serverSnapshot),text=copy[lang];
   function changeLanguage(next:Language){persistLanguage(next);window.dispatchEvent(new Event('turboism:language'));}
-  return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
+  return <div className={`${styles.site} tb-sponsor-page`}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
     <section className={styles.hero} aria-labelledby="sponsor-title"><p className={styles.eyebrow}>{text.eyebrow}</p><h1 id="sponsor-title">{text.first}<em>{text.mark}</em>{text.end}</h1>
       <p className={styles.body}>{text.body}</p>
       <div className={styles.actions}>

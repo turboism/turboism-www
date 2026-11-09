@@ -19,6 +19,14 @@ test('sponsor copy explains personal maintenance and removes the optional note a
   assert.match(sponsor, /https:\/\/ifdian.net\/a\/raintrap341/);
   assert.match(sponsor, /https:\/\/app\.unifans\.io\/c\/raintrap341/);
 });
+test('sponsor page styles lock vertical scrolling to fit a single viewport', () => {
+  const css = readFileSync('src/components/sponsor-page.module.css', 'utf8');
+  assert.match(css, /html:has\(\.tb-sponsor-page\)/);
+  assert.match(css, /overflow:\s*hidden/);
+  assert.match(css, /overscroll-behavior:\s*none/);
+  assert.match(css, /height:\s*calc\(100dvh - var\(--tb-announcement-height, 0px\)\)/);
+  assert.match(sponsor, /tb-sponsor-page/);
+});
 test('about page merges the maintainer section into one pricing question and keeps support links', () => {
   assert.doesNotMatch(about, /openTitle|Who makes it\?|谁在维护|誰が作っている|누가 만드나요/);
   assert.doesNotMatch(about, /Is it paid\?|这是收费的吗|有料ですか|유료인가요/);
