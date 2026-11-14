@@ -34,7 +34,7 @@ const sponsorCopy = JSON.parse(JSON.stringify(runInNewContext(`(${sponsorMatch[1
 for (const language of ['zh', 'en', 'ja', 'ko']) {
   test(`${language} sponsor page removes only the introductory tagline`, () => {
     assert.equal(sponsorCopy[language].lead, undefined);
-    for (const key of ['eyebrow', 'first', 'mark', 'body', 'button', 'unifans', 'other', 'contribute', 'github', 'footer']) {
+    for (const key of ['eyebrow', 'first', 'mark', 'body', 'button', 'unifans', 'githubStar', 'other', 'contribute', 'github', 'footer']) {
       assert.ok(sponsorCopy[language][key].trim(), `${language} ${key} must be retained`);
     }
   });
