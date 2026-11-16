@@ -38,4 +38,5 @@ for (const variable of ['--font-violet-latin', '--font-violet-zh', '--font-viole
 assert.ok(css.includes('text-underline-offset'), 'The borderless keyboard focus treatment must be present');
 const download = await read('/download');
 assert.ok(download.includes('Turboism'), 'The download route must render the product page');
+assert.ok(!download.includes('data-download-count'), 'Download statistics must stay hidden from anonymous requests');
 console.log(`Verified homepage, self-hosted font CSS, focus treatment and download route at ${origin.origin}`);

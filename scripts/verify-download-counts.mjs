@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {validateDownloadCounts} from '../src/lib/releases/download-counts.mjs';
+import {ownerSessionCookies} from './owner-session-cookie.mjs';
 import {existsSync} from 'node:fs';
 
 let playwrightModule = process.env.PLAYWRIGHT_MODULE || 'playwright';
@@ -29,9 +30,24 @@ function release(channel){
 }
 function stats(version,total=1234){return{schemaVersion:1,version,tag:'v'+version,status:'ready',unit:'download_requests',total,official:{count:0,since:'2026-09-11T00:00:00.000Z',dedupWindowSeconds:1800},github:{count:total,asOf:'2026-09-11T00:01:00.000Z'},asOf:'2026-09-11T00:01:00.000Z'};}
 const browser=await chromium.launch({headless:true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || defaultChromium});
+const ownerCookies=ownerSessionCookies(origin);
+// Visitors must never see statistics regardless of configuration; owner checks need the secret.
+const ownerEnabled=ownerCookies.length>0;
+if(!ownerEnabled)console.log('Owner statistics checks skipped: AUTH_SESSION_SECRET is not configured.');
 try{
  for(const width of [1440,375,320]){
   const context=await browser.newContext({viewport:{width,height:1000},reducedMotion:'reduce'}),page=await context.newPage(),errors=[];
+  // Visitors must never receive the statistics or request them.
+  const visitor=await browser.newContext({viewport:{width,height:1000},reducedMotion:'reduce'}),visitorPage=await visitor.newPage();
+  const visitorRequests=[];
+  visitorPage.on('request',request=>{if(/\/v1\/downloads\//.test(request.url()))visitorRequests.push(request.url());});
+  await visitorPage.goto(origin+'/download',{waitUntil:'domcontentloaded'});
+  await visitorPage.locator('main h1').waitFor();
+  assert.equal(await visitorPage.locator('[data-download-count]').count(),0,'Visitors must not see download statistics');
+  assert.deepEqual(visitorRequests,[],'Visitors must not request download statistics');
+  await visitor.close();
+  if(!ownerEnabled){await context.close();report.push({test:'visitor-hidden',width,passed:true});continue;}
+  await context.addCookies(ownerCookies);
   page.on('pageerror',e=>errors.push(String(e)));let mode='ready';const binaryRequests=[],routeProbes=[];
   page.on('request',request=>{
    if(!/\/files\//.test(request.url()))return;

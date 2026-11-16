@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir, writeFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
+import {ownerSessionCookies} from './owner-session-cookie.mjs';
 
 let playwrightModule = process.env.PLAYWRIGHT_MODULE || 'playwright';
 try {
@@ -30,9 +31,18 @@ for (let i = 0; i < 45; i++) {
   await new Promise(resolve => setTimeout(resolve, 1000));
 }
 const browser = await chromium.launch({headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || defaultChromium});
+const ownerCookies = ownerSessionCookies(origin);
+// Statistics are owner-only, so this script needs the sealing secret. Without it the
+// visitor-hidden guarantee is still asserted by verify-download-counts.mjs.
+if (ownerCookies.length === 0) {
+  await browser.close();
+  console.log('Skipped owner counter refresh: AUTH_SESSION_SECRET is not configured.');
+  process.exit(0);
+}
 try {
   for (const width of [1440, 375]) {
     const context = await browser.newContext({viewport: {width, height: 1000}, reducedMotion: 'reduce'});
+    await context.addCookies(ownerCookies);
     const page = await context.newPage(), errors = [], official = [3,3];
     let reads = 0, binaries = 0;
     page.on('pageerror', error => errors.push(String(error)));

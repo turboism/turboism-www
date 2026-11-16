@@ -63,6 +63,19 @@ Runs are serialized (`concurrency` group `turboism-www-vercel-production`, nothi
 - `https://api.turboism.dev/v1/releases/stable.json`, `beta.json` and `nightly.json`
 - download counts for the selected release (see `src/components/use-download-counts.ts`)
 
+Download statistics are owner-only. The page renders them only when the request carries a valid
+Plugin Directory session cookie (`turboism_plugin_session`) whose GitHub login appears in the
+allowlist. Visitors receive no numbers and the browser requests no statistics endpoint.
+
+Required environment variables:
+
+- `AUTH_SESSION_SECRET` — the same value the Plugin Directory deployment uses to seal sessions.
+- `DOWNLOAD_COUNTS_OWNER_LOGIN` — comma-separated GitHub logins allowed to see the statistics.
+
+Sign in once at `https://turboism.dev/plugins/dashboard`; the cookie is host-wide with
+`Path=/`, so `/download` reads it directly. When either variable is missing, every visitor
+including the owner sees the page without statistics.
+
 The contract is documented in `public/download/update-api.md`. The document is validated strictly in `src/lib/releases/client.mjs`: exact asset set, checksums and URLs, channel and version consistency. The legacy `updates.turboism.dev` metadata is never queried by this page.
 
 Failure handling (`loadUpdateDocument` and `src/lib/releases/resilient.mjs`):

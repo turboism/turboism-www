@@ -33,10 +33,12 @@ jobs:
         if: ${{ hashFiles('scripts/verify-download-counts.mjs') != '' }}
         env:
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/count-qa/node_modules/playwright
+          AUTH_SESSION_SECRET: ${{ secrets.AUTH_SESSION_SECRET }}
+          DOWNLOAD_COUNTS_OWNER_LOGIN: ${{ vars.DOWNLOAD_COUNTS_OWNER_LOGIN }}
         run: |
           npm install --prefix "$RUNNER_TEMP/count-qa" playwright@1.61.1
           "$RUNNER_TEMP/count-qa/node_modules/.bin/playwright" install --with-deps chromium
-          npm start > "$RUNNER_TEMP/count-site.log" 2>&1 &
+          AUTH_SESSION_SECRET="$AUTH_SESSION_SECRET" DOWNLOAD_COUNTS_OWNER_LOGIN="$DOWNLOAD_COUNTS_OWNER_LOGIN" npm start > "$RUNNER_TEMP/count-site.log" 2>&1 &
           node scripts/verify-download-counts.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

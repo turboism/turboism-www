@@ -21,7 +21,17 @@ test('download details retain source totals, real collection time and unavailabl
   assert.doesNotMatch(source, /loadDownloadCounts\(/);
 });
 
-test('hero title count renders cumulative download count across all channels', () => {
+test('hero title count renders the cumulative total only for the owner', () => {
   const page = readFileSync(new URL('../../src/components/download-page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /<h1>\{renderHeroTitle\(text\.title,\s*cumulative\)\}<\/h1>/);
+  assert.match(page, /<h1>\{renderHeroTitle\(text\.title,\s*showDownloadCounts\?cumulative:null\)\}<\/h1>/);
+});
+
+test('version statistics render only when the owner session is verified', () => {
+  const page = readFileSync(new URL('../../src/components/download-page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /\{showDownloadCounts && <DownloadCount /);
+  assert.match(page, /useDownloadCounts\(showDownloadCounts\?release\?\.version\?\?null:null\)/);
+  const route = readFileSync(new URL('../../src/app/download/page.tsx', import.meta.url), 'utf8');
+  assert.match(route, /hasOwnerAccess\(\{cookieHeader:/);
+  assert.match(route, /showDownloadCounts \? getCachedCumulative\(\)\.catch\(\(\) => null\) : Promise\.resolve\(null\)/);
+  assert.match(route, /showDownloadCounts=\{showDownloadCounts\}/);
 });

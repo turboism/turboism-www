@@ -14,7 +14,7 @@ import { useDownloadCounts } from './use-download-counts';
 import { DEFAULT_COMPATIBILITY_URL, selectReleaseCompatibility, selectReleaseNotes } from '@/lib/releases/release-details.mjs';
 import { loadCumulativeDownloadCount } from '@/lib/releases/download-counts.mjs';
 
-export function DownloadPageView({ initial, initialLocale, initialCumulative }: { initial: UpdateDocument; initialLocale: Language; initialCumulative?: number | null }) {
+export function DownloadPageView({ initial, initialLocale, initialCumulative, showDownloadCounts = false }: { initial: UpdateDocument; initialLocale: Language; initialCumulative?: number | null; showDownloadCounts?: boolean }) {
   const [lang, setLang] = useState(initialLocale), [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
   const [data, setData] = useState<UpdateDocument>(initial), [busy, setBusy] = useState(false);
   const [cumulative, setCumulative] = useState<number | null>(initialCumulative ?? null);
@@ -29,12 +29,13 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative }: 
   const text = downloadCopy[lang];
 
   useEffect(() => {
+    if (!showDownloadCounts) return;
     let active = true;
     void loadCumulativeDownloadCount().then(c => {
       if (active && c != null) setCumulative(c);
     });
     return () => { active = false; };
-  }, []);
+  }, [showDownloadCounts]);
 
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => { document.documentElement.lang=lang==='zh'?'zh-CN':lang; }, [lang]);
@@ -53,7 +54,8 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative }: 
     window.addEventListener('popstate',back);return()=>window.removeEventListener('popstate',back);
   },[]);
   const release=!busy && data.channel===channel && data.status==='ready'?data.release:null;
-  const counts=useDownloadCounts(release?.version??null);
+  // Hidden statistics must not trigger requests; the hook returns null without a version.
+  const counts=useDownloadCounts(showDownloadCounts?release?.version??null:null);
   const notes=release?selectReleaseNotes(release,lang):null;
   const compatibility=selectReleaseCompatibility(release,lang);
   const mirrored=Boolean(release?.assets.every(a=>a.sources.some(s=>s.id==='official')));
@@ -117,7 +119,7 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative }: 
   const guide=`/docs/${lang}/use/overview`;
 
   return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
-    <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{renderHeroTitle(text.title, cumulative)}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
+    <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{renderHeroTitle(text.title, showDownloadCounts?cumulative:null)}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
     <div className={styles.controls}>
       <div className={styles.channels} role="group" aria-label={text.channel}>
         {(['stable','beta','nightly'] as const).map(value => (
@@ -136,7 +138,7 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative }: 
             <a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">
               {text.revision} <code>{release.sourceRevision.slice(0, 8)}</code> ↗
             </a>
-            <DownloadCount key={release.version} version={release.version} lang={lang} data={counts} />
+            {showDownloadCounts && <DownloadCount key={release.version} version={release.version} lang={lang} data={counts} />}
           </div>
           <p className={styles.compatibility} data-release-compatibility={compatibility.hasDetails ? 'ready' : 'fallback'}>
             <span data-compatibility-summary>{compatibility.summary ?? text.compatibility}</span>

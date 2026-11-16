@@ -3,6 +3,7 @@ import { cookies, headers } from 'next/headers';
 import { unstable_cache } from 'next/cache';
 import { loadUpdateDocumentResilient } from '@/lib/releases/resilient.mjs';
 import { loadCumulativeDownloadCount } from '@/lib/releases/download-counts.mjs';
+import { hasOwnerAccess } from '@/lib/auth/owner-session.mjs';
 import { DownloadPageView } from '@/components/download-page';
 import { isLanguage, LANGUAGE_COOKIE, type Language } from '@/lib/i18n';
 export const metadata:Metadata={title:'Download Turboism',description:'Official Turboism downloads, stable, beta and nightly channels, and client update feeds',alternates:{canonical:'/download'}};
@@ -26,9 +27,11 @@ export default async function DownloadPage({searchParams}:{searchParams:Promise<
   const stored=(await cookies()).get(LANGUAGE_COOKIE)?.value;
   const accept=(await headers()).get('accept-language')?.split(',')[0]?.toLowerCase()??'';
   const initialLocale:Language=isLanguage(stored)?stored:accept.startsWith('zh')?'zh':accept.startsWith('ja')?'ja':accept.startsWith('ko')?'ko':'en';
+  // Statistics are owner-only. Visitors never receive the numbers and never request them.
+  const showDownloadCounts=hasOwnerAccess({cookieHeader:(await headers()).get('cookie')});
   const [release, cumulative] = await Promise.all([
     getCachedRelease(channel),
-    getCachedCumulative().catch(() => null),
+    showDownloadCounts ? getCachedCumulative().catch(() => null) : Promise.resolve(null),
   ]);
-  return <DownloadPageView initial={release} initialLocale={initialLocale} initialCumulative={cumulative}/>;
+  return <DownloadPageView initial={release} initialLocale={initialLocale} initialCumulative={cumulative} showDownloadCounts={showDownloadCounts}/>;
 }
