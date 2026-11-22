@@ -202,14 +202,7 @@ try {
     if (beta.status === 'not_published') await page.locator('[data-release-status=not_published]').waitFor();
     else if (beta.status === 'unavailable') await page.locator('[data-release-status=unavailable]').waitFor();
 
-    await page.locator('[data-channel=nightly]').click();
-    await page.waitForFunction(() => document.querySelector('[aria-busy]')?.getAttribute('aria-busy') === 'false');
-    assert.equal(await page.locator('[data-channel=nightly]').getAttribute('aria-pressed'), 'true');
-    const nightly = await loadPublic('nightly');
-    if (nightly.status === 'not_published') await page.locator('[data-release-status=not_published]').waitFor();
-    else if (nightly.status === 'unavailable') await page.locator('[data-release-status=unavailable]').waitFor();
-    if (nightly.status === 'ready') assert.ok((await page.locator('main').textContent()).includes('04:20'));
-    await page.screenshot({path: `${dir}/nightly-live-${width}.png`, fullPage: true});
+    assert.equal(await page.locator('[data-channel=nightly]').count(), 0);
 
     await page.locator('[data-channel=stable]').click();
     await page.locator('article').first().waitFor();
@@ -254,11 +247,7 @@ try {
       assert.ok((await page.locator('article').first().textContent()).includes('b'.repeat(64)));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
-      await page.locator('[data-channel=nightly]').click();
-      await page.locator('article').first().waitFor();
-      assert.ok((await page.locator('main').textContent()).includes('0.67.0-0.nightly.10428'));
-      assert.equal(new URL(page.url()).searchParams.get('channel'), 'nightly');
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      assert.equal(await page.locator('[data-channel=nightly]').count(), 0);
 
       mode = 'empty';
       await page.locator('[data-channel=beta]').click();

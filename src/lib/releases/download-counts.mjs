@@ -1,5 +1,28 @@
 import { API_ORIGIN } from './client.mjs';
 
+const GITHUB_RELEASES_URL = 'https://api.github.com/repos/turboism/Turboism/releases';
+const RELEASE_PAGE_SIZE = 100;
+const MAX_RELEASE_PAGES = 10;
+const RELEASE_TIMEOUT_MS = 15000;
+const STATISTICS_CONCURRENCY = 4;
+const HTTP_NOT_FOUND = 404;
+const EMPTY_COUNT = 0;
+const FIRST_PAGE = 1;
+const JSON_ACCEPT = { Accept: 'application/json' };
+const NEXT_PAGE_LINK = /rel="next"/;
+const LEGACY_ASSET_COUNT = 4;
+const STANDARD_ASSET_COUNT = 2;
+const RELEASE_TAG_PREFIX = 'v';
+const INCOMPLETE_RELEASE_ERROR = 'Release enumeration was incomplete';
+
+function downloadAssetNames(version, legacy = false) {
+  const installer = `TurboismInstaller-${version}.exe`;
+  return legacy ? [
+    installer,
+    `TurboismInstaller-${version}.jar`, `turboism-${version}-full.zip`, `turboism-${version}-lite.zip`,
+  ] : [installer, `turboism-${version}.zip`];
+}
+
 const validVersion = version => typeof version === 'string' && version.length <= 96 &&
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.test(version);
 const count = value => value === null || (Number.isSafeInteger(value) && value >= 0);
@@ -17,14 +40,16 @@ export function validateDownloadCounts(value, version) {
   require(d.github.asOf === null || date(d.github.asOf));
   require(d.official.count === null || date(d.official.since));
   require(d.github.count === null || date(d.github.asOf));
+  const internalBaseline = d.github.internalBaseline;
+  require(internalBaseline === undefined || (internalBaseline !== null && count(internalBaseline)));
   require(d.official.dedupWindowSeconds === 1800 && date(d.asOf));
   const complete = d.official.count !== null && d.github.count !== null;
   const total = complete ? d.official.count + d.github.count : null;
   require(count(total) && d.total === total && (d.status === 'ready') === complete);
   let assets;
   if (d.assets !== undefined) {
-    require(Array.isArray(d.assets) && d.assets.length === 2);
-    const names=[`TurboismInstaller-${version}.exe`,`turboism-${version}.zip`];
+    require(Array.isArray(d.assets) && [STANDARD_ASSET_COUNT, LEGACY_ASSET_COUNT].includes(d.assets.length));
+    const names=downloadAssetNames(version, d.assets.length === LEGACY_ASSET_COUNT);
     const seen = new Set();
     assets = d.assets.map(a => {
       require(a && names.includes(a.name) && !seen.has(a.name)); seen.add(a.name);
@@ -42,10 +67,10 @@ export function validateDownloadCounts(value, version) {
   }
   return { schemaVersion: 1, status: d.status, version, tag: d.tag, unit: d.unit, total, ...(assets ? {assets} : {}),
     official: { count: d.official.count, since: d.official.since, dedupWindowSeconds: 1800 },
-    github: { count: d.github.count, asOf: d.github.asOf }, asOf: d.asOf };
+    github: { count: d.github.count, asOf: d.github.asOf, ...(internalBaseline === undefined ? {} : {internalBaseline}) }, asOf: d.asOf };
 }
 
-export async function loadDownloadCounts(version, fetcher = fetch, signal) {
+async function readDownloadCounts(version, fetcher, signal) {
   if (!validVersion(version) || signal?.aborted) return null;
   try {
     const timeout = AbortSignal.timeout(10000);
@@ -53,6 +78,7 @@ export async function loadDownloadCounts(version, fetcher = fetch, signal) {
       headers: { Accept: 'application/json' }, redirect: 'error', cache: 'no-store',
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
+    if (response.status === HTTP_NOT_FOUND) return undefined;
     if (!response.ok || !response.headers.get('content-type')?.includes('application/json') || !response.body) return null;
     const reader = response.body.getReader(); let size = 0; const chunks = [];
     try {
@@ -70,8 +96,9 @@ export async function loadDownloadCounts(version, fetcher = fetch, signal) {
   } catch { return null; }
 }
 
-const HISTORICAL_BASE = 47;
-const CHANNELS = ['stable', 'beta', 'nightly'];
+export async function loadDownloadCounts(version, fetcher = fetch, signal) {
+  return await readDownloadCounts(version, fetcher, signal) ?? null;
+}
 
 export async function loadChannelDownloadCount(channel, fetcher = fetch, signal) {
   if (signal?.aborted) return null;
@@ -96,46 +123,62 @@ export async function loadChannelDownloadCount(channel, fetcher = fetch, signal)
 export async function loadCumulativeDownloadCount(fetcher = fetch, signal) {
   if (signal?.aborted) return null;
   try {
-    const versionTotals = new Map();
-    await Promise.allSettled(CHANNELS.map(async (c) => {
-      try {
-        const timeout = AbortSignal.timeout(4000);
-        const res = await fetcher(`${API_ORIGIN}/v1/releases/${c}.json`, {
-          headers: { Accept: 'application/json' },
-          cache: 'no-store',
-          signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-        });
-        if (res.ok) {
-          const doc = await res.json();
-          const v = doc?.release?.version;
-          if (v && !versionTotals.has(v)) versionTotals.set(v, null);
-        }
-      } catch {}
-    }));
-
-    if (versionTotals.size === 0) versionTotals.set('0.67.4', null);
-
-    await Promise.allSettled([...versionTotals.keys()].map(async (v) => {
-      try {
-        const data = await loadDownloadCounts(v, fetcher, signal);
-        if (data && typeof data.total === 'number') {
-          versionTotals.set(v, data.total);
-        }
-      } catch {}
-    }));
-
-    let activeSum = 0;
-    let hasCount = false;
-    for (const count of versionTotals.values()) {
-      if (typeof count === 'number') {
-        activeSum += count;
-        hasCount = true;
+    const versions = await loadPublishedDownloadCounts(fetcher, signal);
+    const entries = [...versions.entries()];
+    let total = EMPTY_COUNT;
+    for (let offset = EMPTY_COUNT; offset < entries.length; offset += STATISTICS_CONCURRENCY) {
+      const totals = await Promise.all(entries.slice(offset, offset + STATISTICS_CONCURRENCY).map(async ([version, githubCount]) => {
+        const statistics = await readDownloadCounts(version, fetcher, signal);
+        // Untracked releases predate the official mirror and retain their GitHub counts.
+        if (statistics === undefined) return githubCount;
+        if (statistics?.total == null) return null;
+        const baseline = statistics.github.internalBaseline;
+        // Historical API snapshots retain official totals but stop refreshing GitHub counts.
+        return baseline === undefined ? statistics.total
+          : statistics.official.count + Math.max(EMPTY_COUNT, githubCount - baseline);
+      }));
+      if (signal?.aborted || totals.some(value => value === null)) return null;
+      for (const value of totals) {
+        total += value;
+        if (!count(total)) return null;
       }
     }
-
-    return hasCount ? HISTORICAL_BASE + activeSum : null;
+    return signal?.aborted ? null : total;
   } catch {
     return null;
   }
 }
 
+/** Complete enumeration prevents channel rotation from removing historical downloads. */
+async function loadPublishedDownloadCounts(fetcher, signal) {
+  const versions = new Map();
+  for (let page = FIRST_PAGE; page <= MAX_RELEASE_PAGES; page++) {
+    const timeout = AbortSignal.timeout(RELEASE_TIMEOUT_MS);
+    const response = await fetcher(`${GITHUB_RELEASES_URL}?per_page=${RELEASE_PAGE_SIZE}&page=${page}`, {
+      headers: JSON_ACCEPT, redirect: 'error', cache: 'no-store',
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+    require(response.ok && response.headers.get('content-type')?.includes('application/json'));
+    const releases = await response.json();
+    require(Array.isArray(releases) && !signal?.aborted);
+    for (const release of releases) {
+      if (release?.draft) continue;
+      const version = release?.tag_name?.slice(RELEASE_TAG_PREFIX.length);
+      if (!release?.tag_name?.startsWith(RELEASE_TAG_PREFIX) || !validVersion(version)) continue;
+      require(Array.isArray(release.assets));
+      const names = new Set([...downloadAssetNames(version), ...downloadAssetNames(version, true)]);
+      const assets = release.assets.filter(asset => names.has(asset?.name));
+      if (!assets.length) continue;
+      require(new Set(assets.map(asset => asset.name)).size === assets.length);
+      let total = EMPTY_COUNT;
+      for (const asset of assets) {
+        require(asset.download_count !== null && count(asset.download_count));
+        total += asset.download_count;
+        require(count(total));
+      }
+      versions.set(version, total);
+    }
+    if (!NEXT_PAGE_LINK.test(response.headers.get('link') ?? '')) return versions;
+  }
+  throw new Error(INCOMPLETE_RELEASE_ERROR);
+}

@@ -122,10 +122,10 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
     <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{renderHeroTitle(text.title, showDownloadCounts?cumulative:null)}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
     <div className={styles.controls}>
       <div className={styles.channels} role="group" aria-label={text.channel}>
-        {(['stable','beta','nightly'] as const).map(value => (
+        {(['stable','beta'] as const).map(value => (
           <button key={value} type="button" data-channel={value} aria-pressed={channel === value} onClick={() => void choose(value)}>
             <span>{text[value]}</span>
-            <small>{text[value === 'stable' ? 'stableHint' : value === 'beta' ? 'betaHint' : 'nightlyHint']}</small>
+            <small>{text[value === 'stable' ? 'stableHint' : 'betaHint']}</small>
           </button>
         ))}
       </div>
@@ -147,7 +147,7 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
         </div>
       )}
     </div>
-    {channel !== 'stable' && <p className={styles.warning}>{channel === 'nightly' ? text.nightlyWarning : text.betaWarning}</p>}
+    {channel !== 'stable' && <p className={styles.warning}>{text.betaWarning}</p>}
     <div aria-busy={busy} aria-live="polite" className={styles.results}>
       {busy ? <div className={styles.state}><span className={styles.loader} aria-hidden="true"/><h2>{text.loading}</h2></div> : release ? <>
         <div className={styles.contentGrid}>

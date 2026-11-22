@@ -8,7 +8,7 @@ export interface DownloadCounts {
   total: number | null;
   assets?: FileDownloadCount[];
   official: { count: number | null; since: string | null; dedupWindowSeconds: 1800 };
-  github: { count: number | null; asOf: string | null };
+  github: { count: number | null; asOf: string | null; internalBaseline?: number };
   asOf: string;
 }
 export function validateDownloadCounts(value: unknown, version: string): DownloadCounts;

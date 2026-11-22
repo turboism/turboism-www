@@ -65,6 +65,7 @@ try{
     const version=new URL(route.request().url()).pathname.split('/').pop().slice(0,-5);
     if(mode==='race'&&version===versions.beta)await new Promise(r=>setTimeout(r,800));
     let body=stats(version,version===versions.nightly?9:1234);
+    if(mode==='race'&&version===versions.beta)body=stats(version,567);
     if(mode==='zero')body=stats(version,0);
     if(mode==='partial')body={...body,status:'partial',total:null,github:{count:null,asOf:null}};
     if(mode==='wrong')body=stats('99.99.99');
@@ -131,9 +132,9 @@ try{
   }
   if(!live){
    await page.route(api+'/v1/releases/*.json',async route=>{const c=new URL(route.request().url()).pathname.split('/').pop().slice(0,-5);await route.fulfill({headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*'},body:JSON.stringify(release(c))});});
-   for(const channel of ['beta','nightly','stable']){
+   for(const channel of ['beta','stable']){
     await page.locator(`[data-channel=${channel}]`).click();await page.waitForFunction(v=>document.querySelector('[data-download-count]')?.getAttribute('data-count-version')===v,versions[channel]);
-    await page.waitForFunction(n=>document.querySelector('[data-count-total]')?.textContent.includes(n),channel==='nightly'?'9':'1,234');
+    await page.waitForFunction(n=>document.querySelector('[data-count-total]')?.textContent.includes(n),'1,234');
    }
    for(const state of ['zero','partial','wrong','error']){
     mode=state;await page.locator('[data-channel=stable]').click();await page.locator('article').first().waitFor();
@@ -141,9 +142,9 @@ try{
     assert.equal(await page.locator('article').count(),1);
    }
    mode='race';await page.locator('[data-channel=beta]').click();await page.waitForFunction(v=>document.querySelector('[data-count-version]')?.getAttribute('data-count-version')===v,versions.beta);
-   await page.locator('[data-channel=nightly]').click();await page.waitForFunction(v=>document.querySelector('[data-count-version]')?.getAttribute('data-count-version')===v,versions.nightly);await page.waitForTimeout(1000);
-   assert.ok(!(await page.locator('[data-count-total]').textContent()).includes('1,234'));
-   report.push({test:'three-channels-zero-partial-error-race',width,passed:true});
+   await page.locator('[data-channel=stable]').click();await page.waitForFunction(v=>document.querySelector('[data-count-version]')?.getAttribute('data-count-version')===v,versions.stable);await page.waitForTimeout(1000);
+   assert.ok((await page.locator('[data-count-total]').textContent()).includes('1,234'));
+   report.push({test:'two-channels-zero-partial-error-race',width,passed:true});
   }
   assert.deepEqual(errors,[]);
   assert.deepEqual(binaryRequests,[],'Reading statistics must not initiate full or counted downloads');

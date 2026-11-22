@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateUpdateDocument,loadUpdateDocument} from '../../src/lib/releases/client.mjs';
+import {readFileSync} from 'node:fs';
+
+test('download page exposes stable and beta and resolves old nightly URLs to stable', () => {
+ const page = readFileSync(new URL('../../src/components/download-page.tsx', import.meta.url), 'utf8');
+ const route = readFileSync(new URL('../../src/app/download/page.tsx', import.meta.url), 'utf8');
+ assert.match(page, /\(\['stable','beta'\] as const\)\.map/);
+ assert.doesNotMatch(page, /text\.nightly(?:Warning|Hint)/);
+ assert.match(route, /const channel=requested\s*===\s*'beta'\s*\?\s*requested\s*:\s*'stable'/);
+ assert.doesNotMatch(route, /nightly/);
+});
 function fixture(channel='nightly'){
  const version=channel==='nightly'?'1.2.4-0.nightly.42':channel==='beta'?'1.2.4-beta.2':'1.2.4',tag='v'+version;
  const root=`https://github.com/turboism/Turboism/releases/download/${tag}/`;

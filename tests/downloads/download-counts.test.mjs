@@ -19,6 +19,19 @@ test('statistics bind to the exact version and validate totals, dates and source
     const s = sample(); mutate(s); assert.throws(() => validateDownloadCounts(s, '1.2.3'));
   }
 });
+test('historical four-file statistics retain authoritative source totals', async () => {
+  const { validateDownloadCounts, loadCumulativeDownloadCount } = await implementation();
+  const historical = sample();
+  historical.assets = ['TurboismInstaller-1.2.3.exe', 'TurboismInstaller-1.2.3.jar', 'turboism-1.2.3-full.zip', 'turboism-1.2.3-lite.zip'].map((name, index) => ({
+    name, key: `files/${'a'.repeat(64)}/${name}`, sha256: 'a'.repeat(64),
+    official: index === 0 ? historical.official.count : 0,
+    github: index === 0 ? historical.github.count : 0,
+    total: index === 0 ? historical.total : 0,
+  }));
+  assert.equal(validateDownloadCounts(historical, historical.version).total, historical.total);
+  assert.equal(await loadCumulativeDownloadCount(async url => url.startsWith(releasesUrl)
+    ? Response.json([historicalRelease(historical.version)]) : Response.json(historical)), historical.total);
+});
 test('real zero is not missing; partial or failed totals remain unknown', async () => {
   const { validateDownloadCounts } = await implementation();
   const zero = sample();zero.total=0;zero.official.count=0;zero.github.count=0;
@@ -56,4 +69,66 @@ test('loadChannelDownloadCount fetches release for the channel and resolves its 
   };
   const count = await loadChannelDownloadCount('beta', fetcher);
   assert.equal(count, 1234);
+});
+
+const releasesUrl = 'https://api.github.com/repos/turboism/Turboism/releases?per_page=100&page=';
+const historicalRelease = (version, downloads = 7) => ({
+  tag_name: `v${version}`, draft: false,
+  assets: [
+    { name: `TurboismInstaller-${version}.exe`, download_count: downloads },
+    { name: `TurboismInstaller-${version}.exe.sha256`, download_count: 999 },
+    { name: `turboism-sdk-${version}.jar`, download_count: 999 },
+  ],
+});
+
+test('cumulative downloads include paginated historical and nightly releases once without a fixed base', async () => {
+  const { loadCumulativeDownloadCount } = await implementation();
+  const current = historicalRelease('1.2.3');
+  const historical = historicalRelease('0.44.0');
+  historical.assets.push({ name: 'turboism-0.44.0-full.zip', download_count: 3 });
+  const nightly = historicalRelease('1.3.0-0.nightly.1');
+  const calls = [];
+  const fetcher = async url => {
+    calls.push(url);
+    if (url === releasesUrl + 1) return Response.json([current, historical], {
+      headers: { Link: `<${releasesUrl}2>; rel="next"` },
+    });
+    if (url === releasesUrl + 2) return Response.json([historical, nightly, { ...historicalRelease('9.0.0'), draft: true }]);
+    if (url.endsWith('/1.2.3.json')) return Response.json(sample());
+    return new Response(null, { status: 404 });
+  };
+  assert.equal(await loadCumulativeDownloadCount(fetcher), 1251);
+  assert.equal(calls.filter(url => url.endsWith('/0.44.0.json')).length, 1);
+  assert.ok(!calls.some(url => url.includes('/v1/releases/')));
+});
+
+test('cumulative downloads preserve zero and reject incomplete or malformed statistics', async () => {
+  const { loadCumulativeDownloadCount } = await implementation();
+  const listing = [historicalRelease('1.2.3', 0)];
+  const missing = () => new Response(null, { status: 404 });
+  assert.equal(await loadCumulativeDownloadCount(async url => url.startsWith(releasesUrl) ? Response.json(listing) : missing()), 0);
+  for (const failure of [
+    () => new Response(null, { status: 503 }),
+    () => Response.json({ ...sample(), status: 'partial', total: null, github: { count: null, asOf: null } }),
+    () => Response.json({ ...sample(), total: -1 }),
+  ]) {
+    assert.equal(await loadCumulativeDownloadCount(async url => url.startsWith(releasesUrl) ? Response.json(listing) : failure()), null);
+  }
+  assert.equal(await loadCumulativeDownloadCount(async () => Response.json({ message: 'Rate limited' })), null);
+  const controller = new AbortController();
+  assert.equal(await loadCumulativeDownloadCount(async () => {
+    controller.abort();
+    return Response.json(listing);
+  }, controller.signal), null);
+});
+
+test('cumulative downloads refresh historical GitHub counts and preserve the internal baseline', async () => {
+  const { loadCumulativeDownloadCount } = await implementation();
+  const statistics = sample();
+  statistics.github.internalBaseline = 100;
+  const fetcher = async url => url.startsWith(releasesUrl)
+    ? Response.json([historicalRelease(statistics.version, 2000)]) : Response.json(statistics);
+  assert.equal(await loadCumulativeDownloadCount(fetcher), 2100);
+  statistics.github.internalBaseline = -1;
+  assert.equal(await loadCumulativeDownloadCount(fetcher), null);
 });
