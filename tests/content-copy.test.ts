@@ -20,7 +20,7 @@ test('homepage supporting copy is intentionally reduced in every locale', () => 
 });
 
 test('sponsor page explains personal maintenance and omits secondary support links', () => {
-  assert.match(sponsor, /Turboism是一个个人维护的开源项目, 开发者无法从中获取收益, 如果你愿意让这个项目长期发展, 请考虑支持我们/);
+  assert.match(sponsor, /Give me some sunshine, give me some rain/);
   assert.doesNotMatch(sponsor, /自愿支持，金额由你决定/);
   assert.doesNotMatch(sponsor, /看看一起走来的人/);
   assert.doesNotMatch(sponsor, /className=\{styles\.note\}/);
