@@ -20,7 +20,8 @@ test('homepage supporting copy is intentionally reduced in every locale', () => 
 });
 
 test('sponsor page explains personal maintenance and omits secondary support links', () => {
-  assert.match(sponsor, /Give me some sunshine, give me some rain/);
+  assert.match(sponsor, /And I do appreciate you being round\./);
+  assert.doesNotMatch(sponsor, /MADE POSSIBLE BY YOU|여러분 덕분에 가능합니다|eyebrow/);
   assert.doesNotMatch(sponsor, /自愿支持，金额由你决定/);
   assert.doesNotMatch(sponsor, /看看一起走来的人/);
   assert.doesNotMatch(sponsor, /className=\{styles\.note\}/);
@@ -32,9 +33,11 @@ const sponsorMatch = sponsor.match(/const copy = (\{[\s\S]*?\n\});/);
 assert.ok(sponsorMatch, 'Sponsor localization data must be present');
 const sponsorCopy = JSON.parse(JSON.stringify(runInNewContext(`(${sponsorMatch[1]})`, {}, {timeout: 1000})));
 for (const language of ['zh', 'en', 'ja', 'ko']) {
-  test(`${language} sponsor page removes only the introductory tagline`, () => {
+  test(`${language} sponsor page removes only the introductory tagline and eyebrow`, () => {
     assert.equal(sponsorCopy[language].lead, undefined);
-    for (const key of ['eyebrow', 'first', 'mark', 'body', 'button', 'unifans', 'githubStar', 'other', 'contribute', 'github', 'footer']) {
+    assert.equal(sponsorCopy[language].eyebrow, undefined);
+    assert.equal(sponsorCopy[language].mark, 'Help!');
+    for (const key of ['mark', 'body', 'button', 'unifans', 'githubStar', 'other', 'contribute', 'github', 'footer']) {
       assert.ok(sponsorCopy[language][key].trim(), `${language} ${key} must be retained`);
     }
   });

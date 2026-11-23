@@ -36,13 +36,6 @@
   text-align: center;
 }
 
-.eyebrow {
-  color: var(--tb-violet);
-  letter-spacing: .2em;
-  font-size: 10px;
-  margin: 0 0 clamp(8px, 1.5vh, 18px);
-}
-
 .hero h1 {
   font: 400 clamp(42px, 5.5vw, 76px)/1.2 var(--tb-display);
   letter-spacing: -.04em;
@@ -203,9 +196,6 @@
 @media (max-height: 700px) {
   .hero h1 {
     font-size: clamp(28px, 5.2vh, 46px);
-    margin-bottom: 6px;
-  }
-  .eyebrow {
     margin-bottom: 6px;
   }
   .body {

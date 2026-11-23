@@ -27,12 +27,13 @@ try {
     await page.waitForFunction(value => document.documentElement.lang === value, locale === 'zh' ? 'zh-CN' : locale);
     const hero = page.locator('section[aria-labelledby="sponsor-title"]');
     assert.equal(await hero.locator('a[href="/thanks"]').count(), 0);
-    assert.equal(await hero.locator('p').count(), 2, 'Eyebrow and explanation only; no tagline paragraph');
+    assert.equal(await hero.locator('p').count(), 1, 'Explanation only; no eyebrow or tagline paragraph');
     assert.equal(await hero.getByText(removedSponsorLeads[locale], { exact: true }).count(), 0);
     assert.ok((await hero.locator('h1 + p').innerText()).trim(), 'The explanation must immediately follow the title');
+    assert.equal(await hero.locator('h1').innerText(), 'Help!');
     assert.equal(await hero.locator('a[href="https://ifdian.net/a/raintrap341"]').count(), 1);
     assert.equal(await hero.locator('a[href="https://app.unifans.io/c/raintrap341"]').count(), 1);
-    assert.ok((await hero.innerText()).includes('Give me some sunshine, give me some rain'));
+    assert.ok((await hero.innerText()).includes('And I do appreciate you being round.'));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.screenshot({ path: `artifacts/qq-explicit/sponsor-${locale}-${width}.png`, fullPage: true });
     assert.deepEqual(errors, []); report.push({ width, locale, homepageCopy: true, sponsorCopy: true }); await context.close();
