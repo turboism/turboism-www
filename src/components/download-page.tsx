@@ -13,6 +13,9 @@ import { DownloadCount } from './download-counts';
 import { useDownloadCounts } from './use-download-counts';
 import { DEFAULT_COMPATIBILITY_URL, selectReleaseCompatibility, selectReleaseNotes } from '@/lib/releases/release-details.mjs';
 import { loadCumulativeDownloadCount } from '@/lib/releases/download-counts.mjs';
+import { applyTiltVariables, resetTiltVariables } from '@/lib/tilt-3d';
+
+const DOWNLOAD_CARD_MAX_TILT_DEG = 3;
 
 export function DownloadPageView({ initial, initialLocale, initialCumulative, showDownloadCounts = false }: { initial: UpdateDocument; initialLocale: Language; initialCumulative?: number | null; showDownloadCounts?: boolean }) {
   const [lang, setLang] = useState(initialLocale), [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
@@ -363,7 +366,10 @@ function AssetCard({
       data-asset-key={asset.key}
       data-asset-sha256={asset.sha256}
       className={`${styles.card} ${showRecommended ? styles.featured : ''}`}
+      onPointerMove={(event) => applyTiltVariables(event.currentTarget, event, DOWNLOAD_CARD_MAX_TILT_DEG)}
+      onPointerLeave={(event) => resetTiltVariables(event.currentTarget)}
     >
+      <span className={styles.cardSheen} aria-hidden="true" />
       <div className={styles.cardTop}>
         <span className={styles.fileType}>{fileType}</span>
         {showRecommended && <span className={styles.recommended}>{text.recommended}</span>}

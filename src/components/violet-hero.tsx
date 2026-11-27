@@ -2,6 +2,11 @@
 import Link from 'next/link';
 import type { CSSProperties, PointerEvent, KeyboardEvent } from 'react';
 import type { BrandLocale } from '@/brand/shell';
+import {
+  ACTION_BUTTON_MAX_TILT_DEG,
+  applyTiltVariables,
+  resetTiltVariables,
+} from '@/lib/tilt-3d';
 export const capabilities = {
   ko: [
     '파라미터 일괄 전송',
@@ -145,7 +150,32 @@ export function VioletHero({ lang }: { lang: BrandLocale }) {
     <div className="vh-copy"><p className="vh-eyebrow">LESS ROUTINE, MORE CREATION</p>
       <h1 id="violet-heading">{text.title[0]}<em>{text.title[1]}</em>{text.title[2]}</h1>
       <p className="vh-description">{text.description}</p>
-      <div className="vh-actions"><Link className="vh-secondary vh-about" href="/about">{text.about}</Link><Link className="vh-primary" href="/download">{text.download}<span aria-hidden="true">↓</span></Link><Link className="vh-secondary" href="/features">{text.features}</Link></div>
+      <div className="vh-actions">
+        <Link
+          className="vh-secondary vh-about"
+          href="/about"
+          onPointerMove={(event) => applyTiltVariables(event.currentTarget, event, ACTION_BUTTON_MAX_TILT_DEG)}
+          onPointerLeave={(event) => resetTiltVariables(event.currentTarget)}
+        >
+          {text.about}
+        </Link>
+        <Link
+          className="vh-primary"
+          href="/download"
+          onPointerMove={(event) => applyTiltVariables(event.currentTarget, event, ACTION_BUTTON_MAX_TILT_DEG)}
+          onPointerLeave={(event) => resetTiltVariables(event.currentTarget)}
+        >
+          {text.download}<span aria-hidden="true">↓</span>
+        </Link>
+        <Link
+          className="vh-secondary"
+          href="/features"
+          onPointerMove={(event) => applyTiltVariables(event.currentTarget, event, ACTION_BUTTON_MAX_TILT_DEG)}
+          onPointerLeave={(event) => resetTiltVariables(event.currentTarget)}
+        >
+          {text.features}
+        </Link>
+      </div>
       <p className="vh-compat">{text.supportBefore}<span className="vh-support">Cubism Editor</span>{text.supportAfter} · <a href="https://turboism.dev/docs/use/compatibility">{text.compatibility}</a></p>
     </div>
     <p className="vh-sr" id="capability-help">{text.help}</p>
