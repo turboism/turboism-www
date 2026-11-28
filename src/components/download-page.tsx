@@ -20,6 +20,7 @@ const DOWNLOAD_CARD_MAX_TILT_DEG = 3;
 export function DownloadPageView({ initial, initialLocale, initialCumulative, showDownloadCounts = false }: { initial: UpdateDocument; initialLocale: Language; initialCumulative?: number | null; showDownloadCounts?: boolean }) {
   const [lang, setLang] = useState(initialLocale), [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
   const [data, setData] = useState<UpdateDocument>(initial), [busy, setBusy] = useState(false);
+  const [switchDirection, setSwitchDirection] = useState<'forward' | 'backward' | null>(null);
   const [cumulative, setCumulative] = useState<number | null>(initialCumulative ?? null);
   const [maxCollapsedHeight, setMaxCollapsedHeight] = useState<number | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -44,6 +45,7 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
   useEffect(() => { document.documentElement.lang=lang==='zh'?'zh-CN':lang; }, [lang]);
   function changeLanguage(next:Language) { setLang(next); persistLanguage(next); }
   async function choose(next:ReleaseChannel, updateHistory=true) {
+    setSwitchDirection(next === channel ? null : next === 'beta' ? 'forward' : 'backward');
     setIsExpanded(false);
     pending.current?.abort(); const controller = new AbortController(); pending.current = controller;
     const request = ++sequence.current;
@@ -124,7 +126,8 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
   return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
     <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{renderHeroTitle(text.title, showDownloadCounts?cumulative:null)}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
     <div className={styles.controls}>
-      <div className={styles.channels} role="group" aria-label={text.channel}>
+      <div className={styles.channels} data-active-channel={channel} role="group" aria-label={text.channel}>
+        <span className={styles.channelIndicator} aria-hidden="true" />
         {(['stable','beta'] as const).map(value => (
           <button key={value} type="button" data-channel={value} aria-pressed={channel === value} onClick={() => void choose(value)}>
             <span>{text[value]}</span>
@@ -133,11 +136,11 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
         ))}
       </div>
       {release && (
-        <div className={styles.metaRow}>
+        <div key={`${release.channel}-${release.version}`} className={styles.metaRow} data-switch-dir={switchDirection ?? undefined}>
           <div className={styles.releaseMeta}>
             <strong>{text.version} {release.version}</strong>
             {release.buildNumber !== null && <span>Build {release.buildNumber}</span>}
-            <span>{text.published} {new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : lang, {dateStyle: 'medium', timeZone: 'UTC'}).format(new Date(release.publishedAt))} UTC</span>
+            <span>{new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : lang, {dateStyle: 'medium', timeZone: 'UTC'}).format(new Date(release.publishedAt))} UTC</span>
             <a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">
               {text.revision} <code>{release.sourceRevision.slice(0, 8)}</code> ↗
             </a>
@@ -153,7 +156,7 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
     {channel !== 'stable' && <p className={styles.warning}>{text.betaWarning}</p>}
     <div aria-busy={busy} aria-live="polite" className={styles.results}>
       {busy ? <div className={styles.state}><span className={styles.loader} aria-hidden="true"/><h2>{text.loading}</h2></div> : release ? <>
-        <div className={styles.contentGrid}>
+        <div key={`${release.channel}-${release.version}`} className={styles.contentGrid} data-switch-dir={switchDirection ?? undefined}>
           <div ref={downloadColRef} className={styles.downloadCol}>
             <div className={styles.variantsContainer}>
               {installerAsset && (
@@ -194,14 +197,13 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
             >
               <div className={styles.notesHeader}>
                 <h2>{text.notes}</h2>
-                <div className={styles.notesLinks}>
-                  {release.notesCompareUrl && (
+                {release.notesCompareUrl && (
+                  <div className={styles.notesLinks}>
                     <a data-notes-compare href={release.notesCompareUrl} target="_blank" rel="noopener noreferrer">
                       {lang==='zh'?'完整变更':lang==='ja'?'すべての変更':lang==='ko'?'전체 변경 사항':'Full changes'} ↗
                     </a>
-                  )}
-                  <a href={release.changelogUrl} target="_blank" rel="noopener noreferrer">{release.tag} ↗</a>
-                </div>
+                  </div>
+                )}
               </div>
               <div ref={notesContentRef} className={styles.notesBody}>
                 {notes?.fallback && (
@@ -247,7 +249,7 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
             </section>
           </div>
         </div>
-      </> : <section className={styles.state} data-release-status={data.status} data-release-error={data.status==='unavailable'?data.error.code:undefined}>
+      </> : <section key={`${channel}-${data.status}`} className={styles.state} data-switch-dir={switchDirection ?? undefined} data-release-status={data.status} data-release-error={data.status==='unavailable'?data.error.code:undefined}>
         {data.status !== 'unavailable' && <p className={styles.stateLabel}>{text[channel]}</p>}
         <h2>{data.status==='not_published'?text.empty:text.unavailable}</h2>
         <p>{data.status==='not_published'?text.emptyText:unavailableMessage(text,data.status==='unavailable'?data.error.code:'')}</p>
@@ -266,14 +268,16 @@ function renderHeroTitle(title: string, count: number | null) {
   return (
     <>
       {parts[0]}
-      <span>Turbo</span>
-      <span className={styles.heroIsm}>
-        ism
-        {count != null && (
-          <span className={styles.heroBackdropCount} aria-hidden="true">
-            {count}
-          </span>
-        )}
+      <span className={styles.heroBrand}>
+        <span>Turbo</span>
+        <span className={styles.heroIsm}>
+          ism
+          {count != null && (
+            <span className={styles.heroBackdropCount} aria-hidden="true">
+              {count}
+            </span>
+          )}
+        </span>
       </span>
       {parts.slice(1).join('Turboism')}
     </>
@@ -309,20 +313,22 @@ function PortableDownloadSection({
       data-asset-key={asset.key}
       data-asset-sha256={asset.sha256}
     >
-      <div className={styles.portableRow}>
-        <a
-          className={styles.portableLink}
-          href={primaryHref}
-          aria-label={`${text.download} ${asset.name}`}
-          data-auto-source={useEdge ? 'edge' : 'official'}
-        >
-          {text.portable}
-        </a>
-        <span className={styles.portableMeta}>
-          {formatArtifactSize(asset.size)}
-        </span>
+      <div className={styles.portableStub}>
+        <div className={styles.portableRow}>
+          <a
+            className={styles.portableLink}
+            href={primaryHref}
+            aria-label={`${text.download} ${asset.name}`}
+            data-auto-source={useEdge ? 'edge' : 'official'}
+          >
+            {text.portable}
+          </a>
+          <span className={styles.portableMeta}>
+            {formatArtifactSize(asset.size)}
+          </span>
+        </div>
+        <span hidden aria-hidden="true">{asset.sha256} {text.portableHint}</span>
       </div>
-      <span hidden aria-hidden="true">{asset.sha256} {text.portableHint}</span>
     </div>
   );
 }
@@ -369,6 +375,7 @@ function AssetCard({
       onPointerMove={(event) => applyTiltVariables(event.currentTarget, event, DOWNLOAD_CARD_MAX_TILT_DEG)}
       onPointerLeave={(event) => resetTiltVariables(event.currentTarget)}
     >
+      <span className={styles.washiTape} aria-hidden="true" />
       <span className={styles.cardSheen} aria-hidden="true" />
       <div className={styles.cardTop}>
         <span className={styles.fileType}>{fileType}</span>
