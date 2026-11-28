@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore, type CSSProperties } from 'react';
-import { Coffee, Sparkles, Star, Users } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { DEFAULT_LANGUAGE, type Language, persistLanguage, readStoredLanguage } from '@/lib/i18n';
@@ -21,21 +21,17 @@ const SPONSOR_URLS = {
 
 type PlatformId = 'afdian' | 'kofi' | 'unifans';
 
-const TICKET_BRAND_STAMP = 'TURBOISM';
-const TICKET_EDITION_YEAR = '2026';
-
 interface PlatformMeta {
   readonly id: PlatformId;
   readonly index: string;
-  readonly serial: string;
+  readonly watermark: string;
   readonly href: string;
-  readonly icon: typeof Sparkles;
 }
 
 const SPONSOR_PLATFORMS: readonly PlatformMeta[] = [
-  { id: 'afdian', index: '01', serial: 'TB-2601', href: SPONSOR_URLS.afdian, icon: Sparkles },
-  { id: 'kofi', index: '02', serial: 'TB-2602', href: SPONSOR_URLS.kofi, icon: Coffee },
-  { id: 'unifans', index: '03', serial: 'TB-2603', href: SPONSOR_URLS.unifans, icon: Users },
+  { id: 'afdian', index: '01', watermark: 'AFDIAN', href: SPONSOR_URLS.afdian },
+  { id: 'kofi', index: '02', watermark: 'KO-FI', href: SPONSOR_URLS.kofi },
+  { id: 'unifans', index: '03', watermark: 'UNIFANS', href: SPONSOR_URLS.unifans },
 ];
 
 const copy = {
@@ -183,7 +179,6 @@ export function SponsorPage() {
               >
                 <Star size={15} strokeWidth={1.85} aria-hidden="true" />
                 <span>{text.githubStar}</span>
-                <span className={styles.inlineArrow} aria-hidden="true">↗</span>
               </a>
             </section>
           </div>
@@ -191,7 +186,6 @@ export function SponsorPage() {
           <div className={styles.deck}>
             <ul className={styles.platformList}>
               {SPONSOR_PLATFORMS.map((platform, idx) => {
-                const Icon = platform.icon;
                 const label = text.platforms[platform.id];
                 const itemStyle = { '--float-index': idx } as CSSProperties;
                 return (
@@ -211,33 +205,27 @@ export function SponsorPage() {
                         <span className={styles.cardArtFog} aria-hidden="true" />
                         <span className={styles.cardArt} aria-hidden="true" />
                         <span className={styles.cardFogVeil} aria-hidden="true" />
+                        <span className={styles.cardDotGrid} aria-hidden="true" />
                         <span className={styles.cardHolo} aria-hidden="true" />
                         <span className={styles.cardSparkle} aria-hidden="true" />
                         <span className={styles.cardSheen} aria-hidden="true" />
                         <span className={styles.cardInnerFrame} aria-hidden="true" />
+                        <span className={styles.cardAccentBar} aria-hidden="true" />
                         <span className={styles.ticketStub} aria-hidden="true">
-                          <span className={styles.stubStamp}>{TICKET_BRAND_STAMP}</span>
                           <span className={styles.cardIndex}>{platform.index}</span>
                           <span className={styles.stubBarcode} />
-                          <span className={styles.stubSerial}>{platform.serial}</span>
                         </span>
                         <span className={styles.ticketDivider} aria-hidden="true" />
                         <span className={styles.ticketBody}>
-                          <span className={styles.cardIcon} aria-hidden="true">
-                            <Icon size={17} strokeWidth={1.8} />
+                          <span className={styles.cardWatermark} aria-hidden="true">
+                            {platform.watermark}
                           </span>
                           <span className={styles.cardText}>
-                            <span className={styles.cardMetaRow} aria-hidden="true">
-                              <span className={styles.editionDot} />
-                              <span className={styles.editionCode}>
-                                {platform.serial} · {TICKET_EDITION_YEAR}
-                              </span>
+                            <span className={styles.cardTitleRow}>
+                              <span className={styles.cardSlashMark} aria-hidden="true" />
+                              <span className={styles.cardTitle}>{label.name}</span>
                             </span>
-                            <span className={styles.cardTitle}>{label.name}</span>
                             <span className={styles.cardHint}>{label.hint}</span>
-                          </span>
-                          <span className={styles.cardArrowWrap} aria-hidden="true">
-                            <span className={styles.cardArrow}>↗</span>
                           </span>
                         </span>
                       </span>
