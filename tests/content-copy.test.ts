@@ -37,17 +37,20 @@ for (const language of ['zh', 'en', 'ja', 'ko']) {
     assert.equal(sponsorCopy[language].lead, undefined);
     assert.equal(sponsorCopy[language].eyebrow, undefined);
     assert.equal(sponsorCopy[language].mark, 'Help!');
-    for (const key of ['mark', 'body', 'button', 'kofi', 'unifans', 'githubStar', 'other', 'contribute', 'github', 'footer']) {
+    for (const key of ['mark', 'body', 'button', 'kofi', 'unifans', 'githubStar', 'other', 'contribute']) {
       assert.ok(sponsorCopy[language][key].trim(), `${language} ${key} must be retained`);
     }
+    assert.equal(sponsorCopy[language].github, undefined);
+    assert.equal(sponsorCopy[language].footer, undefined);
     for (const platform of ['afdian', 'kofi', 'unifans']) {
       assert.ok(sponsorCopy[language].platforms[platform].name.trim(), `${language} ${platform} name must be retained`);
       assert.ok(sponsorCopy[language].platforms[platform].hint.trim(), `${language} ${platform} hint must be retained`);
     }
   });
 }
-test('sponsor page omits the tagline paragraph but retains support destinations', () => {
+test('sponsor page omits the tagline paragraph and retired copy while retaining support destinations', () => {
   assert.doesNotMatch(sponsor, /text\.lead|styles\.lead/);
+  assert.doesNotMatch(sponsor, /同样珍贵|前往 GitHub|感谢你，让更多可能慢慢发生/);
   assert.match(sponsor, /<p className=\{styles\.body\}>\{text\.body\}<\/p>/);
   assert.match(sponsor, /https:\/\/ifdian\.net\/a\/raintrap341/);
   assert.match(sponsor, /https:\/\/ko-fi\.com\/raintrap341/);

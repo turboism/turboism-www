@@ -17,7 +17,7 @@ test('sponsor copy explains personal maintenance and removes the optional note a
   assert.doesNotMatch(sponsor, /MADE POSSIBLE BY YOU|여러분 덕분에 가능합니다|eyebrow/);
   assert.doesNotMatch(sponsor, /让创作|Keep .*creating|創作を|창작을/);
   assert.doesNotMatch(sponsor, /每一份支持，都让这个项目多一点继续打磨的空间|自愿支持，金额由你决定|看看一起走来的人/);
-  assert.doesNotMatch(sponsor, /text\.note|text\.thanks|href="\/thanks"/);
+  assert.doesNotMatch(sponsor, /text\.note|text\.thanks|href="\/thanks"|同样珍贵|前往 GitHub|感谢你，让更多可能慢慢发生/);
   assert.match(sponsor, /https:\/\/ifdian\.net\/a\/raintrap341/);
   assert.match(sponsor, /https:\/\/ko-fi\.com\/raintrap341/);
   assert.match(sponsor, /https:\/\/app\.unifans\.io\/c\/raintrap341/);

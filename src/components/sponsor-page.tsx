@@ -21,17 +21,21 @@ const SPONSOR_URLS = {
 
 type PlatformId = 'afdian' | 'kofi' | 'unifans';
 
+const TICKET_BRAND_STAMP = 'TURBOISM';
+const TICKET_EDITION_YEAR = '2026';
+
 interface PlatformMeta {
   readonly id: PlatformId;
   readonly index: string;
+  readonly serial: string;
   readonly href: string;
   readonly icon: typeof Sparkles;
 }
 
 const SPONSOR_PLATFORMS: readonly PlatformMeta[] = [
-  { id: 'afdian', index: '01', href: SPONSOR_URLS.afdian, icon: Sparkles },
-  { id: 'kofi', index: '02', href: SPONSOR_URLS.kofi, icon: Coffee },
-  { id: 'unifans', index: '03', href: SPONSOR_URLS.unifans, icon: Users },
+  { id: 'afdian', index: '01', serial: 'TB-2601', href: SPONSOR_URLS.afdian, icon: Sparkles },
+  { id: 'kofi', index: '02', serial: 'TB-2602', href: SPONSOR_URLS.kofi, icon: Coffee },
+  { id: 'unifans', index: '03', serial: 'TB-2603', href: SPONSOR_URLS.unifans, icon: Users },
 ];
 
 const copy = {
@@ -50,9 +54,7 @@ const copy = {
       unifans: { name: 'Unifans', hint: '멤버십 · 일회성 후원' },
     },
     other: '다양한 방법으로 함께할 수 있어요',
-    contribute: '문제를 알려 주거나 아이디어를 나누고 코드를 기여하는 것도 소중한 도움입니다',
-    github: 'GitHub 방문',
-    footer: '더 많은 가능성을 만들어 주셔서 감사합니다',
+    contribute: '문제 제보, 아이디어 공유, 코드 기여',
   },
   zh: {
     first: '',
@@ -69,9 +71,7 @@ const copy = {
       unifans: { name: '引力圈', hint: '订阅 · 单次赞助' },
     },
     other: '不止一种支持方式',
-    contribute: '报告问题、分享想法，或贡献代码，同样珍贵',
-    github: '前往 GitHub',
-    footer: '感谢你，让更多可能慢慢发生',
+    contribute: '报告问题、分享想法，或贡献代码',
   },
   en: {
     first: '',
@@ -88,9 +88,7 @@ const copy = {
       unifans: { name: 'Unifans', hint: 'Memberships · Tips' },
     },
     other: 'More than one way to help',
-    contribute: 'Report a bug, share an idea, or contribute code. It all matters',
-    github: 'Visit GitHub',
-    footer: 'Thank you for making more possibilities possible',
+    contribute: 'Report a bug, share an idea, or contribute code',
   },
   ja: {
     first: '',
@@ -107,9 +105,7 @@ const copy = {
       unifans: { name: 'Unifans', hint: 'メンバーシップ · 単発支援' },
     },
     other: '支援のかたちは、ひとつではありません',
-    contribute: '不具合の報告、アイデアの共有、コードの貢献も大切な支援です',
-    github: 'GitHub へ',
-    footer: '新しい可能性を支えてくれて、ありがとうございます',
+    contribute: '不具合の報告、アイデアの共有、コードの貢献',
   },
 };
 
@@ -145,7 +141,7 @@ function getPlatformAriaLabel(
 
 /**
  * Renders the single-viewport sponsorship page with a two-column editorial
- * layout and a 3D interactive sponsorship platform list.
+ * layout and holographic 3D ticket-stub sponsorship cards.
  */
 export function SponsorPage() {
   const lang = useSyncExternalStore(
@@ -179,29 +175,17 @@ export function SponsorPage() {
             <section className={styles.more} aria-labelledby="other-support">
               <h2 id="other-support">{text.other}</h2>
               <p>{text.contribute}</p>
-              <div className={styles.communityActions}>
-                <a
-                  className={styles.secondary}
-                  href={SPONSOR_URLS.github}
-                  target={EXTERNAL_LINK_TARGET}
-                  rel={EXTERNAL_LINK_REL}
-                >
-                  <Star size={14} strokeWidth={1.8} aria-hidden="true" />
-                  <span>{text.githubStar}</span>
-                  <span className={styles.inlineArrow} aria-hidden="true">↗</span>
-                </a>
-                <a
-                  className={styles.link}
-                  href={SPONSOR_URLS.github}
-                  target={EXTERNAL_LINK_TARGET}
-                  rel={EXTERNAL_LINK_REL}
-                >
-                  {text.github} ↗
-                </a>
-              </div>
+              <a
+                className={styles.starButton}
+                href={SPONSOR_URLS.github}
+                target={EXTERNAL_LINK_TARGET}
+                rel={EXTERNAL_LINK_REL}
+              >
+                <Star size={15} strokeWidth={1.85} aria-hidden="true" />
+                <span>{text.githubStar}</span>
+                <span className={styles.inlineArrow} aria-hidden="true">↗</span>
+              </a>
             </section>
-
-            <p className={styles.closing}>{text.footer}</p>
           </div>
 
           <div className={styles.deck}>
@@ -214,6 +198,7 @@ export function SponsorPage() {
                   <li key={platform.id} className={styles.platformItem} style={itemStyle}>
                     <a
                       className={styles.card}
+                      data-platform={platform.id}
                       href={platform.href}
                       target={EXTERNAL_LINK_TARGET}
                       rel={EXTERNAL_LINK_REL}
@@ -221,19 +206,40 @@ export function SponsorPage() {
                       onPointerMove={(event) => applyTiltVariables(event.currentTarget, event)}
                       onPointerLeave={(event) => resetTiltVariables(event.currentTarget)}
                     >
-                      <span className={styles.cardSheen} aria-hidden="true" />
-                      <span className={styles.cardIndex} aria-hidden="true">
-                        {platform.index}
-                      </span>
-                      <span className={styles.cardIcon} aria-hidden="true">
-                        <Icon size={18} strokeWidth={1.75} />
-                      </span>
-                      <span className={styles.cardText}>
-                        <span className={styles.cardTitle}>{label.name}</span>
-                        <span className={styles.cardHint}>{label.hint}</span>
-                      </span>
-                      <span className={styles.cardArrow} aria-hidden="true">
-                        ↗
+                      <span className={styles.cardSurface}>
+                        <span className={styles.cardPaperGrain} aria-hidden="true" />
+                        <span className={styles.cardArtFog} aria-hidden="true" />
+                        <span className={styles.cardArt} aria-hidden="true" />
+                        <span className={styles.cardFogVeil} aria-hidden="true" />
+                        <span className={styles.cardHolo} aria-hidden="true" />
+                        <span className={styles.cardSparkle} aria-hidden="true" />
+                        <span className={styles.cardSheen} aria-hidden="true" />
+                        <span className={styles.cardInnerFrame} aria-hidden="true" />
+                        <span className={styles.ticketStub} aria-hidden="true">
+                          <span className={styles.stubStamp}>{TICKET_BRAND_STAMP}</span>
+                          <span className={styles.cardIndex}>{platform.index}</span>
+                          <span className={styles.stubBarcode} />
+                          <span className={styles.stubSerial}>{platform.serial}</span>
+                        </span>
+                        <span className={styles.ticketDivider} aria-hidden="true" />
+                        <span className={styles.ticketBody}>
+                          <span className={styles.cardIcon} aria-hidden="true">
+                            <Icon size={17} strokeWidth={1.8} />
+                          </span>
+                          <span className={styles.cardText}>
+                            <span className={styles.cardMetaRow} aria-hidden="true">
+                              <span className={styles.editionDot} />
+                              <span className={styles.editionCode}>
+                                {platform.serial} · {TICKET_EDITION_YEAR}
+                              </span>
+                            </span>
+                            <span className={styles.cardTitle}>{label.name}</span>
+                            <span className={styles.cardHint}>{label.hint}</span>
+                          </span>
+                          <span className={styles.cardArrowWrap} aria-hidden="true">
+                            <span className={styles.cardArrow}>↗</span>
+                          </span>
+                        </span>
                       </span>
                     </a>
                   </li>
