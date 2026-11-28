@@ -14,6 +14,14 @@ const videos: [string, Record<Language, string>][] = [
   ['BV1wcnN66EfM', {en:'Frame animation import', zh:'帧动画导入', ja:'フレームアニメーションのインポート', ko:'프레임 애니메이션 가져오기'}],
   ['BV1AFnN63EX3', {en:'3D model import', zh:'3D 模型导入', ja:'3D モデルのインポート', ko:'3D 모델 가져오기'}],
   ['BV11Xni6NEHn', {en:'Custom UI themes', zh:'自定义 UI 主题', ja:'カスタム UI テーマ', ko:'사용자 UI 테마'}],
+  ['BV1A4WB6kE3Z', {en:'Native Tab enhancements', zh:'原生 Tab 增强', ja:'ネイティブ Tab 強化', ko:'네이티브 Tab 강화'}],
+  ['BV1c8WB66Ehi', {en:'Batch parameter transfer', zh:'参数批量转移', ja:'パラメータの一括移行', ko:'파라미터 일괄 이동'}],
+  ['BV1r8WB6zE36', {en:'Parameter lock and sync', zh:'参数锁定与同步', ja:'パラメータのロックと同期', ko:'파라미터 잠금 및 동기화'}],
+  ['BV1A9sL6UErQ', {en:'ArtMesh mirror axis operations', zh:'图形网格镜像轴操作', ja:'アートメッシュのミラー軸操作', ko:'아트메쉬 미러 축 조작'}],
+  ['BV1CFyWziED4', {en:'Recent file preview thumbnails', zh:'最近预览缩略图', ja:'最近使ったファイルのプレビューサムネイル', ko:'최근 파일 미리보기 썸네일'}],
+  ['BV1pFyWziEZu', {en:'Texture atlas model image lock', zh:'纹理集模型图像锁定', ja:'テクスチャアトラスのモデル画像ロック', ko:'텍스처 아틀라스 모델 이미지 잠금'}],
+  ['BV1i7y2zpEDJ', {en:'Row and column deformation for warp deformers', zh:'曲面变形器行列变形', ja:'ワープデフォーマの行・列変形', ko:'워프 디포머 행·열 변형'}],
+  ['BV1tk1szSE6e', {en:'Performance optimizations', zh:'性能优化', ja:'パフォーマンス最適化', ko:'성능 최적화'}],
 ];
 const copy: Record<Language, {eyebrow:string;title:string;lead:string;play:string;channel:string;download:string}> = {
   en:{eyebrow:'FEATURES',title:'See it in action',lead:'Short demos, each under half a minute. They load only when you press play.',play:'Play',channel:'More on Bilibili',download:'Get Turboism'},
@@ -50,7 +58,7 @@ export function FeaturesPage(){
   function changeLanguage(next:Language){persistLanguage(next);window.dispatchEvent(new Event('turboism:language'));}
   return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main} lang={lang==='zh'?'zh-CN':lang}>
     <div className={styles.grid}>{videos.map(([id,t])=><VideoCard key={id} id={id} title={t[lang]} play={text.play} onPlay={()=>setActiveVideo({id, title: t[lang]})}/>)}</div>
-    <div className={styles.actions}><Link className={styles.primary} href="/download">{text.download}<span aria-hidden="true">↓</span></Link><a href="https://space.bilibili.com/4204300/lists?sid=9225838" target="_blank" rel="noopener noreferrer">{text.channel}<span aria-hidden="true">↗</span></a></div>
+    <div className={styles.actions}><Link className={styles.primary} href="/download">{text.download}<span aria-hidden="true">↓</span></Link><a href="https://space.bilibili.com/4204300/lists/9225838?type=season" target="_blank" rel="noopener noreferrer">{text.channel}<span aria-hidden="true">↗</span></a></div>
     {activeVideo && (
       <div
         className={styles.modalBackdrop}
