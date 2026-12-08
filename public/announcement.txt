@@ -1,4 +1,4 @@
-en: Turboism is in public beta. Many features are stable, but bugs may remain. If you run into a problem, please get in touch.
-zh: Turboism 正处于公开测试阶段，许多功能稳定可用，但也可能存在 Bug。如果你遇到问题，请及时联系我们。
-ja: Turboism は現在公開テスト中です。多くの機能は安定して動作しますが、不具合が残っている可能性があります。問題が発生した場合は、お早めにご連絡ください。
-ko: Turboism은 현재 공개 베타 단계입니다. 많은 기능이 안정적으로 동작하지만 버그가 있을 수 있습니다. 문제가 발생하면 바로 연락해 주세요.
+en: Due to an auto-updater version restriction, starting from 0.70.4 beta2, a fresh full-package installation is required for automatic updates to download properly.
+zh: 因自更新版本限制，自 0.70.4 beta2 需要新的完整包安装才能正常自更新下载。
+ja: 自動更新のバージョン制限により、0.70.4 beta2 以降は自動更新を正常にダウンロードするため、新しいフルパッケージの再インストールが必要です。
+ko: 자동 업데이트 버전 제한으로 인해 0.70.4 beta2부터는 자동 업데이트를 정상적으로 다운로드하려면 새 전체 패키지를 설치해야 합니다.
