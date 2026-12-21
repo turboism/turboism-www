@@ -19,6 +19,13 @@ test('statistics bind to the exact version and validate totals, dates and source
     const s = sample(); mutate(s); assert.throws(() => validateDownloadCounts(s, '1.2.3'));
   }
 });
+test('accepts the daily official deduplication window returned by the API', async () => {
+  const { validateDownloadCounts } = await implementation();
+  const daily = sample(); daily.official.dedupWindowSeconds = 86400;
+  assert.equal(validateDownloadCounts(daily, '1.2.3').official.dedupWindowSeconds, 86400);
+  const unknown = sample(); unknown.official.dedupWindowSeconds = 60;
+  assert.throws(() => validateDownloadCounts(unknown, '1.2.3'));
+});
 test('historical four-file statistics retain authoritative source totals', async () => {
   const { validateDownloadCounts, loadCumulativeDownloadCount } = await implementation();
   const historical = sample();
