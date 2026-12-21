@@ -16,6 +16,7 @@ export type LegalDocument = {
   eyebrow: string;
   title: { primary: string; accent: string };
   lead: string;
+  updated: string;
   sections: LegalSection[];
 };
 
@@ -41,7 +42,8 @@ export const legalCopy: Record<Language, LegalText> = {
     privacy: {
       eyebrow: 'LEGAL · PRIVACY POLICY',
       title: { primary: 'Privacy', accent: 'Policy' },
-      lead: 'Turboism (turboism.dev) & Turboism Plugin Directory (turboism.dev/plugins) · Last updated: December 21, 2026',
+      lead: 'Turboism (turboism.dev) & Turboism Plugin Directory (turboism.dev/plugins)',
+      updated: 'Last updated: December 21, 2026',
       sections: [
         {
           heading: '1. Information We Collect',
@@ -87,7 +89,8 @@ export const legalCopy: Record<Language, LegalText> = {
     terms: {
       eyebrow: 'LEGAL · TERMS OF SERVICE',
       title: { primary: 'Terms', accent: 'of Service' },
-      lead: 'Turboism (turboism.dev) & Turboism Plugin Directory (turboism.dev/plugins) · Last updated: December 21, 2026',
+      lead: 'Turboism (turboism.dev) & Turboism Plugin Directory (turboism.dev/plugins)',
+      updated: 'Last updated: December 21, 2026',
       sections: [
         {
           heading: '1. Scope of Service',
@@ -142,7 +145,8 @@ export const legalCopy: Record<Language, LegalText> = {
     privacy: {
       eyebrow: '法律 · 隐私权政策',
       title: { primary: '隐私权', accent: '政策' },
-      lead: 'Turboism（turboism.dev）与 Turboism 插件目录（turboism.dev/plugins） · 最后更新：2026 年 12 月 21 日',
+      lead: 'Turboism（turboism.dev）与 Turboism 插件目录（turboism.dev/plugins）',
+      updated: '最后更新：2026 年 12 月 21 日',
       sections: [
         {
           heading: '1. 我们收集的信息',
@@ -188,7 +192,8 @@ export const legalCopy: Record<Language, LegalText> = {
     terms: {
       eyebrow: '法律 · 服务条款',
       title: { primary: '服务', accent: '条款' },
-      lead: 'Turboism（turboism.dev）与 Turboism 插件目录（turboism.dev/plugins） · 最后更新：2026 年 12 月 21 日',
+      lead: 'Turboism（turboism.dev）与 Turboism 插件目录（turboism.dev/plugins）',
+      updated: '最后更新：2026 年 12 月 21 日',
       sections: [
         {
           heading: '1. 服务范围',
@@ -243,7 +248,8 @@ export const legalCopy: Record<Language, LegalText> = {
     privacy: {
       eyebrow: 'LEGAL · プライバシーポリシー',
       title: { primary: 'プライバシー', accent: 'ポリシー' },
-      lead: 'Turboism（turboism.dev）および Turboism プラグインディレクトリ（turboism.dev/plugins） · 最終更新：2026 年 12 月 21 日',
+      lead: 'Turboism（turboism.dev）および Turboism プラグインディレクトリ（turboism.dev/plugins）',
+      updated: '最終更新：2026 年 12 月 21 日',
       sections: [
         {
           heading: '1. 収集する情報',
@@ -289,7 +295,8 @@ export const legalCopy: Record<Language, LegalText> = {
     terms: {
       eyebrow: 'LEGAL · 利用規約',
       title: { primary: '利用', accent: '規約' },
-      lead: 'Turboism（turboism.dev）および Turboism プラグインディレクトリ（turboism.dev/plugins） · 最終更新：2026 年 12 月 21 日',
+      lead: 'Turboism（turboism.dev）および Turboism プラグインディレクトリ（turboism.dev/plugins）',
+      updated: '最終更新：2026 年 12 月 21 日',
       sections: [
         {
           heading: '1. サービスの範囲',
@@ -344,7 +351,8 @@ export const legalCopy: Record<Language, LegalText> = {
     privacy: {
       eyebrow: 'LEGAL · 개인정보 처리방침',
       title: { primary: '개인정보', accent: '처리방침' },
-      lead: 'Turboism(turboism.dev) 및 Turboism 플러그인 디렉터리(turboism.dev/plugins) · 최종 업데이트: 2026년 12월 21일',
+      lead: 'Turboism(turboism.dev) 및 Turboism 플러그인 디렉터리(turboism.dev/plugins)',
+      updated: '최종 업데이트: 2026년 12월 21일',
       sections: [
         {
           heading: '1. 수집하는 정보',
@@ -390,7 +398,8 @@ export const legalCopy: Record<Language, LegalText> = {
     terms: {
       eyebrow: 'LEGAL · 이용약관',
       title: { primary: '서비스', accent: '이용약관' },
-      lead: 'Turboism(turboism.dev) 및 Turboism 플러그인 디렉터리(turboism.dev/plugins) · 최종 업데이트: 2026년 12월 21일',
+      lead: 'Turboism(turboism.dev) 및 Turboism 플러그인 디렉터리(turboism.dev/plugins)',
+      updated: '최종 업데이트: 2026년 12월 21일',
       sections: [
         {
           heading: '1. 서비스 범위',

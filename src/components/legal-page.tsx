@@ -64,7 +64,7 @@ function LegalArticle({ doc, titleId }: { doc: LegalDocument; titleId: string })
           <br />
           <em>{doc.title.accent}</em>
         </h1>
-        <p className={styles.lead}>{doc.lead}</p>
+        <p className={styles.lead}>{doc.lead}<br />{doc.updated}</p>
       </section>
       {doc.sections.map((section) => (
         <section className={styles.section} key={section.heading}>
