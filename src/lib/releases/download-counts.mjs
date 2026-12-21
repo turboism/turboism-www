@@ -10,6 +10,9 @@ const EMPTY_COUNT = 0;
 const FIRST_PAGE = 1;
 const JSON_ACCEPT = { Accept: 'application/json' };
 const NEXT_PAGE_LINK = /rel="next"/;
+const LEGACY_DEDUP_WINDOW_SECONDS = 1800;
+const DAILY_DEDUP_WINDOW_SECONDS = 86400;
+const SUPPORTED_DEDUP_WINDOWS = new Set([LEGACY_DEDUP_WINDOW_SECONDS, DAILY_DEDUP_WINDOW_SECONDS]);
 const LEGACY_ASSET_COUNT = 4;
 const STANDARD_ASSET_COUNT = 2;
 const RELEASE_TAG_PREFIX = 'v';
@@ -42,7 +45,7 @@ export function validateDownloadCounts(value, version) {
   require(d.github.count === null || date(d.github.asOf));
   const internalBaseline = d.github.internalBaseline;
   require(internalBaseline === undefined || (internalBaseline !== null && count(internalBaseline)));
-  require(d.official.dedupWindowSeconds === 1800 && date(d.asOf));
+  require(SUPPORTED_DEDUP_WINDOWS.has(d.official.dedupWindowSeconds) && date(d.asOf));
   const complete = d.official.count !== null && d.github.count !== null;
   const total = complete ? d.official.count + d.github.count : null;
   require(count(total) && d.total === total && (d.status === 'ready') === complete);
@@ -66,7 +69,7 @@ export function validateDownloadCounts(value, version) {
     }
   }
   return { schemaVersion: 1, status: d.status, version, tag: d.tag, unit: d.unit, total, ...(assets ? {assets} : {}),
-    official: { count: d.official.count, since: d.official.since, dedupWindowSeconds: 1800 },
+    official: { count: d.official.count, since: d.official.since, dedupWindowSeconds: d.official.dedupWindowSeconds },
     github: { count: d.github.count, asOf: d.github.asOf, ...(internalBaseline === undefined ? {} : {internalBaseline}) }, asOf: d.asOf };
 }
 

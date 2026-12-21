@@ -7,7 +7,7 @@ export interface DownloadCounts {
   unit: 'download_requests';
   total: number | null;
   assets?: FileDownloadCount[];
-  official: { count: number | null; since: string | null; dedupWindowSeconds: 1800 };
+  official: { count: number | null; since: string | null; dedupWindowSeconds: number };
   github: { count: number | null; asOf: string | null; internalBaseline?: number };
   asOf: string;
 }
