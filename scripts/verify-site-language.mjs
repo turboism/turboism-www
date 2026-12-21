@@ -5,7 +5,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
 const site=process.env.SITE_NAME||'www',local=process.env.SITE_ORIGIN||'http://127.0.0.1:3000';
 const publicOrigin='https://turboism.dev';
-const routes={www:['/','/download','/sponsor'],docs:['/docs/en','/docs/en/use/overview','/docs/sdk/index.html'],learn:['/learn?lang=zh&layout=A'],'plugin-directory':['/plugins'],thanks:['/thanks']}[site];
+const routes={www:['/','/download','/sponsor','/privacy','/terms'],docs:['/docs/en','/docs/en/use/overview','/docs/sdk/index.html'],learn:['/learn?lang=zh&layout=A'],'plugin-directory':['/plugins'],thanks:['/thanks']}[site];
 assert.ok(routes,'Unknown site');
 const report=[];await mkdir('artifacts/site-language',{recursive:true});
 for(let i=0;i<60;i++){try{if((await fetch(local+routes[0],{signal:AbortSignal.timeout(25000)})).ok)break;}catch{}if(i===59)throw Error('Server did not become ready');await new Promise(r=>setTimeout(r,1000));}

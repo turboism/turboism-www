@@ -46,5 +46,5 @@ export function AboutPage(){
     <section className={styles.section}><h2>{text.wantTitle}</h2><p>{text.want}</p><ul className={styles.list}>{text.wantLinks.map(([name,href])=><li key={href}><a href={href.startsWith('http')?href:`https://turboism.dev${href}`}>{name}</a></li>)}</ul></section>
     {text.faq.map(([q,a],index)=><section key={q} className={styles.section}><h2>{q}</h2><p>{a}</p>{index===0?<ul className={styles.list}><li><Link href="/sponsor">{text.sponsorLabel}</Link></li><li><a href="https://www.raintrap341.com/" target="_blank" rel="noopener noreferrer">{text.blogLabel}</a></li></ul>:null}</section>)}
     <div className={styles.actions}><Link className={styles.primary} href="/download">{text.download}<span aria-hidden="true">↓</span></Link><a href="https://turboism.dev/docs">{text.docs}<span aria-hidden="true">→</span></a></div>
-  </main><SiteFooter/></div>;
+  </main><SiteFooter lang={lang}/></div>;
 }

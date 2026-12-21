@@ -94,5 +94,5 @@ export function FeaturesPage(){
         </div>
       </div>
     )}
-  </main><SiteFooter/></div>;
+  </main><SiteFooter lang={lang}/></div>;
 }
