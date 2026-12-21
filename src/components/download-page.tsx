@@ -257,7 +257,7 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
       </section>}
     </div>
     <section className={styles.guide}><h2>{text.install}</h2><p>{compatibility.summary ?? text.compatibility}</p><div className={styles.guideLinks}><a href={guide}>{text.guide} →</a><a href={compatibility.matrixUrl ?? DEFAULT_COMPATIBILITY_URL}>{text.compatibilityDetails} →</a></div></section>
-  </main><SiteFooter/></div>;
+  </main><SiteFooter lang={lang}/></div>;
 }
 
 function renderHeroTitle(title: string, count: number | null) {

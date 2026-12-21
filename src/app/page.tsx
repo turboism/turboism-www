@@ -15,5 +15,5 @@ export default function HomePage() {
   const lang = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
   useEffect(() => { document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang; }, [lang]);
   function changeLanguage(next: Language) { persistLanguage(next); window.dispatchEvent(new Event('turboism:language')); }
-  return <div className="tb-homepage flex min-h-screen w-full flex-col"><SiteHeader lang={lang} setLang={changeLanguage}/><main className="flex flex-1 flex-col pt-20"><Hero lang={lang}/></main><SiteFooter/></div>;
+  return <div className="tb-homepage flex min-h-screen w-full flex-col"><SiteHeader lang={lang} setLang={changeLanguage}/><main className="flex flex-1 flex-col pt-20"><Hero lang={lang}/></main><SiteFooter lang={lang}/></div>;
 }
