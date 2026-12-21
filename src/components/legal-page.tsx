@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useSyncExternalStore } from 'react';
-import { DEFAULT_LANGUAGE, persistLanguage, readStoredLanguage, type Language } from '@/lib/language';
+import { DEFAULT_LANGUAGE, persistLanguage, readStoredLanguage, type Language } from '@/lib/i18n';
 import { SiteFooter } from './site-footer';
 import { SiteHeader } from './site-header';
 import styles from './about-page.module.css';
