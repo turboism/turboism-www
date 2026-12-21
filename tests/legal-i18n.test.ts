@@ -36,7 +36,8 @@ test('legal documents keep one shared structure across every locale', () => {
       assert.deepEqual(documentShape(doc), reference, `${language} ${kind} blocks must match English`);
       assert.ok(doc.eyebrow.trim(), `${language} ${kind} eyebrow`);
       assert.ok(doc.title.primary.trim() && doc.title.accent.trim(), `${language} ${kind} title`);
-      assert.match(doc.lead, /2026/, `${language} ${kind} lead keeps the last-updated date`);
+      assert.ok(doc.lead.trim(), `${language} ${kind} lead states the scope`);
+      assert.match(doc.updated, /2026/, `${language} ${kind} lead keeps the last-updated date`);
       for (const section of doc.sections) {
         assert.ok(section.heading.trim(), `${language} ${kind} section heading`);
         assert.ok(section.blocks.length > 0, `${language} ${kind} ${section.heading} must have content`);
