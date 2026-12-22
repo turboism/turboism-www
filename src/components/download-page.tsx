@@ -194,8 +194,8 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
                 aria-hidden="true"
               />
             )}
-            <span>{text[value]}</span>
-            <small>{text[value === 'stable' ? 'stableHint' : 'betaHint']}</small>
+            <span className={styles.channelLabel}>{text[value]}</span>
+            <small className={styles.channelHint}>{text[value === 'stable' ? 'stableHint' : 'betaHint']}</small>
           </button>
         ))}
       </div>
