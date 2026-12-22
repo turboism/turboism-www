@@ -5,7 +5,7 @@ import { SiteFooter } from '@/components/site-footer';
 import { persistLanguage, type Language } from '@/lib/i18n';
 import { API_ORIGIN, formatArtifactSize, type ReleaseChannel, type SourceId, type DownloadAsset, type UpdateDocument } from '@/lib/releases/client.mjs';
 import { loadUpdateDocumentResilient } from '@/lib/releases/resilient.mjs';
-import { chooseDownloadRoute, mirrorCandidates } from '@/lib/releases/automatic-source.mjs';
+import { chooseDownloadRoute, isDownloadRouteInFlight, mirrorCandidates, readCachedDownloadRoute } from '@/lib/releases/automatic-source.mjs';
 import { downloadCopy, unavailableMessage, type DownloadCopy } from './download-copy';
 import styles from './download-page.module.css';
 import { ReleaseNotes } from './release-notes';
@@ -120,19 +120,42 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
   useEffect(() => {
     if(!sampleAsset)return;
     const controller=new AbortController();
-    const timer=setTimeout(()=>{
-      const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+    const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+    const effectiveType=connection?.effectiveType;
+    const shouldSkip=!mirrorCandidates(sampleAsset,channel) || navigator.onLine===false ||
+      Boolean(connection?.saveData) || ['slow-2g','2g'].includes(effectiveType??'');
+    if(shouldSkip){
+      queueMicrotask(()=>{
+        if(!controller.signal.aborted)setRouteResult({key:probeKey,route:'official',status:'skipped'});
+      });
+      return ()=>{controller.abort();};
+    }
+    const cachedRoute=readCachedDownloadRoute(sampleAsset,channel,{effectiveType});
+    if(cachedRoute){
+      queueMicrotask(()=>{
+        if(!controller.signal.aborted)setRouteResult({key:probeKey,route:cachedRoute,status:'ready'});
+      });
+      return ()=>{controller.abort();};
+    }
+    const runProbe=()=>{
+      const latestConnection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+      const latestEffectiveType=latestConnection?.effectiveType;
       if(!mirrorCandidates(sampleAsset,channel) || navigator.onLine===false ||
-         connection?.saveData || ['slow-2g','2g'].includes(connection?.effectiveType??'')){
+         latestConnection?.saveData || ['slow-2g','2g'].includes(latestEffectiveType??'')){
         if(!controller.signal.aborted)setRouteResult({key:probeKey,route:'official',status:'skipped'});
         return;
       }
-      void chooseDownloadRoute(sampleAsset,channel,fetch,controller.signal).then(route=>{
+      void chooseDownloadRoute(sampleAsset,channel,fetch,controller.signal,{effectiveType:latestEffectiveType}).then(route=>{
         if(!controller.signal.aborted)setRouteResult({key:probeKey,route,status:'ready'});
       }).catch(()=>{
         if(!controller.signal.aborted)setRouteResult({key:probeKey,route:'official',status:'skipped'});
       });
-    },350);
+    };
+    if(isDownloadRouteInFlight(sampleAsset,channel,{effectiveType})){
+      runProbe();
+      return ()=>{controller.abort();};
+    }
+    const timer=setTimeout(runProbe,350);
     return ()=>{clearTimeout(timer);controller.abort();};
   },[sampleAsset,channel,probeKey]);
   const guide=`/docs/${lang}/use/overview`;
