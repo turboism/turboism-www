@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { LegalPage } from '@/components/legal-page';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy · Turboism',
+  title: 'Privacy Policy',
   description: 'How Turboism and Turboism Plugin Directory handle OAuth sign-in, session cookies, and submitted plugins.',
   alternates: { canonical: '/privacy' },
 };

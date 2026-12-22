@@ -55,6 +55,11 @@ export function FeaturesPage(){
   }, [activeVideo]);
 
   return <div className={styles.site}><SiteHeader lang={lang} setLang={setLang}/><main className={styles.main} lang={toHtmlLang(lang)}>
+    <section className={styles.header} aria-labelledby="features-title">
+      <p className={styles.eyebrow}>{text.eyebrow}</p>
+      <h1 id="features-title">{text.title}</h1>
+      <p className={styles.lead}>{text.lead}</p>
+    </section>
     <div className={styles.grid}>{videos.map(([id,t])=><VideoCard key={id} id={id} title={t[lang]} play={text.play} onPlay={()=>setActiveVideo({id, title: t[lang]})}/>)}</div>
     <div className={styles.actions}><Link className={styles.primary} href="/download">{text.download}<span aria-hidden="true">↓</span></Link><a href="https://space.bilibili.com/4204300/lists/9225838?type=season" target="_blank" rel="noopener noreferrer">{text.channel}<span aria-hidden="true">↗</span></a></div>
     {activeVideo && (
