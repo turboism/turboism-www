@@ -276,8 +276,11 @@ const ready = true;
       report.checks.push({test: 'new-fixture-layout', width, locale, passed: true});
     }
 
-    // Default download links point to official direct files
-    assert.match(await page.locator('article a[aria-label]').first().getAttribute('href'), /^https:\/\/api\.turboism\.dev\/files\//);
+    // Default download links point to official API files (direct or counted edge-start route)
+    assert.match(
+      await page.locator('article a[aria-label]').first().getAttribute('href'),
+      /^https:\/\/api\.turboism\.dev\/(?:v1\/downloads\/start\/beta\/)?files\//
+    );
     assert.ok((await page.locator('article').first().textContent()).includes('b'.repeat(64)));
 
     mode = 'markdown';
