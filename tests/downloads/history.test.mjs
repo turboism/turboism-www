@@ -1,0 +1,211 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  classifyReleaseChannel,
+  filterPreviousReleases,
+  GITHUB_REPO_URL,
+  loadReleaseHistory,
+  parseGitHubReleaseHistoryItem,
+  parseGitHubReleasesHistory,
+} from '../../src/lib/releases/history.mjs';
+import { selectReleaseNotes } from '../../src/lib/releases/release-details.mjs';
+
+test.beforeEach((t) => {
+  t.mock.method(console, 'warn', () => {});
+});
+
+function makeGitHubRelease({
+  tag = 'v0.70.16',
+  name = 'Turboism 0.70.16',
+  draft = false,
+  prerelease = false,
+  published_at = '2026-10-01T12:00:00Z',
+  body = '### Highlights\n\n- Improved timeline export',
+  assets,
+} = {}) {
+  const version = tag.startsWith('v') ? tag.slice(1) : tag;
+  const root = `${GITHUB_REPO_URL}/releases/download/${tag}/`;
+  const defaultAssets = [
+    {
+      name: `TurboismInstaller-${version}.exe`,
+      size: 24500000,
+      browser_download_url: `${root}TurboismInstaller-${version}.exe`,
+    },
+    {
+      name: `TurboismInstaller-${version}.exe.sha256`,
+      size: 98,
+      browser_download_url: `${root}TurboismInstaller-${version}.exe.sha256`,
+    },
+    {
+      name: `turboism-${version}.zip`,
+      size: 23100000,
+      browser_download_url: `${root}turboism-${version}.zip`,
+    },
+    {
+      name: `turboism-${version}.zip.sha256`,
+      size: 92,
+      browser_download_url: `${root}turboism-${version}.zip.sha256`,
+    },
+  ];
+  return {
+    tag_name: tag,
+    name,
+    draft,
+    prerelease,
+    published_at,
+    body,
+    assets: assets ?? defaultAssets,
+  };
+}
+
+test('classifies non-draft tags into stable, beta, and nightly and excludes drafts or invalid tags', () => {
+  assert.equal(classifyReleaseChannel({ tag_name: 'v0.70.16', draft: false, prerelease: false }), 'stable');
+  assert.equal(classifyReleaseChannel({ tag_name: 'v0.71.0-beta.2', draft: false, prerelease: true }), 'beta');
+  assert.equal(classifyReleaseChannel({ tag_name: 'v0.71.0-nightly.20261001', draft: false, prerelease: true }), 'nightly');
+  assert.equal(classifyReleaseChannel({ tag_name: 'v0.70.15', draft: true, prerelease: false }), null);
+  assert.equal(classifyReleaseChannel({ tag_name: 'not-a-semver', draft: false, prerelease: false }), null);
+  assert.equal(classifyReleaseChannel({ tag_name: 'v0.70.16-beta.01', draft: false, prerelease: true }), null);
+});
+
+test('parses embedded localized notes, build metadata, compatibility, and canonical asset links', () => {
+  const rev = 'a'.repeat(40);
+  const compat = {
+    cubismEditor: {
+      versions: ['5.2.03', '5.3.04'],
+      ranges: [{ from: '5.2.03', to: '5.3.04' }],
+    },
+    platforms: ['windows-x64'],
+    matrixUrl: 'https://turboism.dev/docs/use/compatibility',
+  };
+  const body = [
+    'Fallback body text',
+    `<!-- turboism-notes-v1 ${JSON.stringify({
+      sourceRevision: rev,
+      locales: {
+        en: '### English notes\n- Added archive',
+        zh: '### 中文说明\n- 新增历史版本',
+        ja: '### 日本語\n- 履歴を追加',
+      },
+    })} -->`,
+    `<!-- turboism-build-v1 ${JSON.stringify({ buildNumber: 10512, sourceRevision: rev })} -->`,
+    `<!-- turboism-compatibility-v1 ${JSON.stringify(compat)} -->`,
+  ].join('\n');
+
+  const item = parseGitHubReleaseHistoryItem(makeGitHubRelease({ tag: 'v0.70.16', body }));
+  assert.ok(item);
+  assert.equal(item.version, '0.70.16');
+  assert.equal(item.channel, 'stable');
+  assert.equal(item.buildNumber, 10512);
+  assert.equal(item.sourceRevision, rev);
+  assert.deepEqual(item.compatibility, compat);
+  assert.equal(item.githubReleaseUrl, `${GITHUB_REPO_URL}/releases/tag/v0.70.16`);
+  assert.equal(
+    item.installer?.url,
+    `${GITHUB_REPO_URL}/releases/download/v0.70.16/TurboismInstaller-0.70.16.exe`,
+  );
+  assert.equal(
+    item.installer?.checksumUrl,
+    `${GITHUB_REPO_URL}/releases/download/v0.70.16/TurboismInstaller-0.70.16.exe.sha256`,
+  );
+  assert.equal(
+    item.portable?.url,
+    `${GITHUB_REPO_URL}/releases/download/v0.70.16/turboism-0.70.16.zip`,
+  );
+
+  assert.equal(selectReleaseNotes(item, 'zh').text, '### 中文说明\n- 新增历史版本');
+  assert.equal(selectReleaseNotes(item, 'zh').fallback, false);
+  // Missing Korean notes fall back to English
+  assert.equal(selectReleaseNotes(item, 'ko').language, 'en');
+  assert.equal(selectReleaseNotes(item, 'ko').fallback, true);
+  assert.equal(selectReleaseNotes(item, 'ko').text, '### English notes\n- Added archive');
+});
+
+test('omits missing or non-canonical asset URLs without inventing download links', () => {
+  const raw = makeGitHubRelease({
+    tag: 'v0.65.0',
+    assets: [
+      {
+        name: 'TurboismInstaller-0.65.0.exe',
+        size: 123456,
+        browser_download_url: 'https://evil.example.com/TurboismInstaller-0.65.0.exe',
+      },
+      {
+        name: 'turboism-0.65.0-legacy.zip',
+        size: 123456,
+        browser_download_url: `${GITHUB_REPO_URL}/releases/download/v0.65.0/turboism-0.65.0-legacy.zip`,
+      },
+    ],
+  });
+  const item = parseGitHubReleaseHistoryItem(raw);
+  assert.ok(item);
+  assert.equal(item.installer, null);
+  assert.equal(item.portable, null);
+  assert.equal(item.githubReleaseUrl, `${GITHUB_REPO_URL}/releases/tag/v0.65.0`);
+});
+
+test('filters previous releases by channel, excludes drafts and current latest version, and sorts newest first', () => {
+  const releases = parseGitHubReleasesHistory([
+    makeGitHubRelease({ tag: 'v0.70.14', published_at: '2026-09-10T00:00:00Z' }),
+    makeGitHubRelease({ tag: 'v0.70.16', published_at: '2026-10-01T00:00:00Z' }),
+    makeGitHubRelease({ tag: 'v0.70.15', published_at: '2026-09-20T00:00:00Z' }),
+    makeGitHubRelease({ tag: 'v0.70.13', draft: true, published_at: '2026-09-01T00:00:00Z' }),
+    makeGitHubRelease({ tag: 'v0.71.0-beta.2', prerelease: true, published_at: '2026-10-02T00:00:00Z' }),
+    makeGitHubRelease({ tag: 'v0.71.0-beta.1', prerelease: true, published_at: '2026-09-25T00:00:00Z' }),
+    makeGitHubRelease({ tag: 'v0.71.0-nightly.20261002', prerelease: true, published_at: '2026-10-03T00:00:00Z' }),
+  ]);
+
+  assert.deepEqual(
+    releases.map((r) => r.version),
+    ['0.71.0-nightly.20261002', '0.71.0-beta.2', '0.70.16', '0.71.0-beta.1', '0.70.15', '0.70.14'],
+  );
+
+  const prevStable = filterPreviousReleases(releases, 'stable', '0.70.16');
+  assert.deepEqual(prevStable.map((r) => r.version), ['0.70.15', '0.70.14']);
+
+  const prevBeta = filterPreviousReleases(releases, 'beta', '0.71.0-beta.2');
+  assert.deepEqual(prevBeta.map((r) => r.version), ['0.71.0-beta.1']);
+});
+
+test('loadReleaseHistory parses valid API responses and falls back cleanly on errors, rate limits, timeouts, and oversized bodies', async () => {
+  const okResult = await loadReleaseHistory({
+    fetcher: async () =>
+      new Response(JSON.stringify([makeGitHubRelease({ tag: 'v0.70.16' })]), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+  });
+  assert.equal(okResult.status, 'ready');
+  assert.equal(okResult.releases.length, 1);
+  assert.equal(okResult.releases[0].version, '0.70.16');
+
+  const failures = [
+    async () => new Response('rate limited', { status: 403 }),
+    async () => new Response('too many requests', { status: 429 }),
+    async () => new Response('server error', { status: 500 }),
+    async () => new Response('{not json', { status: 200 }),
+    async () => new Response(JSON.stringify({ message: 'not an array' }), { status: 200 }),
+    async () => {
+      throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+    },
+    async () => {
+      throw new TypeError('network down');
+    },
+  ];
+
+  for (const fetcher of failures) {
+    const res = await loadReleaseHistory({ fetcher });
+    assert.equal(res.status, 'unavailable');
+    assert.deepEqual(res.releases, []);
+  }
+
+  const oversized = await loadReleaseHistory({
+    maxBytes: 64,
+    fetcher: async () =>
+      new Response(JSON.stringify([makeGitHubRelease({ tag: 'v0.70.16' })]), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+  });
+  assert.equal(oversized.status, 'unavailable');
+  assert.deepEqual(oversized.releases, []);
+});
