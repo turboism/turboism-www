@@ -110,10 +110,23 @@ const copy = {
 function place(button: HTMLButtonElement, x: number, y: number) {
   const field = button.offsetParent as HTMLElement | null;
   if (!field) return;
-  const inset = 16;
+  if (x === 0 && y === 0) {
+    button.dataset.x = '0'; button.dataset.y = '0'; button.style.translate = '0px 0px';
+    return;
+  }
+  const isAbsolute = getComputedStyle(button).position === 'absolute';
+  const inset = isAbsolute ? 16 : 0;
+  const leftOffset = isAbsolute ? button.offsetWidth / 2 : 0;
+  const topOffset = isAbsolute ? button.offsetHeight / 2 : 0;
+  const rightSpan = isAbsolute ? button.offsetWidth / 2 : button.offsetWidth;
+  const bottomSpan = isAbsolute ? button.offsetHeight / 2 : button.offsetHeight;
   const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
-  x = clamp(x, button.offsetWidth / 2 + inset - button.offsetLeft, field.clientWidth - button.offsetWidth / 2 - inset - button.offsetLeft);
-  y = clamp(y, button.offsetHeight / 2 + inset - button.offsetTop, field.clientHeight - button.offsetHeight / 2 - inset - button.offsetTop);
+  const minX = leftOffset + inset - button.offsetLeft;
+  const maxX = Math.max(minX, field.clientWidth - rightSpan - inset - button.offsetLeft);
+  const minY = topOffset + inset - button.offsetTop;
+  const maxY = Math.max(minY, field.clientHeight - bottomSpan - inset - button.offsetTop);
+  x = clamp(x, minX, maxX);
+  y = clamp(y, minY, maxY);
   button.dataset.x = String(x); button.dataset.y = String(y); button.style.translate = `${x}px ${y}px`;
 }
 function start(event: PointerEvent<HTMLButtonElement>) {
