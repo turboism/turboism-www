@@ -8,7 +8,7 @@ const en = {
   retry:'Try again',githubPage:'Open GitHub releases',githubFallback:'Alternative: GitHub mirror',edgeDownload:'Accelerated download',officialFallback:'Original direct download',routeChecking:'Automatically checking download routes…',routeEdge:'Auto-selected: accelerated CDN',routeOfficial:'Auto-selected: official direct',loading:'Checking release information…',channel:'Release channel',source:'Download source',official:'Official direct download',github:'GitHub',
   sourceHint:'Official files do not require a visit to GitHub. Network speed varies by region and provider.',
   recommended:'Recommended for Windows',windows:'Windows installer',windowsHint:'Best choice, configure through the installer wizard, uninstaller included',
-  portable:'Portable ZIP',portableHint:'Manual installation; includes all bundled plugins and offline GraalJS',
+  portable:'Portable ZIP',portableHint:'Manual installation; includes all bundled plugins',
   expandNotes:'Show full release notes',collapseNotes:'Show less',
 
   developerFiles:'For plugin developers',developerFilesHint:'SDK and event processor jars are available on GitHub Releases.',
@@ -36,7 +36,7 @@ export const downloadCopy: Record<Language, DownloadCopy> = {
     empty:'아직 게시된 버전이 없습니다',emptyText:'이 채널에는 아직 릴리스가 없습니다. 업데이트 설정을 변경하지 않고 다른 채널을 선택할 수 있습니다.',
     retry:'다시 확인',githubPage:'GitHub 릴리스 보기',githubFallback:'대체 다운로드: GitHub',edgeDownload:'가속 다운로드',officialFallback:'기존 직접 다운로드',routeChecking:'다운로드 경로를 자동 확인하는 중…',routeEdge:'자동 선택: 가속 CDN',routeOfficial:'자동 선택: 공식 직접 다운로드',loading:'릴리스 정보를 확인하는 중…',channel:'릴리스 채널',source:'다운로드 경로',official:'공식 직접 다운로드',github:'GitHub',sourceHint:'공식 파일은 GitHub를 거치지 않고 받을 수 있습니다. 다운로드 속도는 지역과 통신사에 따라 다릅니다.',
     recommended:'Windows 권장',windows:'Windows 설치 프로그램',windowsHint:'최선의 선택, 설치 마법사로 설정, 제거 프로그램 포함',
-    portable:'포터블 ZIP',portableHint:'수동 설치, 전체 번들 플러그인과 오프라인 GraalJS 포함',
+    portable:'포터블 ZIP',portableHint:'수동 설치, 전체 번들 플러그인 포함',
     expandNotes:'전체 변경 사항 보기',collapseNotes:'접기',
 
     developerFiles:'플러그인 개발자 안내',developerFilesHint:'SDK 및 이벤트 프로세서 JAR 파일은 GitHub Releases에서 다운로드할 수 있습니다.',
@@ -52,7 +52,7 @@ export const downloadCopy: Record<Language, DownloadCopy> = {
     retry:'重新检查',githubPage:'查看 GitHub 发行页',githubFallback:'备用下载：GitHub',edgeDownload:'加速下载',officialFallback:'原始官方直连',routeChecking:'正在自动测试下载线路…',routeEdge:'智能选线：加速 CDN',routeOfficial:'智能选线：官方直连',loading:'正在检查发布信息…',channel:'发布通道',source:'下载来源',official:'官方直连',github:'GitHub',
     sourceHint:'官方文件无需跳转 GitHub；实际下载速度取决于地区与运营商',
     recommended:'Windows 推荐',windows:'Windows 安装器',windowsHint:'最佳选择, 通过安装向导配置, 带有卸载入口',
-    portable:'ZIP 便携包',portableHint:'手动安装，内置全部随包插件与离线 GraalJS',
+    portable:'ZIP 便携包',portableHint:'手动安装，内置全部随包插件',
     expandNotes:'展开完整更新说明',collapseNotes:'收起更新说明',
 
     developerFiles:'插件开发者',developerFilesHint:'SDK 与事件处理器 jar 可在 GitHub Releases 下载。',
@@ -68,7 +68,7 @@ export const downloadCopy: Record<Language, DownloadCopy> = {
     retry:'再確認',githubPage:'GitHub のリリース',githubFallback:'代替ダウンロード：GitHub',edgeDownload:'高速ダウンロード',officialFallback:'従来の公式ダウンロード',routeChecking:'ダウンロード経路を確認中…',routeEdge:'自動選択：高速 CDN',routeOfficial:'自動選択：公式直接ダウンロード',loading:'リリースを確認中…',channel:'チャンネル',source:'ダウンロード元',official:'公式ダウンロード',github:'GitHub',
     sourceHint:'公式ファイルは GitHub を経由しません。速度は地域や回線により異なります。',
     recommended:'Windows におすすめ',windows:'Windows インストーラー',windowsHint:'最適な選択肢。インストールウィザードで設定、アンインストーラー付き',
-    portable:'ポータブル ZIP',portableHint:'手動インストール。全同梱プラグインとオフライン GraalJS を含む',
+    portable:'ポータブル ZIP',portableHint:'手動インストール。全同梱プラグインを含む',
     expandNotes:'すべての更新内容を表示',collapseNotes:'折りたたむ',
 
     developerFiles:'プラグイン開発者向け',developerFilesHint:'SDK およびイベントプロセッサーの JAR ファイルは GitHub Releases から入手できます。',

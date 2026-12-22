@@ -11,11 +11,14 @@ import { siteConfig } from '@/data/site';
 import { toHtmlLang } from '@/lib/i18n';
 import { resolveRequestLocale } from '@/lib/request-locale';
 
+const buildId = process.env.NEXT_PUBLIC_BUILD_ID;
+
 export const metadata: Metadata = {
   metadataBase: new URL('https://turboism.dev'),
   title: siteConfig.name,
   description: siteConfig.description,
   alternates: { canonical: '/' },
+  ...(buildId ? { other: { 'turboism-build': buildId } } : {}),
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
