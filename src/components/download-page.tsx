@@ -1,10 +1,12 @@
 'use client';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useLocale } from '@/components/locale-provider';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { toHtmlLang, type Language } from '@/lib/i18n';
 import { API_ORIGIN, formatArtifactSize, type ReleaseChannel, type SourceId, type DownloadAsset, type UpdateDocument } from '@/lib/releases/client.mjs';
+import { filterPreviousReleases, GITHUB_RELEASES_PAGE_URL, type ReleaseHistoryResult } from '@/lib/releases/history.mjs';
 import { loadUpdateDocumentResilient } from '@/lib/releases/resilient.mjs';
 import { chooseDownloadRoute, isDownloadRouteInFlight, mirrorCandidates, readCachedDownloadRoute } from '@/lib/releases/automatic-source.mjs';
 import { downloadCopy, unavailableMessage, type DownloadCopy } from './download-copy';
@@ -17,7 +19,9 @@ import { applyTiltVariables, resetTiltVariables } from '@/lib/tilt-3d';
 
 const DOWNLOAD_CARD_MAX_TILT_DEG = 3;
 
-export function DownloadPageView({ initial, initialCumulative, showDownloadCounts = false }: { initial: UpdateDocument; initialLocale?: Language; initialCumulative?: number | null; showDownloadCounts?: boolean }) {
+const EMPTY_HISTORY: ReleaseHistoryResult = { status: 'unavailable', releases: [], fetchedAt: '' };
+
+export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, initialCumulative, showDownloadCounts = false }: { initial: UpdateDocument; initialHistory?: ReleaseHistoryResult; initialLocale?: Language; initialCumulative?: number | null; showDownloadCounts?: boolean }) {
   const { lang, setLang } = useLocale();
   const [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
   const [data, setData] = useState<UpdateDocument>(initial), [busy, setBusy] = useState(false);
@@ -159,6 +163,9 @@ export function DownloadPageView({ initial, initialCumulative, showDownloadCount
     return ()=>{clearTimeout(timer);controller.abort();};
   },[sampleAsset,channel,probeKey]);
   const guide=`/docs/${lang}/use/overview`;
+  const archiveHeadingId = useId();
+  const previousReleases = filterPreviousReleases(initialHistory.releases, channel, release?.version ?? null).slice(0, 10);
+  const dateFormatter = new Intl.DateTimeFormat(toHtmlLang(lang), { dateStyle: 'medium', timeZone: 'UTC' });
 
   return <div className={styles.site}><SiteHeader lang={lang} setLang={setLang}/><main className={styles.main}>
     <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{renderHeroTitle(text.title, showDownloadCounts?cumulative:null)}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
@@ -293,6 +300,73 @@ export function DownloadPageView({ initial, initialCumulative, showDownloadCount
         <div className={styles.stateActions}><button type="button" onClick={()=>void choose(channel,false)}>{text.retry} ↻</button><a href="https://github.com/turboism/Turboism/releases" target="_blank" rel="noopener noreferrer">{text.githubPage} ↗</a></div>
       </section>}
     </div>
+    <section className={styles.archive} data-previous-versions aria-labelledby={archiveHeadingId}>
+      <div className={styles.archiveHeader}>
+        <div>
+          <h2 id={archiveHeadingId}>{text.previousVersions}</h2>
+          <p className={styles.archiveHint}>{text.previousVersionsHint}</p>
+        </div>
+        <div className={styles.archiveHeaderLinks}>
+          <Link href={channel === 'stable' ? '/changelog?channel=stable' : `/changelog?channel=${channel}`}>
+            {text.viewChangelog} →
+          </Link>
+          <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
+            {text.githubPage} ↗
+          </a>
+        </div>
+      </div>
+      {initialHistory.status === 'unavailable' ? (
+        <div className={styles.archiveFallback} data-previous-versions-status="unavailable">
+          <p>{text.previousVersionsUnavailable}</p>
+          <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
+            {text.githubPage} ↗
+          </a>
+        </div>
+      ) : previousReleases.length === 0 ? (
+        <div className={styles.archiveFallback} data-previous-versions-status="empty">
+          <p>{text.previousVersionsEmpty}</p>
+          <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
+            {text.githubPage} ↗
+          </a>
+        </div>
+      ) : (
+        <ul className={styles.archiveList} data-previous-versions-status="ready">
+          {previousReleases.map((item) => {
+            const checksumUrl = item.installer?.checksumUrl ?? item.portable?.checksumUrl ?? null;
+            return (
+              <li key={item.tag} className={styles.archiveItem} data-archive-version={item.version}>
+                <div className={styles.archiveMeta}>
+                  <span className={styles.archiveVersion}>v{item.version}</span>
+                  <time dateTime={item.publishedAt}>{dateFormatter.format(new Date(item.publishedAt))} UTC</time>
+                </div>
+                <div className={styles.archiveLinks}>
+                  {item.installer && (
+                    <a className={styles.archivePrimaryLink} href={item.installer.url} target="_blank" rel="noopener noreferrer">
+                      <span>{text.windows}</span>
+                      <span className={styles.archiveSize}>{formatArtifactSize(item.installer.size)}</span>
+                    </a>
+                  )}
+                  {item.portable && (
+                    <a className={styles.archiveLink} href={item.portable.url} target="_blank" rel="noopener noreferrer">
+                      <span>{text.portable}</span>
+                      <span className={styles.archiveSize}>{formatArtifactSize(item.portable.size)}</span>
+                    </a>
+                  )}
+                  {checksumUrl && (
+                    <a className={styles.archiveLink} href={checksumUrl} target="_blank" rel="noopener noreferrer">
+                      SHA-256
+                    </a>
+                  )}
+                  <a className={styles.archiveLink} href={item.githubReleaseUrl} target="_blank" rel="noopener noreferrer">
+                    {text.githubRelease} ↗
+                  </a>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
     <section className={styles.guide}><h2>{text.install}</h2><p>{compatibility.summary ?? text.compatibility}</p><div className={styles.guideLinks}><a href={guide}>{text.guide} →</a><a href={compatibility.matrixUrl ?? DEFAULT_COMPATIBILITY_URL}>{text.compatibilityDetails} →</a></div></section>
   </main><SiteFooter lang={lang}/></div>;
 }
