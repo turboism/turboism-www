@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { persistLanguage, type Language } from '@/lib/i18n';
@@ -305,6 +305,7 @@ function PortableDownloadSection({
     : null;
   const useEdge = autoStatus === 'ready' && autoRoute === 'edge' && Boolean(edgeHref);
   const primaryHref = useEdge ? edgeHref! : href;
+  const descriptionId = useId();
 
   return (
     <div
@@ -318,7 +319,7 @@ function PortableDownloadSection({
           <a
             className={styles.portableLink}
             href={primaryHref}
-            aria-label={`${text.download} ${asset.name}`}
+            aria-describedby={descriptionId}
             data-auto-source={useEdge ? 'edge' : 'official'}
           >
             {text.portable}
@@ -327,6 +328,9 @@ function PortableDownloadSection({
             {formatArtifactSize(asset.size)}
           </span>
         </div>
+        <span id={descriptionId} className="sr-only">
+          {`${text.download} ${asset.name}`}
+        </span>
         <span hidden aria-hidden="true">{asset.sha256} {text.portableHint}</span>
       </div>
     </div>
