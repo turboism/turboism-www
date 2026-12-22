@@ -1,21 +1,10 @@
 "use client";
 
-import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { useLocale } from '@/components/locale-provider';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
-import { DEFAULT_LANGUAGE, type Language, persistLanguage, readStoredLanguage } from '@/lib/i18n';
-
-function subscribe(callback: () => void) {
-  window.addEventListener('turboism:language', callback);
-  window.addEventListener('storage', callback);
-  return () => {
-    window.removeEventListener('turboism:language', callback);
-    window.removeEventListener('storage', callback);
-  };
-}
-
-const snapshot = () => readStoredLanguage() ?? DEFAULT_LANGUAGE;
-const serverSnapshot = () => DEFAULT_LANGUAGE;
+import { toHtmlLang } from '@/lib/i18n';
 
 export function PageShell({
   children,
@@ -24,22 +13,12 @@ export function PageShell({
   children: ReactNode;
   mainClassName?: string;
 }) {
-  const lang = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
-  const htmlLang = lang === 'zh' ? 'zh-CN' : lang;
-
-  useEffect(() => {
-    document.documentElement.lang = htmlLang;
-  }, [htmlLang]);
-
-  function changeLanguage(next: Language) {
-    persistLanguage(next);
-    window.dispatchEvent(new Event('turboism:language'));
-  }
+  const { lang, setLang } = useLocale();
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--tb-paper)]">
-      <SiteHeader lang={lang} setLang={changeLanguage} />
-      <main className={mainClassName} lang={htmlLang}>
+      <SiteHeader lang={lang} setLang={setLang} />
+      <main className={mainClassName} lang={toHtmlLang(lang)}>
         {children}
       </main>
       <SiteFooter lang={lang} />

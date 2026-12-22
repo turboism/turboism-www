@@ -1,14 +1,14 @@
 "use client";
 
-import { useSyncExternalStore, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import { Star } from 'lucide-react';
+import { useLocale } from '@/components/locale-provider';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
-import { DEFAULT_LANGUAGE, type Language, persistLanguage, readStoredLanguage } from '@/lib/i18n';
+import type { Language } from '@/lib/i18n';
 import { applyTiltVariables, resetTiltVariables } from '@/lib/tilt-3d';
 import styles from './sponsor-page.module.css';
 
-const LANGUAGE_CHANGE_EVENT = 'turboism:language';
 const EXTERNAL_LINK_TARGET = '_blank';
 const EXTERNAL_LINK_REL = 'noopener noreferrer';
 
@@ -105,23 +105,6 @@ const copy = {
   },
 };
 
-function subscribeLanguage(callback: () => void) {
-  window.addEventListener(LANGUAGE_CHANGE_EVENT, callback);
-  window.addEventListener('storage', callback);
-  return () => {
-    window.removeEventListener(LANGUAGE_CHANGE_EVENT, callback);
-    window.removeEventListener('storage', callback);
-  };
-}
-
-function getLanguageSnapshot(): Language {
-  return readStoredLanguage() ?? DEFAULT_LANGUAGE;
-}
-
-function getServerLanguageSnapshot(): Language {
-  return DEFAULT_LANGUAGE;
-}
-
 function getPlatformAriaLabel(
   platformId: PlatformId,
   text: (typeof copy)[Language]
@@ -140,21 +123,12 @@ function getPlatformAriaLabel(
  * layout and holographic 3D ticket-stub sponsorship cards.
  */
 export function SponsorPage() {
-  const lang = useSyncExternalStore(
-    subscribeLanguage,
-    getLanguageSnapshot,
-    getServerLanguageSnapshot
-  );
+  const { lang, setLang } = useLocale();
   const text = copy[lang];
-
-  function handleLanguageChange(next: Language) {
-    persistLanguage(next);
-    window.dispatchEvent(new Event(LANGUAGE_CHANGE_EVENT));
-  }
 
   return (
     <div className={`${styles.site} tb-sponsor-page`}>
-      <SiteHeader lang={lang} setLang={handleLanguageChange} />
+      <SiteHeader lang={lang} setLang={setLang} />
 
       <main className={styles.main}>
         <div className={styles.stage}>
@@ -188,6 +162,7 @@ export function SponsorPage() {
               {SPONSOR_PLATFORMS.map((platform, idx) => {
                 const label = text.platforms[platform.id];
                 const itemStyle = { '--float-index': idx } as CSSProperties;
+                const descriptionId = `sponsor-platform-desc-${platform.id}`;
                 return (
                   <li key={platform.id} className={styles.platformItem} style={itemStyle}>
                     <a
@@ -196,7 +171,7 @@ export function SponsorPage() {
                       href={platform.href}
                       target={EXTERNAL_LINK_TARGET}
                       rel={EXTERNAL_LINK_REL}
-                      aria-label={getPlatformAriaLabel(platform.id, text)}
+                      aria-describedby={descriptionId}
                       onPointerMove={(event) => applyTiltVariables(event.currentTarget, event)}
                       onPointerLeave={(event) => resetTiltVariables(event.currentTarget)}
                     >
@@ -230,6 +205,9 @@ export function SponsorPage() {
                         </span>
                       </span>
                     </a>
+                    <span id={descriptionId} className="sr-only">
+                      {getPlatformAriaLabel(platform.id, text)}
+                    </span>
                   </li>
                 );
               })}

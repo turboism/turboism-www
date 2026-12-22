@@ -1,24 +1,25 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useLocale } from '@/components/locale-provider';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
-import { persistLanguage, type Language } from '@/lib/i18n';
+import { toHtmlLang, type Language } from '@/lib/i18n';
 import { API_ORIGIN, formatArtifactSize, type ReleaseChannel, type SourceId, type DownloadAsset, type UpdateDocument } from '@/lib/releases/client.mjs';
 import { loadUpdateDocumentResilient } from '@/lib/releases/resilient.mjs';
-import { chooseDownloadRoute, mirrorCandidates } from '@/lib/releases/automatic-source.mjs';
+import { chooseDownloadRoute, isDownloadRouteInFlight, mirrorCandidates, readCachedDownloadRoute } from '@/lib/releases/automatic-source.mjs';
 import { downloadCopy, unavailableMessage, type DownloadCopy } from './download-copy';
 import styles from './download-page.module.css';
 import { ReleaseNotes } from './release-notes';
 import { DownloadCount } from './download-counts';
 import { useDownloadCounts } from './use-download-counts';
 import { DEFAULT_COMPATIBILITY_URL, selectReleaseCompatibility, selectReleaseNotes } from '@/lib/releases/release-details.mjs';
-import { loadCumulativeDownloadCount } from '@/lib/releases/download-counts.mjs';
 import { applyTiltVariables, resetTiltVariables } from '@/lib/tilt-3d';
 
 const DOWNLOAD_CARD_MAX_TILT_DEG = 3;
 
-export function DownloadPageView({ initial, initialLocale, initialCumulative, showDownloadCounts = false }: { initial: UpdateDocument; initialLocale: Language; initialCumulative?: number | null; showDownloadCounts?: boolean }) {
-  const [lang, setLang] = useState(initialLocale), [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
+export function DownloadPageView({ initial, initialCumulative, showDownloadCounts = false }: { initial: UpdateDocument; initialLocale?: Language; initialCumulative?: number | null; showDownloadCounts?: boolean }) {
+  const { lang, setLang } = useLocale();
+  const [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
   const [data, setData] = useState<UpdateDocument>(initial), [busy, setBusy] = useState(false);
   const [switchDirection, setSwitchDirection] = useState<'forward' | 'backward' | null>(null);
   const [cumulative, setCumulative] = useState<number | null>(initialCumulative ?? null);
@@ -34,16 +35,29 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
 
   useEffect(() => {
     if (!showDownloadCounts) return;
-    let active = true;
-    void loadCumulativeDownloadCount().then(c => {
-      if (active && c != null) setCumulative(c);
-    });
-    return () => { active = false; };
+    const controller = new AbortController();
+    void fetch('/api/downloads/cumulative', {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok || controller.signal.aborted) return null;
+        const body = (await response.json()) as { total?: unknown };
+        return typeof body?.total === 'number' && Number.isSafeInteger(body.total) && body.total >= 0
+          ? body.total
+          : null;
+      })
+      .then((total) => {
+        if (!controller.signal.aborted && total != null) setCumulative(total);
+      })
+      .catch(() => {});
+    return () => {
+      controller.abort();
+    };
   }, [showDownloadCounts]);
 
   useEffect(() => () => pending.current?.abort(), []);
-  useEffect(() => { document.documentElement.lang=lang==='zh'?'zh-CN':lang; }, [lang]);
-  function changeLanguage(next:Language) { setLang(next); persistLanguage(next); }
   async function choose(next:ReleaseChannel, updateHistory=true) {
     setSwitchDirection(next === channel ? null : next === 'beta' ? 'forward' : 'backward');
     setIsExpanded(false);
@@ -106,24 +120,47 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
   useEffect(() => {
     if(!sampleAsset)return;
     const controller=new AbortController();
-    const timer=setTimeout(()=>{
-      const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+    const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+    const effectiveType=connection?.effectiveType;
+    const shouldSkip=!mirrorCandidates(sampleAsset,channel) || navigator.onLine===false ||
+      Boolean(connection?.saveData) || ['slow-2g','2g'].includes(effectiveType??'');
+    if(shouldSkip){
+      queueMicrotask(()=>{
+        if(!controller.signal.aborted)setRouteResult({key:probeKey,route:'official',status:'skipped'});
+      });
+      return ()=>{controller.abort();};
+    }
+    const cachedRoute=readCachedDownloadRoute(sampleAsset,channel,{effectiveType});
+    if(cachedRoute){
+      queueMicrotask(()=>{
+        if(!controller.signal.aborted)setRouteResult({key:probeKey,route:cachedRoute,status:'ready'});
+      });
+      return ()=>{controller.abort();};
+    }
+    const runProbe=()=>{
+      const latestConnection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+      const latestEffectiveType=latestConnection?.effectiveType;
       if(!mirrorCandidates(sampleAsset,channel) || navigator.onLine===false ||
-         connection?.saveData || ['slow-2g','2g'].includes(connection?.effectiveType??'')){
+         latestConnection?.saveData || ['slow-2g','2g'].includes(latestEffectiveType??'')){
         if(!controller.signal.aborted)setRouteResult({key:probeKey,route:'official',status:'skipped'});
         return;
       }
-      void chooseDownloadRoute(sampleAsset,channel,fetch,controller.signal).then(route=>{
+      void chooseDownloadRoute(sampleAsset,channel,fetch,controller.signal,{effectiveType:latestEffectiveType}).then(route=>{
         if(!controller.signal.aborted)setRouteResult({key:probeKey,route,status:'ready'});
       }).catch(()=>{
         if(!controller.signal.aborted)setRouteResult({key:probeKey,route:'official',status:'skipped'});
       });
-    },350);
+    };
+    if(isDownloadRouteInFlight(sampleAsset,channel,{effectiveType})){
+      runProbe();
+      return ()=>{controller.abort();};
+    }
+    const timer=setTimeout(runProbe,350);
     return ()=>{clearTimeout(timer);controller.abort();};
   },[sampleAsset,channel,probeKey]);
   const guide=`/docs/${lang}/use/overview`;
 
-  return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
+  return <div className={styles.site}><SiteHeader lang={lang} setLang={setLang}/><main className={styles.main}>
     <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{renderHeroTitle(text.title, showDownloadCounts?cumulative:null)}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
     <div className={styles.controls}>
       <div className={styles.channels} data-active-channel={channel} role="group" aria-label={text.channel}>
@@ -140,7 +177,7 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
           <div className={styles.releaseMeta}>
             <strong>{text.version} {release.version}</strong>
             {release.buildNumber !== null && <span>Build {release.buildNumber}</span>}
-            <span>{new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : lang, {dateStyle: 'medium', timeZone: 'UTC'}).format(new Date(release.publishedAt))} UTC</span>
+            <span>{new Intl.DateTimeFormat(toHtmlLang(lang), {dateStyle: 'medium', timeZone: 'UTC'}).format(new Date(release.publishedAt))} UTC</span>
             <a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">
               {text.revision} <code>{release.sourceRevision.slice(0, 8)}</code> ↗
             </a>
@@ -305,6 +342,7 @@ function PortableDownloadSection({
     : null;
   const useEdge = autoStatus === 'ready' && autoRoute === 'edge' && Boolean(edgeHref);
   const primaryHref = useEdge ? edgeHref! : href;
+  const descriptionId = useId();
 
   return (
     <div
@@ -318,7 +356,7 @@ function PortableDownloadSection({
           <a
             className={styles.portableLink}
             href={primaryHref}
-            aria-label={`${text.download} ${asset.name}`}
+            aria-describedby={descriptionId}
             data-auto-source={useEdge ? 'edge' : 'official'}
           >
             {text.portable}
@@ -327,6 +365,9 @@ function PortableDownloadSection({
             {formatArtifactSize(asset.size)}
           </span>
         </div>
+        <span id={descriptionId} className="sr-only">
+          {`${text.download} ${asset.name}`}
+        </span>
         <span hidden aria-hidden="true">{asset.sha256} {text.portableHint}</span>
       </div>
     </div>
