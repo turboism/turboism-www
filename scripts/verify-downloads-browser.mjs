@@ -23,8 +23,59 @@ const {chromium} = createRequire(import.meta.url)(playwrightModule);
 const defaultChromium = ['/usr/bin/chromium', '/usr/bin/google-chrome'].find(p => existsSync(p));
 
 const origin = process.env.SITE_ORIGIN || 'http://127.0.0.1:3000', api = 'https://api.turboism.dev', dir = 'artifacts/downloads';
+const ROUTE_CACHE_STORAGE_KEY = 'turboism:download-route:v1';
+const PROBE_CONTENT_RANGE = 'bytes 1-262144/1234567';
+const PROBE_BODY = Buffer.alloc(262144);
 await mkdir(dir, {recursive: true});
 const report = [];
+
+async function installMirrorProbeMocks(page, winner = 'official') {
+  await page.addInitScript(storageKey => {
+    try {
+      window.localStorage.removeItem(storageKey);
+    } catch {}
+  }, ROUTE_CACHE_STORAGE_KEY);
+
+  const handleProbe = async (route, succeed) => {
+    try {
+      if (route.request().method() === 'OPTIONS') {
+        await route.fulfill({
+          status: 204,
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'GET, OPTIONS',
+            'Access-Control-Allow-Headers': 'Range',
+          },
+        });
+        return;
+      }
+      if (succeed) {
+        await route.fulfill({
+          status: 206,
+          headers: {
+            'Content-Type': 'application/octet-stream',
+            'Content-Range': PROBE_CONTENT_RANGE,
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Expose-Headers': 'Content-Range',
+          },
+          body: PROBE_BODY,
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 503,
+        headers: {
+          'Content-Type': 'text/plain',
+          'Access-Control-Allow-Origin': '*',
+        },
+        body: 'Service Unavailable',
+      });
+    } catch {}
+  };
+
+  await page.route(api + '/files/**', route => handleProbe(route, winner === 'official'));
+  await page.route('https://dl.turboism.dev/**', route => handleProbe(route, winner === 'edge'));
+}
 
 for (let i = 0; i < 45; i++) {
   try {
@@ -208,65 +259,88 @@ try {
     await page.locator('article').first().waitFor();
 
     if (!process.env.DOWNLOAD_LIVE_ONLY) {
-      let mode = 'official';
-      await page.route('**' + '/repos/turboism/Turboism/releases*', async route => {
-        if (mode === 'error') {
-          await route.fulfill({ status: 500, headers: {'Content-Type': 'application/json'}, body: '{}' });
-        } else {
-          await route.continue();
-        }
-      });
-      await page.route(api + '/v1/releases/*.json', async route => {
-        const channel = route.request().url().endsWith('nightly.json') ? 'nightly' : route.request().url().endsWith('beta.json') ? 'beta' : 'stable';
-        if (mode === 'race' && channel === 'beta') await new Promise(r => setTimeout(r, 550));
-        const body = mode === 'empty'
-          ? {schemaVersion: 1, channel, status: 'not_published', updatedAt: '2026-09-09T00:00:00.000Z', release: null}
-          : mode === 'error'
-          ? {schemaVersion: 1, channel, status: 'unavailable', release: null, error: {code: 'SYNC_UNAVAILABLE'}}
-          : fixture(channel, mode === 'official');
-        try {
-          await route.fulfill({
-            status: mode === 'error' ? 503 : 200,
-            headers: {'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*'},
-            body: JSON.stringify(body)
-          });
-        } catch {}
-      });
+      const fixtureContext = await browser.newContext({viewport: {width, height: 1000}, reducedMotion: 'reduce'});
+      try {
+        const fixturePage = await fixtureContext.newPage();
+        fixturePage.on('pageerror', e => errors.push(String(e)));
 
-      // Test new release shape in beta
-      await page.locator('[data-channel=beta]').click();
-      await page.locator('article').first().waitFor();
-      assert.equal(await page.locator('article').count(), 1);
-      assert.ok((await page.locator('main').textContent()).includes('Build 10427'));
-      assert.doesNotMatch(await page.locator('main').textContent(), /\bLite\b/);
+        await installMirrorProbeMocks(fixturePage, 'official');
 
-      // Verify unique data-asset-key in beta
-      const betaKeys = await page.locator('[data-asset-key]').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-asset-key')));
-      assert.equal(new Set(betaKeys).size, betaKeys.length, 'Every data-asset-key in beta fixture must be unique');
-      assert.match(await page.locator('article a[aria-label]').first().getAttribute('href'), /^https:\/\/api\.turboism\.dev\/files\//);
-      assert.ok((await page.locator('article').first().textContent()).includes('b'.repeat(64)));
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        let mode = 'official';
+        await fixturePage.route('**' + '/repos/turboism/Turboism/releases*', async route => {
+          if (mode === 'error') {
+            await route.fulfill({ status: 500, headers: {'Content-Type': 'application/json'}, body: '{}' });
+          } else {
+            await route.continue();
+          }
+        });
+        await fixturePage.route(api + '/v1/releases/*.json', async route => {
+          const channel = route.request().url().endsWith('nightly.json') ? 'nightly' : route.request().url().endsWith('beta.json') ? 'beta' : 'stable';
+          if (mode === 'race' && channel === 'beta') await new Promise(r => setTimeout(r, 550));
+          const body = mode === 'empty'
+            ? {schemaVersion: 1, channel, status: 'not_published', updatedAt: '2026-09-09T00:00:00.000Z', release: null}
+            : mode === 'error'
+            ? {schemaVersion: 1, channel, status: 'unavailable', release: null, error: {code: 'SYNC_UNAVAILABLE'}}
+            : fixture(channel, mode === 'official');
+          try {
+            await route.fulfill({
+              status: mode === 'error' ? 503 : 200,
+              headers: {'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*'},
+              body: JSON.stringify(body)
+            });
+          } catch {}
+        });
 
-      assert.equal(await page.locator('[data-channel=nightly]').count(), 0);
+        await fixturePage.goto(origin + '/download', {waitUntil: 'domcontentloaded'});
+        await fixturePage.waitForLoadState('networkidle');
 
-      mode = 'empty';
-      await page.locator('[data-channel=beta]').click();
-      await page.locator('[data-release-status=not_published]').waitFor();
-      assert.equal(await page.locator('article').count(), 0);
+        // Test new release shape in beta
+        await fixturePage.locator('[data-channel=beta]').click();
+        await fixturePage.locator('article').first().waitFor();
+        assert.equal(await fixturePage.locator('article').count(), 1);
+        assert.ok((await fixturePage.locator('main').textContent()).includes('Build 10427'));
+        assert.doesNotMatch(await fixturePage.locator('main').textContent(), /\bLite\b/);
 
-      mode = 'error';
-      await page.locator('[data-channel=beta]').click();
-      await page.locator('[data-release-status=unavailable]').waitFor();
-      assert.equal(await page.locator('article').count(), 0);
+        // Verify unique data-asset-key in beta
+        const betaKeys = await fixturePage.locator('[data-asset-key]').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-asset-key')));
+        assert.equal(new Set(betaKeys).size, betaKeys.length, 'Every data-asset-key in beta fixture must be unique');
+        await fixturePage.waitForFunction(storageKey => {
+          try {
+            return JSON.parse(window.localStorage.getItem(storageKey) || 'null')?.route === 'official';
+          } catch {
+            return false;
+          }
+        }, ROUTE_CACHE_STORAGE_KEY, {timeout: 10000});
+        assert.equal(await fixturePage.locator('article a[aria-label]').first().getAttribute('data-auto-source'), 'official');
+        assert.match(await fixturePage.locator('article a[aria-label]').first().getAttribute('href'), /^https:\/\/api\.turboism\.dev\/files\//);
+        assert.equal(await fixturePage.locator('[data-portable-section] a').first().getAttribute('data-auto-source'), 'official');
+        assert.match(await fixturePage.locator('[data-portable-section] a').first().getAttribute('href'), /^https:\/\/api\.turboism\.dev\/files\//);
+        assert.ok((await fixturePage.locator('article').first().textContent()).includes('b'.repeat(64)));
+        assert.equal(await fixturePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
-      mode = 'race';
-      await page.locator('[data-channel=beta]').click();
-      await page.locator('[data-channel=stable]').click();
-      await page.locator('article').first().waitFor();
-      await page.waitForTimeout(700);
-      assert.ok(!(await page.locator('main').textContent()).includes('0.67.0-beta.3'));
+        assert.equal(await fixturePage.locator('[data-channel=nightly]').count(), 0);
 
-      report.push({test: 'browser-only-fixtures', width, officialSource: true, githubSource: true, empty: true, error: true, requestRace: true});
+        mode = 'empty';
+        await fixturePage.locator('[data-channel=beta]').click();
+        await fixturePage.locator('[data-release-status=not_published]').waitFor();
+        assert.equal(await fixturePage.locator('article').count(), 0);
+
+        mode = 'error';
+        await fixturePage.locator('[data-channel=beta]').click();
+        await fixturePage.locator('[data-release-status=unavailable]').waitFor();
+        assert.equal(await fixturePage.locator('article').count(), 0);
+
+        mode = 'race';
+        await fixturePage.locator('[data-channel=beta]').click();
+        await fixturePage.locator('[data-channel=stable]').click();
+        await fixturePage.locator('article').first().waitFor();
+        await fixturePage.waitForTimeout(700);
+        assert.ok(!(await fixturePage.locator('main').textContent()).includes('0.67.0-beta.3'));
+
+        report.push({test: 'browser-only-fixtures', width, officialSource: true, githubSource: true, empty: true, error: true, requestRace: true});
+      } finally {
+        await fixtureContext.close();
+      }
     }
 
     assert.deepEqual(errors, []);

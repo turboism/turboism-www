@@ -1,8 +1,8 @@
 /* V4 homepage only. Do not apply its height, display fonts or drift to content sites. */
-.violet-home { position: relative; flex: 1; min-height: max(680px, calc(100svh - 132px - var(--tb-announcement-height, 0px))); display: grid; place-items: center; overflow: clip; background: var(--tb-paper); }
-.vh-copy { position: relative; z-index: 3; text-align: center; padding: 100px 20px; pointer-events: none; }
+.violet-home { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow-x: clip; background: var(--tb-paper); }
+.vh-copy { position: relative; z-index: 3; text-align: center; padding: 0 20px; pointer-events: none; max-width: 100%; }
 .vh-eyebrow { margin: 0 0 32px; font-size: 10px; letter-spacing: 2px; color: var(--tb-violet); }
-.vh-copy h1 { margin: 0; font-family: var(--tb-display); font-size: clamp(72px, 8.5vw, 128px); letter-spacing: -.06em; font-weight: 400; line-height: 1.15; white-space: nowrap; color: var(--tb-violet); text-shadow: 0 10px 24px rgba(106, 90, 205, 0.14); }
+.vh-copy h1 { margin: 0; font-family: var(--tb-display); font-size: clamp(72px, 8.5vw, 128px); letter-spacing: -.06em; font-weight: 400; line-height: 1.15; white-space: normal; overflow-wrap: break-word; text-wrap: balance; color: var(--tb-violet); text-shadow: 0 10px 24px rgba(106, 90, 205, 0.14); }
 .violet-home[lang=en] h1 { font-size: clamp(84px, 10.5vw, 160px); }
 .vh-copy h1 em { position: relative; font-style: normal; isolation: isolate; display: inline-block; pointer-events: auto; transition: transform .28s cubic-bezier(.22, 1, .36, 1); }
 .vh-copy h1 em:hover { transform: translateY(-2px) rotate(-1deg); }
@@ -44,93 +44,90 @@
   75% { transform: translate(calc(var(--dx, 20px) * var(--amp, 1) * -.3), calc(var(--dy, 16px) * var(--amp, 1) * -1)); }
 }
 .vh-field { --amp: 1; }
-@media (max-width: 700px) { .vh-field { --amp: .55; } }
-@media(max-width:1199px){.violet-home{min-height:850px}.vh-copy{padding:160px 20px}.vh-word{font-size:13px;padding:6px 5px}.vh-word-0{--x:18%;--y:7%}.vh-word-1{--x:35%;--y:6%}.vh-word-2{--x:12%;--y:28%}.vh-word-3{--x:86%;--y:11%}.vh-word-4{--x:88%;--y:28%}.vh-word-5{--x:10%;--y:42%}.vh-word-6{--x:25%;--y:15%}.vh-word-7{--x:10%;--y:70%}.vh-word-8{--x:66%;--y:6%}.vh-word-9{--x:12%;--y:56%}.vh-word-10{--x:14%;--y:81%}.vh-word-11{--x:88%;--y:56%}.vh-word-12{--x:35%;--y:95%}.vh-word-13{--x:86%;--y:81%}.vh-word-14{--x:76%;--y:16%}.vh-word-15{--x:50%;--y:5%}.vh-word-16{--x:20%;--y:88%}.vh-word-17{--x:90%;--y:70%}.vh-word-18{--x:65%;--y:95%}.vh-word-19{--x:90%;--y:42%}.vh-word-20{--x:78%;--y:88%}}
-@media(max-width:700px){.violet-home{min-height:1150px}.vh-copy{padding:300px 14px 340px;max-width:100%;}.vh-copy h1{font-size:clamp(46px,12vw,74px)}.violet-home[lang=en] h1{font-size:clamp(52px,14vw,90px)}.vh-description{font-size:12px}.vh-eyebrow{font-size:9px;letter-spacing:1.2px}.vh-actions{gap:9px}.vh-actions a{padding:12px 14px;font-size:12px;gap:12px}.vh-word{font-size:11px;padding:8px 4px}.vh-word-0{--x:29%;--y:3%}.vh-word-1{--x:71%;--y:3%}.vh-word-2{--x:28%;--y:15%}.vh-word-3{--x:71%;--y:15%}.vh-word-4{--x:29%;--y:73%}.vh-word-5{--x:27%;--y:19%}.vh-word-6{--x:71%;--y:19%}.vh-word-7{--x:71%;--y:73%}.vh-word-8{--x:27%;--y:7%}.vh-word-9{--x:27%;--y:11%}.vh-word-10{--x:28%;--y:23%}.vh-word-11{--x:28%;--y:78%}.vh-word-12{--x:29%;--y:83%}.vh-word-13{--x:71%;--y:83%}.vh-word-14{--x:71%;--y:11%}.vh-word-15{--x:71%;--y:7%}.vh-word-16{--x:28%;--y:88%}.vh-word-17{--x:71%;--y:78%}.vh-word-18{--x:71%;--y:88%}.vh-word-19{--x:71%;--y:23%}.vh-word-20{--x:50%;--y:94%}}
-@media(prefers-reduced-motion:reduce){.vh-word span,.vh-actions a{animation:none}.vh-word,.vh-copy h1 em,.vh-actions a,.vh-actions a::after{transition:none}.vh-copy h1 em:hover,.vh-actions a:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){.vh-word span,.vh-actions a{animation:none}.vh-copy h1 em,.vh-actions a,.vh-actions a::after{transition:none}.vh-copy h1 em:hover,.vh-actions a:hover{transform:none}}
 
-/* Only the landing page is a single-screen composition. Content routes keep
-   their normal document scrolling, including after client-side navigation. */
-@media (max-width: 1199px) {
-  html:has(.tb-homepage), body:has(.tb-homepage) {
-    height: 100%;
-    overflow: hidden;
-    overscroll-behavior: none;
-  }
-  .tb-homepage {
-    height: calc(100svh - var(--tb-announcement-height, 0px));
-    height: calc(100dvh - var(--tb-announcement-height, 0px));
-    min-height: 0;
-    overflow: clip;
-  }
-  .tb-homepage > main { min-height: 0; padding-top: 0; }
-  .tb-homepage .violet-home {
-    min-height: 0;
-    height: 100%;
+/* Reflow capabilities into a compact in-flow wrapping strip on narrow or short
+   viewports so hero copy, compatibility link, and footer remain unobstructed. */
+@media (max-width: 1199px), (max-height: 680px) {
+  .violet-home {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding: 24px max(16px, env(safe-area-inset-right)) 28px max(16px, env(safe-area-inset-left));
     box-sizing: border-box;
-    padding: calc(var(--tb-header-height) + 16px) max(16px, env(safe-area-inset-right)) calc(var(--tb-header-height) + 16px + var(--tb-announcement-height, 0px)) max(16px, env(safe-area-inset-left));
   }
-  .tb-homepage .vh-copy { width: min(100%, 760px); max-width: 100%; padding: 0; }
-  .tb-homepage .vh-eyebrow { margin-bottom: 20px; }
-  .tb-homepage .vh-description { margin-top: 20px; }
-  .tb-homepage .vh-actions { margin-top: 22px; }
-  .tb-homepage .vh-compat { margin-top: 14px; font-size: 12px; }
-  .tb-homepage .tb-footer {
-    position: absolute;
-    inset: auto 0 0;
-    padding-bottom: max(17px, env(safe-area-inset-bottom));
+  .vh-copy {
+    width: min(100%, 760px);
+    max-width: 100%;
+    padding: 0;
   }
-  .tb-homepage .vh-word { display: none; font-size: 12px; padding: 10px 4px; }
-  /* A smaller ambient selection leaves the title and actions unobstructed. */
-  .tb-homepage :is(.vh-word-0, .vh-word-1, .vh-word-4, .vh-word-15) { display: block; }
-  .tb-homepage .vh-word-0 { --x: 30%; --y: 19%; }
-  .tb-homepage .vh-word-15 { --x: 78%; --y: 22%; }
-  .tb-homepage .vh-word-1 { --x: 70%; --y: 80%; }
-  .tb-homepage .vh-word-4 { --x: 29%; --y: 85%; }
+  .vh-eyebrow { margin-bottom: 18px; }
+  .vh-description { margin-top: 18px; }
+  .vh-actions { margin-top: 22px; }
+  .vh-compat { margin-top: 14px; font-size: 12px; }
+  .vh-field {
+    position: relative;
+    inset: auto;
+    width: min(100%, 760px);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 4px 12px;
+    pointer-events: auto;
+    --amp: 0;
+  }
+  .vh-word {
+    position: relative;
+    left: auto;
+    top: auto;
+    transform: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 6px 6px;
+    font-size: 13px;
+    white-space: normal;
+    text-align: center;
+    max-width: 100%;
+  }
+  .vh-word span { animation: none; }
 }
 @media (max-width: 700px) {
-  .tb-homepage .vh-copy h1 { font-size: clamp(42px, 11.8vw, 78px); }
-  .tb-homepage .violet-home[lang=en] h1 { font-size: clamp(48px, 13vw, 90px); }
-  .tb-homepage .violet-home[lang=ko] h1 { font-size: clamp(40px, 11.5vw, 76px); letter-spacing: -.055em; }
-  .tb-homepage .vh-description { word-break: keep-all; overflow-wrap: break-word; }
-  .tb-homepage .vh-actions a { min-height: 46px; gap: 10px; padding: 10px 12px; }
+  .vh-copy h1 { font-size: clamp(38px, 11.5vw, 74px); }
+  .violet-home[lang=en] h1 { font-size: clamp(44px, 13vw, 86px); }
+  .violet-home[lang=ko] h1 { font-size: clamp(36px, 11vw, 72px); letter-spacing: -.055em; }
+  .vh-eyebrow { font-size: 9px; letter-spacing: 1.2px; }
+  .vh-description { font-size: 12px; word-break: keep-all; overflow-wrap: break-word; }
+  .vh-actions { gap: 9px; }
+  .vh-actions a { min-height: 46px; gap: 10px; padding: 10px 12px; font-size: 12px; }
+  .vh-word { font-size: 12px; padding: 6px 5px; }
 }
-@media (max-width: 1199px) and (max-height: 700px) {
-  .tb-homepage .vh-word-0 { --y: 19%; }
-  .tb-homepage .vh-word-15 { --y: 20%; }
-  .tb-homepage .vh-word-1 { --y: 83%; }
-  .tb-homepage .vh-word-4 { display: none; }
-}
-@media (max-width: 1199px) and (max-height: 500px) {
-  :root:has(.tb-homepage) { --tb-header-height: 56px; }
-  .tb-homepage .tb-footer { padding-top: 9px; padding-bottom: max(9px, env(safe-area-inset-bottom)); }
-  .tb-homepage .violet-home { padding-block: 56px calc(56px + var(--tb-announcement-height, 0px)); }
-  .tb-homepage .vh-copy h1, .tb-homepage .violet-home[lang=en] h1, .tb-homepage .violet-home[lang=ko] h1 { font-size: 42px; }
-  .tb-homepage .vh-eyebrow { margin-bottom: 6px; }
-  .tb-homepage .vh-description { font-size: 12px; line-height: 1.6; margin-top: 10px; }
-  .tb-homepage .vh-actions { margin-top: 12px; }
-  .tb-homepage .vh-actions a { min-height: 40px; padding: 8px 14px; }
-  .tb-homepage .vh-compat { display: none; }
-  .tb-homepage .vh-field { display: none; }
-}
-
-/* Desktop landing page: fit exactly one viewport, including the announcement
-   banner's height, so the document never scrolls. */
-@media (min-width: 1200px) {
-  html:has(.tb-homepage), body:has(.tb-homepage) {
-    height: 100%;
-    overflow: hidden;
-    overscroll-behavior: none;
+@media (max-width: 420px) {
+  .vh-actions {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
   }
-  .tb-homepage {
-    height: calc(100dvh - var(--tb-announcement-height, 0px));
-    min-height: 0;
-    overflow: clip;
+  .vh-actions a {
+    justify-content: center;
   }
-  .tb-homepage > main { min-height: 0; }
-  .tb-homepage .violet-home { min-height: 0; }
-  .tb-homepage .vh-copy { padding-block: 0; }
 }
-@media (min-width: 1200px) and (max-height: 640px) {
-  .tb-homepage .vh-compat { display: none; }
+@media (max-height: 540px) {
+  .violet-home {
+    gap: 16px;
+    padding-block: 16px 20px;
+  }
+  .vh-copy h1,
+  .violet-home[lang=en] h1,
+  .violet-home[lang=ko] h1 {
+    font-size: clamp(34px, 8vw, 48px);
+  }
+  .vh-eyebrow { margin-bottom: 8px; }
+  .vh-description { font-size: 12px; line-height: 1.6; margin-top: 10px; }
+  .vh-actions { margin-top: 14px; }
+  .vh-actions a { min-height: 40px; padding: 8px 14px; }
+  .vh-compat { margin-top: 10px; }
 }
