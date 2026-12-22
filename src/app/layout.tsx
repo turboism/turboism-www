@@ -7,6 +7,7 @@ import './violet-home.css';
 import './violet-typography.css';
 import { AnnouncementBanner } from '@/components/announcement-banner';
 import { LocaleProvider } from '@/components/locale-provider';
+import { MotionProvider } from '@/components/motion/motion-provider';
 import { siteConfig } from '@/data/site';
 import { toHtmlLang } from '@/lib/i18n';
 import { resolveRequestLocale } from '@/lib/request-locale';
@@ -30,8 +31,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang={toHtmlLang(initialLocale)} className={`${brandFontVariables} h-full antialiased`}>
       <body className="relative flex min-h-full flex-col">
         <LocaleProvider initialLocale={initialLocale}>
-          <AnnouncementBanner />
-          {children}
+          <MotionProvider>
+            <AnnouncementBanner />
+            {children}
+          </MotionProvider>
         </LocaleProvider>
       </body>
     </html>

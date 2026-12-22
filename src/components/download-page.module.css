@@ -130,16 +130,11 @@
 
 .channelIndicator {
   position: absolute;
-  top: 5px;
-  bottom: 5px;
-  left: 5px;
-  width: calc(50% - 5px);
+  inset: 0;
   border-radius: 6px;
   background: var(--tb-yellow);
   border: 1px solid rgba(106, 90, 205, 0.34);
   box-shadow: 2px 3px 0 rgba(106, 90, 205, 0.16);
-  transform: translateX(0) rotate(-0.6deg);
-  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
   pointer-events: none;
   z-index: 0;
 }
@@ -153,10 +148,6 @@
   height: 6px;
   border-radius: 50%;
   background: var(--tb-violet);
-}
-
-.channels[data-active-channel="beta"] .channelIndicator {
-  transform: translateX(100%) rotate(0.6deg);
 }
 
 .channels button {
@@ -182,11 +173,15 @@
 }
 
 .channels button span {
+  position: relative;
+  z-index: 1;
   font-size: 14px;
   font-weight: 600;
 }
 
 .channels small {
+  position: relative;
+  z-index: 1;
   font-size: 10px;
   font-weight: 400;
 }
@@ -194,6 +189,11 @@
 .channels button[aria-pressed=true] {
   color: var(--tb-ink);
   transform: translateY(-1px);
+}
+
+.metaRowWrap {
+  min-width: 0;
+  flex: 1;
 }
 
 .metaRow {
@@ -206,14 +206,6 @@
   flex: 1;
   position: relative;
   z-index: 1;
-}
-
-.metaRow[data-switch-dir="forward"] {
-  animation: metaSlideForward 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.metaRow[data-switch-dir="backward"] {
-  animation: metaSlideBackward 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .releaseMeta {
@@ -294,7 +286,6 @@
   box-shadow: 3px 4px 0 rgba(48, 41, 75, 0.07);
   transform: rotate(-0.3deg);
   transform-origin: 24px 0;
-  animation: stickyNotePeelIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .warning::before {
@@ -323,22 +314,6 @@
   gap: 32px;
   align-items: start;
   margin: 34px 0 36px;
-}
-
-.contentGrid[data-switch-dir="forward"] .downloadCol {
-  animation: journalPageForward 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.contentGrid[data-switch-dir="forward"] .notesCol {
-  animation: journalPageForward 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
-}
-
-.contentGrid[data-switch-dir="backward"] .downloadCol {
-  animation: journalPageBackward 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.contentGrid[data-switch-dir="backward"] .notesCol {
-  animation: journalPageBackward 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
 }
 
 .downloadCol {
@@ -502,6 +477,7 @@
 
 .download {
   position: relative;
+  overflow: hidden;
   z-index: 1;
   display: flex;
   justify-content: space-between;

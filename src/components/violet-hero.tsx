@@ -1,12 +1,26 @@
 'use client';
 import Link from 'next/link';
 import type { CSSProperties, PointerEvent, KeyboardEvent } from 'react';
+import { m } from 'motion/react';
 import type { BrandLocale } from '@/brand/shell';
+import { BorderBeam } from '@/components/motion/border-beam';
+import { TextReveal } from '@/components/motion/text-reveal';
+import {
+  DURATION_BASE_SEC,
+  REVEAL_OFFSET_PX,
+  VIOLET_EASE,
+} from '@/components/motion/tokens';
 import {
   ACTION_BUTTON_MAX_TILT_DEG,
   applyTiltVariables,
   resetTiltVariables,
 } from '@/lib/tilt-3d';
+
+const HERO_EYEBROW_DELAY_SEC = 0.02;
+const HERO_TITLE_DELAY_SEC = 0.07;
+const HERO_DESCRIPTION_DELAY_SEC = 0.18;
+const HERO_ACTIONS_DELAY_SEC = 0.24;
+const HERO_COMPAT_DELAY_SEC = 0.32;
 export const capabilities = {
   ko: [
     '파라미터 일괄 전송',
@@ -159,11 +173,39 @@ function wander(index: number): CSSProperties {
 }
 export function VioletHero({ lang }: { lang: BrandLocale }) {
   const text = copy[lang];
+  const headlineSegments = [
+    text.title[0],
+    <em key="highlight">{text.title[1]}</em>,
+    text.title[2],
+  ].filter((segment) => segment !== '');
+
   return <section className="violet-home" lang={lang === 'zh' ? 'zh-CN' : lang} aria-labelledby="violet-heading" onKeyDown={event => { if (event.key === 'Escape') { const node = event.currentTarget; node.dataset.paused = node.dataset.paused === 'true' ? 'false' : 'true'; } }}>
-    <div className="vh-copy"><p className="vh-eyebrow">LESS ROUTINE, MORE CREATION</p>
-      <h1 id="violet-heading">{text.title[0]}<em>{text.title[1]}</em>{text.title[2]}</h1>
-      <p className="vh-description">{text.description}</p>
-      <div className="vh-actions">
+    <div className="vh-copy">
+      <m.p
+        className="vh-eyebrow"
+        initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.5 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: DURATION_BASE_SEC, delay: HERO_EYEBROW_DELAY_SEC, ease: VIOLET_EASE }}
+      >
+        LESS ROUTINE, MORE CREATION
+      </m.p>
+      <h1 id="violet-heading">
+        <TextReveal segments={headlineSegments} baseDelaySec={HERO_TITLE_DELAY_SEC} />
+      </h1>
+      <m.p
+        className="vh-description"
+        initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: DURATION_BASE_SEC, delay: HERO_DESCRIPTION_DELAY_SEC, ease: VIOLET_EASE }}
+      >
+        {text.description}
+      </m.p>
+      <m.div
+        className="vh-actions"
+        initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.7 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: DURATION_BASE_SEC, delay: HERO_ACTIONS_DELAY_SEC, ease: VIOLET_EASE }}
+      >
         <Link
           className="vh-secondary vh-about"
           href="/about"
@@ -178,6 +220,7 @@ export function VioletHero({ lang }: { lang: BrandLocale }) {
           onPointerMove={(event) => applyTiltVariables(event.currentTarget, event, ACTION_BUTTON_MAX_TILT_DEG)}
           onPointerLeave={(event) => resetTiltVariables(event.currentTarget)}
         >
+          <BorderBeam variant="primary" />
           {text.download}<span aria-hidden="true">↓</span>
         </Link>
         <Link
@@ -186,10 +229,18 @@ export function VioletHero({ lang }: { lang: BrandLocale }) {
           onPointerMove={(event) => applyTiltVariables(event.currentTarget, event, ACTION_BUTTON_MAX_TILT_DEG)}
           onPointerLeave={(event) => resetTiltVariables(event.currentTarget)}
         >
+          <BorderBeam variant="warm" />
           {text.features}
         </Link>
-      </div>
-      <p className="vh-compat">{text.supportBefore}<span className="vh-support">Cubism Editor</span>{text.supportAfter} · <a href="https://turboism.dev/docs/use/compatibility">{text.compatibility}</a></p>
+      </m.div>
+      <m.p
+        className="vh-compat"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: DURATION_BASE_SEC, delay: HERO_COMPAT_DELAY_SEC, ease: VIOLET_EASE }}
+      >
+        {text.supportBefore}<span className="vh-support">Cubism Editor</span>{text.supportAfter} · <a href="https://turboism.dev/docs/use/compatibility">{text.compatibility}</a>
+      </m.p>
     </div>
     <p className="vh-sr" id="capability-help">{text.help}</p>
     <div className="vh-field" role="group" aria-label={text.field} aria-describedby="capability-help">{capabilities[lang].map((label, index) => <button key={index} type="button" className={`vh-word vh-word-${index}`} aria-label={`${text.move} ${label}`} style={wander(index)} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end} onKeyDown={keyboard}><span>{label}</span></button>)}</div>

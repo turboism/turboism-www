@@ -1,7 +1,20 @@
 'use client';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
+import { AnimatePresence, m } from 'motion/react';
 import { useLocale } from '@/components/locale-provider';
+import { BorderBeam } from '@/components/motion/border-beam';
+import { ChannelTransition } from '@/components/motion/reveal';
+import { SlidingNumber } from '@/components/motion/sliding-number';
+import {
+  DURATION_BASE_SEC,
+  DURATION_FAST_SEC,
+  REVEAL_OFFSET_PX,
+  SPRING_SNAPPY,
+  VIEWPORT_ONCE,
+  VIOLET_EASE,
+  computeStaggerDelay,
+} from '@/components/motion/tokens';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { toHtmlLang, type Language } from '@/lib/i18n';
@@ -171,36 +184,66 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
     <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{renderHeroTitle(text.title, showDownloadCounts?cumulative:null)}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
     <div className={styles.controls}>
       <div className={styles.channels} data-active-channel={channel} role="group" aria-label={text.channel}>
-        <span className={styles.channelIndicator} aria-hidden="true" />
         {(['stable','beta'] as const).map(value => (
           <button key={value} type="button" data-channel={value} aria-pressed={channel === value} onClick={() => void choose(value)}>
+            {channel === value && (
+              <m.span
+                layoutId="download-channel-pill"
+                className={styles.channelIndicator}
+                transition={SPRING_SNAPPY}
+                aria-hidden="true"
+              />
+            )}
             <span>{text[value]}</span>
             <small>{text[value === 'stable' ? 'stableHint' : 'betaHint']}</small>
           </button>
         ))}
       </div>
       {release && (
-        <div key={`${release.channel}-${release.version}`} className={styles.metaRow} data-switch-dir={switchDirection ?? undefined}>
-          <div className={styles.releaseMeta}>
-            <strong>{text.version} {release.version}</strong>
-            {release.buildNumber !== null && <span>Build {release.buildNumber}</span>}
-            <span>{new Intl.DateTimeFormat(toHtmlLang(lang), {dateStyle: 'medium', timeZone: 'UTC'}).format(new Date(release.publishedAt))} UTC</span>
-            <a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">
-              {text.revision} <code>{release.sourceRevision.slice(0, 8)}</code> ↗
-            </a>
-            {showDownloadCounts && <DownloadCount key={release.version} version={release.version} lang={lang} data={counts} />}
+        <ChannelTransition
+          transitionKey={`${release.channel}-${release.version}`}
+          direction={switchDirection}
+          className={styles.metaRowWrap}
+        >
+          <div className={styles.metaRow} data-switch-dir={switchDirection ?? undefined}>
+            <div className={styles.releaseMeta}>
+              <strong>{text.version} {release.version}</strong>
+              {release.buildNumber !== null && <span>Build {release.buildNumber}</span>}
+              <span>{new Intl.DateTimeFormat(toHtmlLang(lang), {dateStyle: 'medium', timeZone: 'UTC'}).format(new Date(release.publishedAt))} UTC</span>
+              <a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">
+                {text.revision} <code>{release.sourceRevision.slice(0, 8)}</code> ↗
+              </a>
+              {showDownloadCounts && <DownloadCount key={release.version} version={release.version} lang={lang} data={counts} />}
+            </div>
+            <p className={styles.compatibility} data-release-compatibility={compatibility.hasDetails ? 'ready' : 'fallback'}>
+              <span data-compatibility-summary>{compatibility.summary ?? text.compatibility}</span>
+              <a data-compatibility-link href={compatibility.matrixUrl}>{text.compatibilityDetails} →</a>
+            </p>
           </div>
-          <p className={styles.compatibility} data-release-compatibility={compatibility.hasDetails ? 'ready' : 'fallback'}>
-            <span data-compatibility-summary>{compatibility.summary ?? text.compatibility}</span>
-            <a data-compatibility-link href={compatibility.matrixUrl}>{text.compatibilityDetails} →</a>
-          </p>
-        </div>
+        </ChannelTransition>
       )}
     </div>
-    {channel !== 'stable' && <p className={styles.warning}>{text.betaWarning}</p>}
+    <AnimatePresence initial={false}>
+      {channel !== 'stable' && (
+        <m.p
+          key="beta-warning"
+          className={styles.warning}
+          initial={{ opacity: 0, y: -REVEAL_OFFSET_PX * 0.5 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -REVEAL_OFFSET_PX * 0.4 }}
+          transition={{ duration: DURATION_FAST_SEC, ease: VIOLET_EASE }}
+        >
+          {text.betaWarning}
+        </m.p>
+      )}
+    </AnimatePresence>
     <div aria-busy={busy} aria-live="polite" className={styles.results}>
-      {busy ? <div className={styles.state}><span className={styles.loader} aria-hidden="true"/><h2>{text.loading}</h2></div> : release ? <>
-        <div key={`${release.channel}-${release.version}`} className={styles.contentGrid} data-switch-dir={switchDirection ?? undefined}>
+      {busy ? <div className={styles.state}><span className={styles.loader} aria-hidden="true"/><h2>{text.loading}</h2></div> : release ? (
+        <ChannelTransition
+          transitionKey={`${release.channel}-${release.version}`}
+          direction={switchDirection}
+        >
+          <div className={styles.contentGrid} data-switch-dir={switchDirection ?? undefined}>
           <div ref={downloadColRef} className={styles.downloadCol}>
             <div className={styles.variantsContainer}>
               {installerAsset && (
@@ -293,7 +336,8 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
             </section>
           </div>
         </div>
-      </> : <section key={`${channel}-${data.status}`} className={styles.state} data-switch-dir={switchDirection ?? undefined} data-release-status={data.status} data-release-error={data.status==='unavailable'?data.error.code:undefined}>
+        </ChannelTransition>
+      ) : <section key={`${channel}-${data.status}`} className={styles.state} data-switch-dir={switchDirection ?? undefined} data-release-status={data.status} data-release-error={data.status==='unavailable'?data.error.code:undefined}>
         {data.status !== 'unavailable' && <p className={styles.stateLabel}>{text[channel]}</p>}
         <h2>{data.status==='not_published'?text.empty:text.unavailable}</h2>
         <p>{data.status==='not_published'?text.emptyText:unavailableMessage(text,data.status==='unavailable'?data.error.code:'')}</p>
@@ -331,10 +375,22 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
         </div>
       ) : (
         <ul className={styles.archiveList} data-previous-versions-status="ready">
-          {previousReleases.map((item) => {
+          {previousReleases.map((item, index) => {
             const checksumUrl = item.installer?.checksumUrl ?? item.portable?.checksumUrl ?? null;
             return (
-              <li key={item.tag} className={styles.archiveItem} data-archive-version={item.version}>
+              <m.li
+                key={item.tag}
+                className={styles.archiveItem}
+                data-archive-version={item.version}
+                initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.6 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={VIEWPORT_ONCE}
+                transition={{
+                  duration: DURATION_BASE_SEC,
+                  delay: computeStaggerDelay(index),
+                  ease: VIOLET_EASE,
+                }}
+              >
                 <div className={styles.archiveMeta}>
                   <span className={styles.archiveVersion}>v{item.version}</span>
                   <time dateTime={item.publishedAt}>{dateFormatter.format(new Date(item.publishedAt))} UTC</time>
@@ -361,7 +417,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
                     {text.githubRelease} ↗
                   </a>
                 </div>
-              </li>
+              </m.li>
             );
           })}
         </ul>
@@ -385,7 +441,7 @@ function renderHeroTitle(title: string, count: number | null) {
           ism
           {count != null && (
             <span className={styles.heroBackdropCount} aria-hidden="true">
-              {count}
+              <SlidingNumber value={count} />
             </span>
           )}
         </span>
@@ -500,6 +556,7 @@ function AssetCard({
       <h2>{title}</h2>
       <p>{hint}</p>
       <a className={styles.download} href={primaryHref} aria-label={`${text.download} ${asset.name}`} data-auto-source={useEdge?'edge':'official'}>
+        {showRecommended && <BorderBeam variant="primary" />}
         {text.download}
       </a>
       <span hidden aria-hidden="true">{asset.sha256}</span>
