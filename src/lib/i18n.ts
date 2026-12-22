@@ -12,6 +12,22 @@ export function isLanguage(value: string | null | undefined): value is Language 
   return languages.includes(value as Language);
 }
 
+export function toHtmlLang(locale: Language): "en" | "zh-CN" | "ja" | "ko" {
+  return locale === "zh" ? "zh-CN" : locale;
+}
+
+export function resolveLocale(
+  stored?: string | null,
+  acceptLanguage?: string | null,
+): Language {
+  if (isLanguage(stored)) return stored;
+  const accept = acceptLanguage?.split(",")[0]?.trim().toLowerCase() ?? "";
+  if (accept.startsWith("zh")) return "zh";
+  if (accept.startsWith("ja")) return "ja";
+  if (accept.startsWith("ko")) return "ko";
+  return DEFAULT_LANGUAGE;
+}
+
 export function readStoredLanguage(): Language | null {
   return readLanguagePreference();
 }
