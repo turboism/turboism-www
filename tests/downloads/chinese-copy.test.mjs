@@ -15,10 +15,10 @@ test('Chinese EXE description uses the requested concise setup wording', () => {
   assert.equal(downloadCopy.zh.windowsHint, '最佳选择, 通过安装向导配置, 带有卸载入口');
 });
 
-test('all four languages describe portable ZIP with bundled offline GraalJS',()=>{
+test('all four languages describe portable ZIP with bundled plugins and omit channel-unaware GraalJS copy',()=>{
  for(const lang of ['en','zh','ja','ko']){
   assert.ok(downloadCopy[lang].portable.includes('ZIP'));
-  assert.match(downloadCopy[lang].portableHint,/GraalJS/);
+  assert.doesNotMatch(downloadCopy[lang].portableHint,/GraalJS/);
   for(const retired of ['thin','thinVariant','fullVariant'])assert.equal(downloadCopy[lang][retired],undefined);
  }
  const page=readFileSync(new URL('../../src/components/download-page.tsx',import.meta.url),'utf8');

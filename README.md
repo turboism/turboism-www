@@ -118,4 +118,4 @@ To revive it, define `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (and `CL
 - `/thanks/*` acknowledgements, proxied to the independent Thanks deployment while preserving the apex path
 - `/market/*` permanent compatibility redirect to `/plugins/*`
 
-`PROTOTYPE-NOTES.md`, `docs/prototype.md`, and `placeholder/` are retained only as historical design material. They are not deployment instructions and must not be used for the canonical `turboism.dev` deployment.
+`PROTOTYPE-NOTES.md` and `docs/prototype.md` are retained only as historical design material. They are not deployment instructions and must not be used for the canonical `turboism.dev` deployment.

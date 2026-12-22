@@ -154,6 +154,6 @@ test('hero compatibility line states the supported Cubism Editor range and links
   assert.equal(copy.zh.compatibility, '兼容性说明');
   assert.equal(copy.ja.compatibility, '互換性について');
   assert.equal(copy.ko.compatibility, '호환성 안내');
-  for (const locale of ['en', 'zh', 'ja', 'ko'] as const) assert.match(copy[locale].supportAfter, /5\.0\.00 – 5\.3\.04/);
+  for (const locale of ['en', 'zh', 'ja', 'ko'] as const) assert.match(copy[locale].supportAfter, /5\.0\.00 – 5\.3\.05/);
   assert.match(source, /href="https:\/\/turboism\.dev\/docs\/use\/compatibility"/);
 });
