@@ -4,12 +4,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale } from '@/components/locale-provider';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { toHtmlLang, type Language } from '@/lib/i18n';
 import styles from './features-page.module.css';
 
 const EMBED_TIMEOUT_MS = 8000;
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), iframe:not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 type PlayerState = 'loading' | 'ready' | 'failed';
 
@@ -105,7 +109,6 @@ const copy: Record<Language, FeaturesCopy> = {
     openBilibili: 'Bilibili에서 보기',
   },
 };
-
 function VideoCard({
   id,
   title,
@@ -148,8 +151,7 @@ export function FeaturesPage() {
   const [playerState, setPlayerState] = useState<PlayerState>('loading');
   const [reloadKey, setReloadKey] = useState(0);
 
-  const triggerRef = useRef<HTMLElement | null>(null);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const activeEntry = activeVideoId
@@ -160,79 +162,16 @@ export function FeaturesPage() {
     : null;
 
   const openVideo = useCallback((id: string, trigger: HTMLButtonElement) => {
-    triggerRef.current = trigger;
+    lastTriggerRef.current = trigger;
     setActiveVideoId(id);
     setPlayerState('loading');
     setReloadKey(0);
-  }, []);
-
-  const closeVideo = useCallback(() => {
-    const trigger = triggerRef.current;
-    triggerRef.current = null;
-    setActiveVideoId(null);
-    window.requestAnimationFrame(() => {
-      if (trigger?.isConnected) {
-        trigger.focus();
-      }
-    });
   }, []);
 
   const retryVideo = useCallback(() => {
     setPlayerState('loading');
     setReloadKey((prev) => prev + 1);
   }, []);
-
-  useEffect(() => {
-    if (!activeVideoId) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const focusTarget = closeButtonRef.current ?? dialogRef.current;
-    focusTarget?.focus();
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        closeVideo();
-        return;
-      }
-
-      if (e.key !== 'Tab') return;
-      const dialog = dialogRef.current;
-      if (!dialog) return;
-
-      const focusables = Array.from(
-        dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter((el) => !el.hasAttribute('disabled') && el.getClientRects().length > 0);
-
-      if (focusables.length === 0) {
-        e.preventDefault();
-        dialog.focus();
-        return;
-      }
-
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement as HTMLElement | null;
-
-      if (e.shiftKey) {
-        if (!active || active === first || !dialog.contains(active)) {
-          e.preventDefault();
-          last.focus();
-        }
-      } else if (!active || active === last || !dialog.contains(active)) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [activeVideoId, closeVideo]);
 
   useEffect(() => {
     if (!activeVideoId) return;
@@ -280,101 +219,101 @@ export function FeaturesPage() {
             <span aria-hidden="true">↗</span>
           </a>
         </div>
-        {activeVideo && (
-          <div
-            className={styles.modalBackdrop}
-            onClick={closeVideo}
+        <Dialog
+          open={activeVideo !== null}
+          onOpenChange={(open) => {
+            if (!open) setActiveVideoId(null);
+          }}
+        >
+          <DialogContent
+            overlayClassName={styles.modalBackdrop}
+            viewportClassName={styles.modalViewport}
+            className={styles.modalContent}
+            initialFocus={closeButtonRef}
+            finalFocus={lastTriggerRef}
           >
-            <div
-              ref={dialogRef}
-              className={styles.modalContent}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="features-modal-title"
-              tabIndex={-1}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className={styles.modalHeader}>
-                <h2 id="features-modal-title" className={styles.modalTitle}>
-                  {activeVideo.title}
-                </h2>
-                <button
-                  ref={closeButtonRef}
-                  type="button"
-                  className={styles.modalClose}
-                  onClick={closeVideo}
-                  aria-label={text.close}
-                >
-                  ✕
-                </button>
-              </div>
-              <div className={styles.modalPlayer}>
-                {playerState !== 'failed' && (
-                  <iframe
-                    key={`${activeVideo.id}-${reloadKey}`}
-                    className={
-                      playerState === 'ready'
-                        ? styles.modalIframeReady
-                        : styles.modalIframeLoading
-                    }
-                    src={`https://player.bilibili.com/player.html?bvid=${activeVideo.id}&page=1&autoplay=1&high_quality=1&danmaku=0`}
-                    title={activeVideo.title}
-                    allow="autoplay; fullscreen"
-                    allowFullScreen
-                    referrerPolicy="no-referrer-when-downgrade"
-                    tabIndex={playerState === 'ready' ? 0 : -1}
-                    onLoad={() => setPlayerState('ready')}
-                    onError={() => setPlayerState('failed')}
-                  />
-                )}
-                {playerState === 'loading' && (
-                  <div className={styles.playerPlaceholder} role="status" aria-live="polite">
-                    <div className={styles.skeletonFrame} aria-hidden="true">
-                      <span className={styles.skeletonBar} />
-                      <span className={styles.skeletonBarShort} />
+            {activeVideo && (
+              <>
+                <div className={styles.modalHeader}>
+                  <DialogTitle className={styles.modalTitle}>
+                    {activeVideo.title}
+                  </DialogTitle>
+                  <DialogClose
+                    ref={closeButtonRef}
+                    className={styles.modalClose}
+                    aria-label={text.close}
+                  >
+                    ✕
+                  </DialogClose>
+                </div>
+                <div className={styles.modalPlayer}>
+                  {playerState !== 'failed' && (
+                    <iframe
+                      key={`${activeVideo.id}-${reloadKey}`}
+                      className={
+                        playerState === 'ready'
+                          ? styles.modalIframeReady
+                          : styles.modalIframeLoading
+                      }
+                      src={`https://player.bilibili.com/player.html?bvid=${activeVideo.id}&page=1&autoplay=1&high_quality=1&danmaku=0`}
+                      title={activeVideo.title}
+                      allow="autoplay; fullscreen"
+                      allowFullScreen
+                      referrerPolicy="no-referrer-when-downgrade"
+                      tabIndex={playerState === 'ready' ? 0 : -1}
+                      onLoad={() => setPlayerState('ready')}
+                      onError={() => setPlayerState('failed')}
+                    />
+                  )}
+                  {playerState === 'loading' && (
+                    <div className={styles.playerPlaceholder} role="status" aria-live="polite">
+                      <div className={styles.skeletonFrame} aria-hidden="true">
+                        <span className={styles.skeletonBar} />
+                        <span className={styles.skeletonBarShort} />
+                      </div>
+                      <p className={styles.playerStatus}>{text.loading}</p>
                     </div>
-                    <p className={styles.playerStatus}>{text.loading}</p>
-                  </div>
-                )}
-                {playerState === 'failed' && (
-                  <div className={styles.playerFallback} role="alert">
-                    <p className={styles.fallbackTitle}>{text.failedTitle}</p>
-                    <p className={styles.fallbackBody}>{text.failedBody}</p>
-                    <div className={styles.fallbackActions}>
-                      <button
-                        type="button"
-                        className={styles.retryButton}
-                        onClick={retryVideo}
-                      >
-                        {text.retry}
-                      </button>
-                      <a
-                        className={styles.externalLink}
-                        href={directVideoUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {text.openBilibili}
-                        <span aria-hidden="true">↗</span>
-                      </a>
+                  )}
+                  {playerState === 'failed' && (
+                    <div className={styles.playerFallback} role="alert">
+                      <p className={styles.fallbackTitle}>{text.failedTitle}</p>
+                      <p className={styles.fallbackBody}>{text.failedBody}</p>
+                      <div className={styles.fallbackActions}>
+                        <button
+                          type="button"
+                          className={styles.retryButton}
+                          onClick={retryVideo}
+                        >
+                          {text.retry}
+                        </button>
+                        <a
+                          className={styles.externalLink}
+                          href={directVideoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {text.openBilibili}
+                          <span aria-hidden="true">↗</span>
+                        </a>
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
-              <div className={styles.modalFooter}>
-                <a
-                  className={styles.modalFooterLink}
-                  href={directVideoUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {text.openBilibili}
-                  <span aria-hidden="true">↗</span>
-                </a>
-              </div>
-            </div>
-          </div>
-        )}
+                  )}
+                </div>
+                <div className={styles.modalFooter}>
+                  <a
+                    className={styles.modalFooterLink}
+                    href={directVideoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {text.openBilibili}
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                </div>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
       </main>
       <SiteFooter lang={lang} />
     </div>

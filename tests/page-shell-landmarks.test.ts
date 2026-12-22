@@ -20,24 +20,31 @@ test('PageShell renders SiteHeader, a single main landmark, and SiteFooter', () 
   assert.equal(countMatches(shell, /<\/main>/g), 1);
 });
 
-test('/roadmap and /changelog wrap content in PageShell, export unique metadata titles, and have a single h1', () => {
-  const routes = [
-    { file: 'src/app/roadmap/page.tsx', expectedTitle: 'Roadmap' },
-    { file: 'src/app/changelog/page.tsx', expectedTitle: 'Changelog' },
-  ];
+test('/roadmap uses PageShell and /changelog delegates to ChangelogPageView with unique titles and single h1', () => {
+  const roadmap = readFileSync('src/app/roadmap/page.tsx', 'utf8');
+  assert.match(roadmap, /import\s*\{\s*PageShell\s*\}\s*from\s*["']@\/components\/page-shell["']/);
+  assert.match(roadmap, /<PageShell[\s>]/);
+  assert.equal(countMatches(roadmap, /<main\b/g), 0, 'src/app/roadmap/page.tsx must delegate <main> to PageShell');
+  assert.equal(countMatches(roadmap, /<h1\b/g), 1, 'src/app/roadmap/page.tsx must render exactly one <h1>');
+  assert.match(
+    roadmap,
+    /export const metadata:\s*Metadata\s*=\s*\{[\s\S]*title:\s*["']Roadmap["']/,
+    'src/app/roadmap/page.tsx must export route-specific metadata title "Roadmap"',
+  );
 
-  for (const { file, expectedTitle } of routes) {
-    const source = readFileSync(file, 'utf8');
-    assert.match(source, /import\s*\{\s*PageShell\s*\}\s*from\s*["']@\/components\/page-shell["']/);
-    assert.match(source, /<PageShell[\s>]/);
-    assert.equal(countMatches(source, /<main\b/g), 0, `${file} must delegate <main> to PageShell`);
-    assert.equal(countMatches(source, /<h1\b/g), 1, `${file} must render exactly one <h1>`);
-    assert.match(
-      source,
-      new RegExp(`export const metadata:\\s*Metadata\\s*=\\s*\\{[\\s\\S]*title:\\s*["']${expectedTitle}["']`),
-      `${file} must export route-specific metadata title "${expectedTitle}"`,
-    );
-  }
+  const changelogRoute = readFileSync('src/app/changelog/page.tsx', 'utf8');
+  assert.match(
+    changelogRoute,
+    /export const metadata:\s*Metadata\s*=\s*\{[\s\S]*title:\s*["']Changelog["']/,
+    'src/app/changelog/page.tsx must export route-specific metadata title "Changelog"',
+  );
+  assert.match(changelogRoute, /<ChangelogPageView\b/);
+
+  const changelogView = readFileSync('src/components/changelog-page.tsx', 'utf8');
+  assert.match(changelogView, /<SiteHeader\b/);
+  assert.match(changelogView, /<SiteFooter\b/);
+  assert.equal(countMatches(changelogView, /<main\b/g), 1, 'ChangelogPageView must render exactly one <main>');
+  assert.equal(countMatches(changelogView, /<h1\b/g), 1, 'ChangelogPageView must render exactly one <h1>');
 });
 
 test('/features renders a visible localized h1 inside a single main landmark across all locales', () => {
