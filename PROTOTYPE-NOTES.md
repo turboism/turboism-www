@@ -2,7 +2,7 @@
 
 Historical record of the initial Turboism site scaffold.
 
-The current product site is the root Next.js application. Production deployment is defined only by `.github/workflows/deploy-production.yml`; the retired `placeholder/` directory and the earlier Vercel commands in repository history are not deployment instructions.
+The current product site is the root Next.js application. Production deployment is defined only by `.github/workflows/deploy-production.yml`; earlier Vercel commands in repository history are not deployment instructions.
 
 The original prototype established:
 
