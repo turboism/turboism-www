@@ -1,34 +1,15 @@
-:global(html:has(.tb-sponsor-page)),
-:global(body:has(.tb-sponsor-page)) {
-  height: 100%;
-  overflow: hidden;
-  overscroll-behavior: none;
-}
-
-.site {
-  height: calc(100dvh - var(--tb-announcement-height, 0px));
-  min-height: 0;
-  max-height: calc(100dvh - var(--tb-announcement-height, 0px));
-  overflow: clip;
-  display: flex;
-  flex-direction: column;
-  background: var(--tb-paper);
-  box-sizing: border-box;
-}
-
 .main {
-  flex: 1;
-  min-height: 0;
-  display: flex;
   align-items: center;
   justify-content: center;
-  padding: calc(var(--tb-header-height) + clamp(12px, 2vh, 28px)) 32px clamp(12px, 2vh, 28px);
+  padding-inline: 32px;
+  padding-bottom: clamp(12px, 2vh, 28px);
   color: var(--tb-ink);
   box-sizing: border-box;
 }
 
 .stage {
   width: min(1040px, 100%);
+  padding-top: clamp(12px, 2vh, 28px);
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: clamp(28px, 4.5vw, 72px);
@@ -745,18 +726,18 @@
   text-shadow: 0 1px 8px rgba(252, 251, 247, 0.96);
 }
 
-.site :global(.tb-footer) {
-  flex-shrink: 0;
-  margin-top: auto;
+:global(.tb-sponsor-page .tb-footer) {
   padding: clamp(10px, 1.8vh, 18px) 32px;
 }
 
 @media (max-width: 860px) {
   .main {
-    padding: calc(var(--tb-header-height) + clamp(8px, 1.4vh, 16px)) 20px clamp(8px, 1.4vh, 16px);
+    padding-inline: 20px;
+    padding-bottom: clamp(8px, 1.4vh, 16px);
   }
 
   .stage {
+    padding-top: clamp(8px, 1.4vh, 16px);
     grid-template-columns: 1fr;
     gap: clamp(14px, 2.2vh, 22px);
     max-width: 520px;
@@ -798,7 +779,16 @@
 
 @media (max-width: 700px) {
   .main {
-    padding: calc(var(--tb-header-height) + clamp(6px, 1.2vh, 12px)) 16px clamp(6px, 1.2vh, 12px);
+    padding-inline: 16px;
+    padding-bottom: clamp(6px, 1.2vh, 12px);
+  }
+
+  .stage {
+    padding-top: clamp(6px, 1.2vh, 12px);
+  }
+
+  :global(.tb-sponsor-page .tb-footer) {
+    padding: 17px 20px;
   }
 
   .hero h1 {
@@ -935,17 +925,8 @@
 }
 
 @media (max-height: 540px) {
-  :root:has(.tb-sponsor-page) {
-    --tb-header-height: 56px;
-  }
-
   .hero h1 {
     font-size: 26px;
-  }
-
-  .cardHint,
-  .more p {
-    display: none;
   }
 }
 
