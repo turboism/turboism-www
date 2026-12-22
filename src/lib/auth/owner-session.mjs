@@ -72,7 +72,8 @@ export function verifyOwnerSession(token, secret, nowMs = Date.now()) {
     return null;
   }
   if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return null;
-  const { githubId, login, issuedAt, expiresAt } = payload;
+  const { githubId, login, provider, issuedAt, expiresAt } = payload;
+  if (provider !== undefined && provider !== 'github') return null;
   if (!isPositiveSafeInt(githubId) || typeof login !== 'string' || login.length === 0) return null;
   if (!isPositiveSafeInt(issuedAt) || !isPositiveSafeInt(expiresAt) || expiresAt <= issuedAt) return null;
   if (Math.floor(nowMs / MILLISECONDS_PER_SECOND) >= expiresAt) return null;
