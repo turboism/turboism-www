@@ -60,9 +60,12 @@ jobs:
           AUTH_SESSION_SECRET: ${{ secrets.AUTH_SESSION_SECRET }}
           DOWNLOAD_COUNTS_OWNER_LOGIN: ${{ vars.DOWNLOAD_COUNTS_OWNER_LOGIN }}
         run: |
+          set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/violet-qa" playwright@1.61.1
-          "$RUNNER_TEMP/violet-qa/node_modules/.bin/playwright" install chromium
+          "$RUNNER_TEMP/violet-qa/node_modules/.bin/playwright" install --with-deps chromium
           AUTH_SESSION_SECRET="$AUTH_SESSION_SECRET" DOWNLOAD_COUNTS_OWNER_LOGIN="$DOWNLOAD_COUNTS_OWNER_LOGIN" npm run start > "$RUNNER_TEMP/violet-next.log" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true' EXIT
           node scripts/verify-violet-browser.mjs
           node scripts/verify-violet-typography.mjs
           node scripts/verify-mobile-home.mjs
@@ -109,8 +112,31 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           STAGED_URL: ${{ steps.stage.outputs.url }}
         run: |
+          set -euo pipefail
           vercel promote "$STAGED_URL" --yes --token="$VERCEL_TOKEN"
-          sleep 10
+          node --input-type=module <<'JS'
+          const deadline = Date.now() + 60_000;
+          let lastError = 'Timed out waiting for https://turboism.dev';
+          while (Date.now() < deadline) {
+            try {
+              const response = await fetch('https://turboism.dev', {
+                signal: AbortSignal.timeout(10_000),
+                cache: 'no-store',
+              });
+              const html = await response.text();
+              if (response.ok && html.includes('id="violet-heading"')) {
+                console.log('https://turboism.dev is ready.');
+                process.exit(0);
+              }
+              lastError = `HTTP ${response.status}`;
+            } catch (error) {
+              lastError = String(error);
+            }
+            await new Promise(resolve => setTimeout(resolve, 2000));
+          }
+          console.error(`Readiness poll failed after 60s: ${lastError}`);
+          process.exit(1);
+          JS
       - name: Verify the public production domain
         id: verify
         env:
@@ -119,16 +145,12 @@ jobs:
           QQ_ORIGIN: https://turboism.dev
           QQ_ROUTES: /,/sponsor,/download
           DOWNLOAD_LIVE_ONLY: '1'
-          COUNTS_LIVE_ONLY: '1'
-          AUTH_SESSION_SECRET: ${{ secrets.AUTH_SESSION_SECRET }}
-          DOWNLOAD_COUNTS_OWNER_LOGIN: ${{ vars.DOWNLOAD_COUNTS_OWNER_LOGIN }}
         run: |
+          set -euo pipefail
           node scripts/verify-vercel-stage.mjs https://turboism.dev
           node scripts/verify-mobile-home.mjs
           node scripts/verify-downloads-browser.mjs
           node src/brand/verify-qq.mjs
-          node scripts/verify-download-counts.mjs
-          node scripts/verify-count-refresh.mjs
       - name: Restore the previous deployment if this cutover failed
         if: failure() && (steps.promote.outcome == 'failure' || steps.verify.outcome == 'failure')
         env:
@@ -151,6 +173,19 @@ jobs:
             console.log('Production did not move to this staged build, or another deployment replaced it; no unrelated version will be overwritten.');
           }
           JS
+      - name: Verify live download API integration
+        id: verify-api
+        if: steps.promote.outcome == 'success' && steps.verify.outcome == 'success'
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/violet-qa/node_modules/playwright
+          SITE_ORIGIN: https://turboism.dev
+          COUNTS_LIVE_ONLY: '1'
+          AUTH_SESSION_SECRET: ${{ secrets.AUTH_SESSION_SECRET }}
+          DOWNLOAD_COUNTS_OWNER_LOGIN: ${{ vars.DOWNLOAD_COUNTS_OWNER_LOGIN }}
+        run: |
+          set -euo pipefail
+          node scripts/verify-download-counts.mjs
+          node scripts/verify-count-refresh.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         continue-on-error: true
