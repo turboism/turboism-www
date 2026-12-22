@@ -24,14 +24,14 @@
 .vh-actions a[href="/features"] { background: #eee8aa30; color: var(--tb-violet); border-color: #d8ce7b; justify-content: center; box-shadow: 0 4px 0 rgba(216, 206, 123, 0.45), 0 8px 18px -10px rgba(48, 41, 75, 0.1); }
 .vh-actions a[href="/features"]:hover { background: #eee8aa66; border-color: #b8ab45; box-shadow: 0 7px 0 -1px rgba(184, 171, 69, 0.35), 0 18px 30px -12px rgba(48, 41, 75, 0.16); }
 @media(max-width:700px){.vh-actions{grid-template-columns:auto auto}}
-.vh-support { color: #CD853F; font-weight: 500; }
+.vh-support { color: #9A5B13; font-weight: 500; }
 .vh-compat { margin: 18px 0 0; font-size: 12px; line-height: 1.6; color: var(--tb-muted); }
 .vh-compat a { pointer-events: auto; color: var(--tb-muted); text-decoration: none; border-bottom: 1px solid var(--tb-border); padding-bottom: 1px; }
 .vh-compat a:hover { color: var(--tb-violet); border-bottom-color: var(--tb-violet); }
 .vh-field { position: absolute; inset: 0; pointer-events: none; }
-.vh-word { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); background: none; border: none; padding: 10px 8px; min-height: 40px; color: var(--tb-violet); font-size: var(--size, 14px); cursor: grab; touch-action: none; pointer-events: auto; white-space: nowrap; }
-.vh-word span { display: block; opacity: .76; animation: vh-drift var(--dur, 4s) ease-in-out var(--delay, 0s) 1 both; }
-.vh-word:hover span { opacity: 1; }
+.vh-word { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); background: none; border: none; padding: 10px 8px; min-height: 40px; color: var(--tb-violet); font-size: var(--size, 14px); cursor: grab; touch-action: none; pointer-events: auto; white-space: nowrap; transition: color .2s ease; }
+.vh-word span { display: block; opacity: 1; animation: vh-drift var(--dur, 4s) ease-in-out var(--delay, 0s) 1 both; }
+.vh-word:hover { color: var(--tb-deep); }
 .vh-word[data-dragging=true] { cursor: grabbing; z-index: 4; }
 .vh-word:is(:focus-visible, [data-dragging=true]) span, .violet-home[data-paused=true] .vh-word span { animation-play-state: paused; }
 .vh-word-0{--x:18%;--y:12%;--size:15px}.vh-word-1{--x:34%;--y:8%;--size:15px}.vh-word-2{--x:12%;--y:38%;--size:16px}.vh-word-3{--x:86%;--y:12%;--size:14px}.vh-word-4{--x:88%;--y:25%;--size:15px}.vh-word-5{--x:9%;--y:52%;--size:14px}.vh-word-6{--x:11%;--y:25%;--size:14px}.vh-word-7{--x:10%;--y:78%;--size:15px}.vh-word-8{--x:69%;--y:8%;--size:14px}.vh-word-9{--x:24%;--y:21%;--size:15px}.vh-word-10{--x:13%;--y:65%;--size:14px}.vh-word-11{--x:90%;--y:52%;--size:14px}.vh-word-12{--x:34%;--y:94%;--size:13px}.vh-word-13{--x:89%;--y:78%;--size:14px}.vh-word-14{--x:75%;--y:20%;--size:15px}.vh-word-15{--x:51%;--y:8%;--size:17px}.vh-word-16{--x:16%;--y:90%;--size:14px}.vh-word-17{--x:86%;--y:65%;--size:15px}.vh-word-18{--x:52%;--y:95%;--size:14px}.vh-word-19{--x:87%;--y:38%;--size:16px}.vh-word-20{--x:71%;--y:94%;--size:14px}
