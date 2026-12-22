@@ -55,3 +55,31 @@ test('parseOwnerLogins normalizes case and drops empty entries', () => {
   assert.deepEqual(parseOwnerLogins(' RainTrap341 , ,RainTrap341 '), ['raintrap341', 'raintrap341']);
   assert.deepEqual(parseOwnerLogins(undefined), []);
 });
+
+test('verifyOwnerSession and hasOwnerAccess require a GitHub session provider and reject Google, Discord, and unknown providers', () => {
+  const explicitGitHubCookie = `${SESSION_COOKIE_NAME}=${seal(session({ provider: 'github' }))}`;
+  assert.deepEqual(verifyOwnerSession(seal(session({ provider: 'github' })), SECRET, NOW_MS), {
+    githubId: 30723848,
+    login: 'RainTrap341',
+  });
+  assert.equal(hasOwnerAccess({ cookieHeader: explicitGitHubCookie, env: env(), nowMs: NOW_MS }), true);
+
+  const googleToken = seal(session({ login: 'g-alice', provider: 'google', googleId: 'sub-123' }));
+  const discordToken = seal(session({ login: 'dc-bob', provider: 'discord', discordId: 'dc-123' }));
+  const unknownToken = seal(session({ login: 'RainTrap341', provider: 'gitlab' }));
+  const emptyProviderToken = seal(session({ login: 'RainTrap341', provider: '' }));
+  const nullProviderToken = seal(session({ login: 'RainTrap341', provider: null }));
+
+  assert.equal(verifyOwnerSession(googleToken, SECRET, NOW_MS), null);
+  assert.equal(verifyOwnerSession(discordToken, SECRET, NOW_MS), null);
+  assert.equal(verifyOwnerSession(unknownToken, SECRET, NOW_MS), null);
+  assert.equal(verifyOwnerSession(emptyProviderToken, SECRET, NOW_MS), null);
+  assert.equal(verifyOwnerSession(nullProviderToken, SECRET, NOW_MS), null);
+
+  const ownerEnv = env({ DOWNLOAD_COUNTS_OWNER_LOGIN: 'g-alice,dc-bob,RainTrap341' });
+  assert.equal(hasOwnerAccess({ cookieHeader: `${SESSION_COOKIE_NAME}=${googleToken}`, env: ownerEnv, nowMs: NOW_MS }), false);
+  assert.equal(hasOwnerAccess({ cookieHeader: `${SESSION_COOKIE_NAME}=${discordToken}`, env: ownerEnv, nowMs: NOW_MS }), false);
+  assert.equal(hasOwnerAccess({ cookieHeader: `${SESSION_COOKIE_NAME}=${unknownToken}`, env: ownerEnv, nowMs: NOW_MS }), false);
+  assert.equal(hasOwnerAccess({ cookieHeader: `${SESSION_COOKIE_NAME}=${emptyProviderToken}`, env: ownerEnv, nowMs: NOW_MS }), false);
+  assert.equal(hasOwnerAccess({ cookieHeader: `${SESSION_COOKIE_NAME}=${nullProviderToken}`, env: ownerEnv, nowMs: NOW_MS }), false);
+});
