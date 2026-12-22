@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { readPublic } from '../scripts/verify-vercel-stage.mjs';
 
 const script = fileURLToPath(new URL('../scripts/verify-vercel-stage.mjs', import.meta.url));
 const origin = 'https://stage-fixture.vercel.app';
@@ -72,4 +73,148 @@ test('unapproved deployment origins fail before executing a request', () => {
     assert.notEqual(result.status, 0);
     assert.equal(result.calls.length, 0);
   }
+});
+
+function mockResponse(status: number, body: string, url = 'https://turboism.dev/_next/static/test.css'): Response {
+  const response = new Response(body, { status });
+  Object.defineProperty(response, 'url', { value: url });
+  return response;
+}
+
+test('readPublic recovers after transient 404 responses with exponential backoff', async () => {
+  const delays: number[] = [];
+  let attempts = 0;
+  const fetchImpl: typeof globalThis.fetch = async () => {
+    attempts += 1;
+    if (attempts < 3) {
+      return mockResponse(404, 'Not Found');
+    }
+    return mockResponse(200, 'body-css');
+  };
+
+  const body = await readPublic('https://turboism.dev', '/_next/static/test.css', {
+    fetchImpl,
+    maxAttempts: 4,
+    initialDelayMs: 50,
+    sleep: async ms => { delays.push(ms); },
+  });
+
+  assert.equal(body, 'body-css');
+  assert.equal(attempts, 3);
+  assert.deepEqual(delays, [50, 100]);
+});
+
+test('readPublic recovers after transient 503 responses', async () => {
+  const delays: number[] = [];
+  let attempts = 0;
+  const fetchImpl: typeof globalThis.fetch = async () => {
+    attempts += 1;
+    if (attempts === 1) {
+      return mockResponse(503, 'Service Unavailable', 'https://turboism.dev/');
+    }
+    return mockResponse(200, '<h1 id="violet-heading">Just create</h1>', 'https://turboism.dev/');
+  };
+
+  const body = await readPublic('https://turboism.dev', '/', {
+    fetchImpl,
+    maxAttempts: 3,
+    initialDelayMs: 25,
+    sleep: async ms => { delays.push(ms); },
+  });
+
+  assert.match(body, /id="violet-heading"/);
+  assert.equal(attempts, 2);
+  assert.deepEqual(delays, [25]);
+});
+
+test('readPublic recovers after transient 429 and network errors', async () => {
+  const delays: number[] = [];
+  let attempts = 0;
+  const fetchImpl: typeof globalThis.fetch = async () => {
+    attempts += 1;
+    if (attempts === 1) {
+      throw new TypeError('fetch failed');
+    }
+    if (attempts === 2) {
+      return mockResponse(429, 'Too Many Requests', 'https://turboism.dev/download');
+    }
+    return mockResponse(200, 'Turboism', 'https://turboism.dev/download');
+  };
+
+  const body = await readPublic('https://turboism.dev', '/download', {
+    fetchImpl,
+    maxAttempts: 4,
+    initialDelayMs: 10,
+    sleep: async ms => { delays.push(ms); },
+  });
+
+  assert.equal(body, 'Turboism');
+  assert.equal(attempts, 3);
+  assert.deepEqual(delays, [10, 20]);
+});
+
+test('readPublic fails after retries exhaust on persistent 503', async () => {
+  const delays: number[] = [];
+  let attempts = 0;
+  const fetchImpl: typeof globalThis.fetch = async () => {
+    attempts += 1;
+    return mockResponse(503, 'Service Unavailable', 'https://turboism.dev/');
+  };
+
+  await assert.rejects(
+    readPublic('https://turboism.dev', '/', {
+      fetchImpl,
+      maxAttempts: 3,
+      initialDelayMs: 10,
+      sleep: async ms => { delays.push(ms); },
+    }),
+    /\/: HTTP 503/,
+  );
+
+  assert.equal(attempts, 3);
+  assert.deepEqual(delays, [10, 20]);
+});
+
+test('readPublic fails immediately without retrying on canonical origin mismatch', async () => {
+  const delays: number[] = [];
+  let attempts = 0;
+  const fetchImpl: typeof globalThis.fetch = async () => {
+    attempts += 1;
+    return mockResponse(200, 'redirected', 'https://www.turboism.dev/');
+  };
+
+  await assert.rejects(
+    readPublic('https://turboism.dev', '/', {
+      fetchImpl,
+      maxAttempts: 4,
+      initialDelayMs: 10,
+      sleep: async ms => { delays.push(ms); },
+    }),
+    /Production checks must not leave the canonical origin/,
+  );
+
+  assert.equal(attempts, 1);
+  assert.deepEqual(delays, []);
+});
+
+test('readPublic fails immediately without retrying on non-transient 4xx status', async () => {
+  const delays: number[] = [];
+  let attempts = 0;
+  const fetchImpl: typeof globalThis.fetch = async () => {
+    attempts += 1;
+    return mockResponse(403, 'Forbidden', 'https://turboism.dev/download');
+  };
+
+  await assert.rejects(
+    readPublic('https://turboism.dev', '/download', {
+      fetchImpl,
+      maxAttempts: 4,
+      initialDelayMs: 10,
+      sleep: async ms => { delays.push(ms); },
+    }),
+    /\/download: HTTP 403/,
+  );
+
+  assert.equal(attempts, 1);
+  assert.deepEqual(delays, []);
 });

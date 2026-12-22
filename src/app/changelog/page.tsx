@@ -4,7 +4,7 @@ import { loadReleaseHistory } from '@/lib/releases/history.mjs';
 import { ChangelogPageView, type ChangelogFilter } from '@/components/changelog-page';
 
 export const metadata: Metadata = {
-  title: 'Turboism Changelog',
+  title: 'Changelog',
   description: 'Live release history and localized release notes for Turboism Stable, Beta, and Nightly builds.',
   alternates: { canonical: '/changelog' },
 };
