@@ -151,11 +151,11 @@ function keyboard(event: KeyboardEvent<HTMLButtonElement>) {
   if (event.key === 'Home') { event.preventDefault(); place(button, 0, 0); }
   else if (delta[event.key]) { event.preventDefault(); place(button, Number(button.dataset.x || 0) + delta[event.key][0], Number(button.dataset.y || 0) + delta[event.key][1]); }
 }
-// Deterministic per-word drift so server and client render identical markup.
+// Deterministic per-word drift that settles within 5s so server and client render identical markup.
 function wander(index: number): CSSProperties {
   const r = (n: number) => { const v = Math.sin((index + 1) * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
   const signed = (n: number, min: number, max: number) => Math.round((r(n) < .5 ? -1 : 1) * (min + r(n + 7) * (max - min)));
-  return { '--i': index, '--dx': `${signed(1, 14, 32)}px`, '--dy': `${signed(2, 12, 26)}px`, '--dur': `${Math.round(26 + r(3) * 20)}s`, '--delay': `${-Math.round(r(4) * 40)}s` } as CSSProperties;
+  return { '--i': index, '--dx': `${signed(1, 14, 32)}px`, '--dy': `${signed(2, 12, 26)}px`, '--dur': `${(3.2 + r(3) * 1.2).toFixed(2)}s`, '--delay': `${(r(4) * 0.4).toFixed(2)}s` } as CSSProperties;
 }
 export function VioletHero({ lang }: { lang: BrandLocale }) {
   const text = copy[lang];
