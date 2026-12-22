@@ -32,6 +32,23 @@ test('version statistics render only when the owner session is verified', () => 
   assert.match(page, /useDownloadCounts\(showDownloadCounts\?release\?\.version\?\?null:null\)/);
   const route = readFileSync(new URL('../../src/app/download/page.tsx', import.meta.url), 'utf8');
   assert.match(route, /hasOwnerAccess\(\{cookieHeader:/);
-  assert.match(route, /showDownloadCounts \? getCachedCumulative\(\)\.catch\(\(\) => null\) : Promise\.resolve\(null\)/);
+  assert.match(route, /initialCumulative=\{null\}/);
   assert.match(route, /showDownloadCounts=\{showDownloadCounts\}/);
+  assert.doesNotMatch(route, /loadCumulativeDownloadCount|getCachedCumulative/);
+});
+
+test('download page client fetches cumulative counts from the owner API with AbortController cleanup', () => {
+  const page = readFileSync(new URL('../../src/components/download-page.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /loadCumulativeDownloadCount/);
+  assert.match(page, /fetch\(['"]\/api\/downloads\/cumulative['"]/);
+  assert.match(page, /new AbortController\(\)/);
+  assert.match(page, /signal:\s*controller\.signal/);
+  assert.match(page, /controller\.abort\(\)/);
+
+  const apiRoute = readFileSync(new URL('../../src/app/api/downloads/cumulative/route.ts', import.meta.url), 'utf8');
+  assert.match(apiRoute, /export const dynamic\s*=\s*['"]force-dynamic['"]/);
+  assert.match(apiRoute, /hasOwnerAccess/);
+  assert.match(apiRoute, /unstable_cache/);
+  assert.match(apiRoute, /revalidate:\s*(?:900|CUMULATIVE_CACHE_REVALIDATE_SECONDS)/);
+  assert.match(apiRoute, /process\.env\.GITHUB_TOKEN/);
 });

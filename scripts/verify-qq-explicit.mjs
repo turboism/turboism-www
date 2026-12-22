@@ -25,8 +25,8 @@ try {
     await page.screenshot({ path: `artifacts/qq-explicit/home-${locale}-${width}.png` });
     await page.goto(origin + '/sponsor', { waitUntil: 'networkidle' });
     await page.waitForFunction(value => document.documentElement.lang === value, locale === 'zh' ? 'zh-CN' : locale);
-    const hero = page.locator('section[aria-labelledby="sponsor-title"]');
     const main = page.locator('main');
+    const hero = page.locator('section[aria-labelledby="sponsor-title"]');
     assert.equal(await hero.locator('a[href="/thanks"]').count(), 0);
     assert.equal(await hero.locator('p').count(), 1, 'Explanation only; no eyebrow or tagline paragraph');
     assert.equal(await hero.getByText(removedSponsorLeads[locale], { exact: true }).count(), 0);

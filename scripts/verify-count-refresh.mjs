@@ -76,7 +76,7 @@ try {
     for (const [position, expected] of [[0,22], [1,23]]) {
       const primary = position === 0
         ? page.locator('article a[aria-label]').first()
-        : page.locator('[data-portable-section] a[aria-label]').first();
+        : page.locator('[data-portable-section] a[data-auto-source]').first();
       assert.equal(await primary.getAttribute('href'), assets[position].url, 'Original official download remains primary');
       await Promise.all([page.waitForEvent('download'), primary.click()]);
       await waitTotal(expected);
