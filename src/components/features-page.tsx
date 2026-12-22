@@ -57,6 +57,11 @@ export function FeaturesPage(){
 
   function changeLanguage(next:Language){persistLanguage(next);window.dispatchEvent(new Event('turboism:language'));}
   return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main} lang={lang==='zh'?'zh-CN':lang}>
+    <section className={styles.header} aria-labelledby="features-title">
+      <p className={styles.eyebrow}>{text.eyebrow}</p>
+      <h1 id="features-title">{text.title}</h1>
+      <p className={styles.lead}>{text.lead}</p>
+    </section>
     <div className={styles.grid}>{videos.map(([id,t])=><VideoCard key={id} id={id} title={t[lang]} play={text.play} onPlay={()=>setActiveVideo({id, title: t[lang]})}/>)}</div>
     <div className={styles.actions}><Link className={styles.primary} href="/download">{text.download}<span aria-hidden="true">↓</span></Link><a href="https://space.bilibili.com/4204300/lists/9225838?type=season" target="_blank" rel="noopener noreferrer">{text.channel}<span aria-hidden="true">↗</span></a></div>
     {activeVideo && (

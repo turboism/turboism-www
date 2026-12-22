@@ -1,5 +1,9 @@
 .site{min-height:100svh;display:flex;flex-direction:column;background:var(--tb-paper)}
 .main{flex:1;padding:120px 24px 48px;color:var(--tb-ink)}
+.header{max-width:1040px;margin:0 auto 36px;text-align:center}
+.eyebrow{color:var(--tb-violet);letter-spacing:0.2em;font-size:10px;margin:0 0 12px}
+.header h1{font:400 clamp(32px,4.5vw,52px)/1.2 var(--tb-display);letter-spacing:-0.03em;color:var(--tb-violet);margin:0 0 14px;text-wrap:balance}
+.lead{font-size:15px;line-height:1.7;color:var(--tb-muted);margin:0 auto;max-width:600px;text-wrap:balance}
 .grid{max-width:1040px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:28px 22px}
 .card{margin:0}.card figcaption{margin-top:10px;font-size:13px;line-height:1.6;color:var(--tb-ink)}
 .frame{position:relative;aspect-ratio:16/9;border:1px solid var(--tb-border);border-radius:5px;overflow:hidden;background:var(--tb-soft)}

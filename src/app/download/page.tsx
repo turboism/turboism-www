@@ -6,7 +6,7 @@ import { loadCumulativeDownloadCount } from '@/lib/releases/download-counts.mjs'
 import { hasOwnerAccess } from '@/lib/auth/owner-session.mjs';
 import { DownloadPageView } from '@/components/download-page';
 import { isLanguage, LANGUAGE_COOKIE, type Language } from '@/lib/i18n';
-export const metadata:Metadata={title:'Download Turboism',description:'Official Turboism downloads, stable and beta channels, and client update feeds',alternates:{canonical:'/download'}};
+export const metadata:Metadata={title:{absolute:'Download Turboism'},description:'Official Turboism downloads, stable and beta channels, and client update feeds',alternates:{canonical:'/download'}};
 // Keep the route dynamic for per-request language selection, while sharing verified
 // release metadata between requests. Cache keys include the selected channel.
 // A 60s TTL bounds how long unavailable/non-published results can be held and
