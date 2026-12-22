@@ -18,9 +18,60 @@ const {chromium} = createRequire(import.meta.url)(playwrightModule);
 const defaultChromium = ['/usr/bin/chromium', '/usr/bin/google-chrome'].find(p => existsSync(p));
 
 const origin = process.env.SITE_ORIGIN || 'http://127.0.0.1:3000', api = 'https://api.turboism.dev', dir = 'artifacts/downloads-offline';
+const ROUTE_CACHE_STORAGE_KEY = 'turboism:download-route:v1';
+const PROBE_CONTENT_RANGE = 'bytes 1-262144/1234567';
+const PROBE_BODY = Buffer.alloc(262144);
 await mkdir(dir, {recursive: true});
 await mkdir('artifacts', {recursive: true});
 const report = {scope: 'Offline UI and browser-only fixtures; validates standard packages and rejects retired shapes', checks: []};
+
+async function installMirrorProbeMocks(page, winner = 'official') {
+  await page.addInitScript(storageKey => {
+    try {
+      window.localStorage.removeItem(storageKey);
+    } catch {}
+  }, ROUTE_CACHE_STORAGE_KEY);
+
+  const handleProbe = async (route, succeed) => {
+    try {
+      if (route.request().method() === 'OPTIONS') {
+        await route.fulfill({
+          status: 204,
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'GET, OPTIONS',
+            'Access-Control-Allow-Headers': 'Range',
+          },
+        });
+        return;
+      }
+      if (succeed) {
+        await route.fulfill({
+          status: 206,
+          headers: {
+            'Content-Type': 'application/octet-stream',
+            'Content-Range': PROBE_CONTENT_RANGE,
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Expose-Headers': 'Content-Range',
+          },
+          body: PROBE_BODY,
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 503,
+        headers: {
+          'Content-Type': 'text/plain',
+          'Access-Control-Allow-Origin': '*',
+        },
+        body: 'Service Unavailable',
+      });
+    } catch {}
+  };
+
+  await page.route(api + '/files/**', route => handleProbe(route, winner === 'official'));
+  await page.route('https://dl.turboism.dev/**', route => handleProbe(route, winner === 'edge'));
+}
 
 for (let i = 0; i < 60; i++) {
   try {
@@ -162,6 +213,7 @@ try {
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
 
+    await installMirrorProbeMocks(page, 'official');
     await page.goto(origin + '/download', {waitUntil: 'domcontentloaded'});
     await page.waitForLoadState('networkidle');
     const header = page.locator('header.tb-header');
@@ -276,11 +328,18 @@ const ready = true;
       report.checks.push({test: 'new-fixture-layout', width, locale, passed: true});
     }
 
-    // Default download links point to official API files (direct or counted edge-start route)
-    assert.match(
-      await page.locator('article a[aria-label]').first().getAttribute('href'),
-      /^https:\/\/api\.turboism\.dev\/(?:v1\/downloads\/start\/beta\/)?files\//
-    );
+    // Default download links point to official direct files
+    await page.waitForFunction(storageKey => {
+      try {
+        return JSON.parse(window.localStorage.getItem(storageKey) || 'null')?.route === 'official';
+      } catch {
+        return false;
+      }
+    }, ROUTE_CACHE_STORAGE_KEY, {timeout: 10000});
+    assert.equal(await page.locator('article a[aria-label]').first().getAttribute('data-auto-source'), 'official');
+    assert.match(await page.locator('article a[aria-label]').first().getAttribute('href'), /^https:\/\/api\.turboism\.dev\/files\//);
+    assert.equal(await page.locator('[data-portable-section] a').first().getAttribute('data-auto-source'), 'official');
+    assert.match(await page.locator('[data-portable-section] a').first().getAttribute('href'), /^https:\/\/api\.turboism\.dev\/files\//);
     assert.ok((await page.locator('article').first().textContent()).includes('b'.repeat(64)));
 
     mode = 'markdown';
@@ -336,6 +395,47 @@ const ready = true;
     assert.deepEqual(errors, []);
     report.checks.push({test: 'fixture-states-and-races', width, passed: true});
     await context.close();
+  }
+
+  // Verify edge route selection in an isolated browser context
+  const edgeContext = await browser.newContext({viewport: {width: 1440, height: 1000}, reducedMotion: 'reduce'});
+  try {
+    const edgePage = await edgeContext.newPage();
+    const edgeErrors = [];
+    edgePage.on('pageerror', e => edgeErrors.push(String(e)));
+
+    await installMirrorProbeMocks(edgePage, 'edge');
+    await edgePage.route(api + '/v1/releases/*.json', async route => {
+      const channel = route.request().url().endsWith('beta.json') ? 'beta' : 'stable';
+      try {
+        await route.fulfill({
+          status: 200,
+          headers: {'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*'},
+          body: JSON.stringify(newFixture(channel))
+        });
+      } catch {}
+    });
+
+    await edgePage.goto(origin + '/download', {waitUntil: 'domcontentloaded'});
+    await edgePage.waitForLoadState('networkidle');
+    await edgePage.locator('[data-channel=beta]').click();
+    await edgePage.locator('article a[aria-label][data-auto-source="edge"]').first().waitFor({timeout: 10000});
+    await edgePage.locator('[data-portable-section] a[data-auto-source="edge"]').first().waitFor({timeout: 10000});
+
+    assert.equal(await edgePage.locator('article a[aria-label]').first().getAttribute('data-auto-source'), 'edge');
+    assert.match(
+      await edgePage.locator('article a[aria-label]').first().getAttribute('href'),
+      /^https:\/\/api\.turboism\.dev\/v1\/downloads\/start\/beta\/files\//
+    );
+    assert.equal(await edgePage.locator('[data-portable-section] a').first().getAttribute('data-auto-source'), 'edge');
+    assert.match(
+      await edgePage.locator('[data-portable-section] a').first().getAttribute('href'),
+      /^https:\/\/api\.turboism\.dev\/v1\/downloads\/start\/beta\/files\//
+    );
+    assert.deepEqual(edgeErrors, []);
+    report.checks.push({test: 'edge-route-selection', width: 1440, passed: true});
+  } finally {
+    await edgeContext.close();
   }
 } finally {
   await browser.close();
