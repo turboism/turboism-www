@@ -155,6 +155,11 @@ export function FeaturesPage() {
     <div className={styles.site}>
       <SiteHeader lang={lang} setLang={setLang} />
       <main className={styles.main} lang={toHtmlLang(lang)}>
+        <section className={styles.header} aria-labelledby="features-title">
+          <p className={styles.eyebrow}>{text.eyebrow}</p>
+          <h1 id="features-title">{text.title}</h1>
+          <p className={styles.lead}>{text.lead}</p>
+        </section>
         <div className={styles.grid}>
           {featureDemos.map((demo) => {
             const localized = demo.locales[lang];

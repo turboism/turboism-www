@@ -102,18 +102,31 @@ export const capabilities = {
   ],
 } satisfies Record<BrandLocale, string[]>;
 const copy = {
-  ko: { title: ['창작에 ', '집중', ''], description: '도구, 플러그인, 그리고 자동화.', supportBefore: '', supportAfter: ' 5.0.00 – 5.3.04 지원', compatibility: '호환성 안내', download: 'Turboism 다운로드', docs: '문서 읽기', features: '기능 데모', about: '이게 무엇인가요?', help: '기능 이름을 드래그하거나 방향키로 이동하세요. Home 키로 위치를 초기화하고 Escape 키로 움직임을 멈추거나 다시 시작할 수 있습니다.', move: '이동', field: '기능' },
-  en: { title: ['Just ', 'create', ''], description: 'Tools, plugins, and automation.', supportBefore: 'Supports ', supportAfter: ' 5.0.00 – 5.3.04', compatibility: 'Compatibility notes', download: 'Get Turboism', docs: 'Read the docs', features: 'See it in action', about: 'What is this?', help: 'Drag capabilities to move them. Arrow keys move a focused word; Home resets it. Escape pauses or resumes ambient motion.', move: 'Move', field: 'Capabilities' },
-  zh: { title: ['专注', '创作', ''], description: '工具、插件与自动化', supportBefore: '支持 ', supportAfter: ' 5.0.00 – 5.3.04', compatibility: '兼容性说明', download: '下载 Turboism', docs: '阅读文档', features: '功能演示', about: '这是什么？', help: '拖动能力词改变位置；方向键移动，Home 归位，Escape 暂停或继续漂浮。', move: '移动', field: '能力' },
-  ja: { title: ['創作に', '集中', ''], description: 'ツール、プラグイン、そして自動化。', supportBefore: '', supportAfter: ' 5.0.00 – 5.3.04 対応', compatibility: '互換性について', download: 'Turboism を入手', docs: 'ドキュメント', features: '機能デモ', about: 'これは何？', help: 'ドラッグまたは矢印キーで移動。Home で戻し、Escape で動きを切り替えます。', move: '移動', field: '機能' },
+  ko: { title: ['창작에 ', '집중', ''], description: '도구, 플러그인, 그리고 자동화.', supportBefore: '', supportAfter: ' 5.0.00 – 5.3.05 지원', compatibility: '호환성 안내', download: 'Turboism 다운로드', docs: '문서 읽기', features: '기능 데모', about: '이게 무엇인가요?', help: '기능 이름을 드래그하거나 방향키로 이동하세요. Home 키로 위치를 초기화하고 Escape 키로 움직임을 멈추거나 다시 시작할 수 있습니다.', move: '이동', field: '기능' },
+  en: { title: ['Just ', 'create', ''], description: 'Tools, plugins, and automation.', supportBefore: 'Supports ', supportAfter: ' 5.0.00 – 5.3.05', compatibility: 'Compatibility notes', download: 'Get Turboism', docs: 'Read the docs', features: 'See it in action', about: 'What is this?', help: 'Drag capabilities to move them. Arrow keys move a focused word; Home resets it. Escape pauses or resumes ambient motion.', move: 'Move', field: 'Capabilities' },
+  zh: { title: ['专注', '创作', ''], description: '工具、插件与自动化', supportBefore: '支持 ', supportAfter: ' 5.0.00 – 5.3.05', compatibility: '兼容性说明', download: '下载 Turboism', docs: '阅读文档', features: '功能演示', about: '这是什么？', help: '拖动能力词改变位置；方向键移动，Home 归位，Escape 暂停或继续漂浮。', move: '移动', field: '能力' },
+  ja: { title: ['創作に', '集中', ''], description: 'ツール、プラグイン、そして自動化。', supportBefore: '', supportAfter: ' 5.0.00 – 5.3.05 対応', compatibility: '互換性について', download: 'Turboism を入手', docs: 'ドキュメント', features: '機能デモ', about: 'これは何？', help: 'ドラッグまたは矢印キーで移動。Home で戻し、Escape で動きを切り替えます。', move: '移動', field: '機能' },
 };
 function place(button: HTMLButtonElement, x: number, y: number) {
   const field = button.offsetParent as HTMLElement | null;
   if (!field) return;
-  const inset = 16;
+  if (x === 0 && y === 0) {
+    button.dataset.x = '0'; button.dataset.y = '0'; button.style.translate = '0px 0px';
+    return;
+  }
+  const isAbsolute = getComputedStyle(button).position === 'absolute';
+  const inset = isAbsolute ? 16 : 0;
+  const leftOffset = isAbsolute ? button.offsetWidth / 2 : 0;
+  const topOffset = isAbsolute ? button.offsetHeight / 2 : 0;
+  const rightSpan = isAbsolute ? button.offsetWidth / 2 : button.offsetWidth;
+  const bottomSpan = isAbsolute ? button.offsetHeight / 2 : button.offsetHeight;
   const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
-  x = clamp(x, button.offsetWidth / 2 + inset - button.offsetLeft, field.clientWidth - button.offsetWidth / 2 - inset - button.offsetLeft);
-  y = clamp(y, button.offsetHeight / 2 + inset - button.offsetTop, field.clientHeight - button.offsetHeight / 2 - inset - button.offsetTop);
+  const minX = leftOffset + inset - button.offsetLeft;
+  const maxX = Math.max(minX, field.clientWidth - rightSpan - inset - button.offsetLeft);
+  const minY = topOffset + inset - button.offsetTop;
+  const maxY = Math.max(minY, field.clientHeight - bottomSpan - inset - button.offsetTop);
+  x = clamp(x, minX, maxX);
+  y = clamp(y, minY, maxY);
   button.dataset.x = String(x); button.dataset.y = String(y); button.style.translate = `${x}px ${y}px`;
 }
 function start(event: PointerEvent<HTMLButtonElement>) {

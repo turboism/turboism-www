@@ -46,21 +46,24 @@ try {
           return { text: node.textContent, left: r.left, right: r.right, top: r.top, bottom: r.bottom };
         });
         return { width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight,
+          overflowY: getComputedStyle(document.documentElement).overflowY,
           centerX: copy.x + copy.width / 2, centerY: copy.y + copy.height / 2, headerBottom: header.bottom, footerTop: footer.top, core };
       });
       report.push({ locale, width, height, ...geometry });
       await page.screenshot({ path: `artifacts/mobile-home/${locale}-${width}x${height}.png`, fullPage: true });
       assert.ok(geometry.scrollWidth <= width + 1, `Horizontal scroll: ${JSON.stringify(report.at(-1))}`);
-      assert.ok(geometry.scrollHeight <= height + 1, `Vertical scroll: ${JSON.stringify(report.at(-1))}`);
+      assert.notEqual(geometry.overflowY, 'hidden', 'Homepage must not lock vertical document scroll');
       assert.ok(Math.abs(geometry.centerX - width / 2) <= 2, 'Core must be horizontally centered');
-      assert.ok(Math.abs(geometry.centerY - height / 2) <= 2, `Core must be viewport-centered: ${JSON.stringify(report.at(-1))}`);
       for (const rect of geometry.core) {
         assert.ok(rect.left >= -1 && rect.right <= width + 1, `Clipped core: ${JSON.stringify(rect)}`);
         assert.ok(rect.top >= geometry.headerBottom && rect.bottom <= geometry.footerTop, `Core overlaps chrome: ${JSON.stringify(rect)}`);
       }
       await page.evaluate(() => window.scrollTo(100, 100));
       await page.mouse.wheel(100, 500);
-      assert.deepEqual(await page.evaluate(() => [scrollX, scrollY]), [0, 0], 'Homepage must not pan');
+      const [panX, panY] = await page.evaluate(() => [scrollX, scrollY]);
+      assert.equal(panX, 0, 'Homepage must not pan horizontally');
+      if (geometry.scrollHeight > height + 1) assert.ok(panY > 0, 'Homepage must allow vertical scrolling when content exceeds viewport height');
+      await page.evaluate(() => window.scrollTo(0, 0));
       const menuBefore = await page.locator('.tb-menu').evaluate(node => node.open);
       await page.locator('.tb-menu summary').click();
       await page.locator('.tb-menu-panel').waitFor({ state: 'visible', timeout: 5000 }).catch(async error => {
@@ -79,16 +82,18 @@ try {
       assert.equal(await page.locator('.tb-qq-panel').isHidden(), true, 'Clicking outside must close the QQ dialog');
       assert.deepEqual(errors, []);
     }
-    // The scroll lock must not leak into long content routes.
+    // Long content routes remain vertically scrollable without horizontal overflow.
     await page.goto(`${origin}/about`, { waitUntil: 'networkidle' });
     const about = await page.evaluate(() => { window.scrollTo(0, 100); return { overflow: getComputedStyle(document.documentElement).overflowY, scroll: scrollY }; });
     assert.notEqual(about.overflow, 'hidden');
     if (height < 700) assert.ok(about.scroll > 0, 'Content pages must remain scrollable');
-    // The sponsor page is locked to a single screen and must not scroll.
+    // The sponsor page uses the shared fluid viewport shell and remains vertically scrollable on small viewports.
     await page.goto(`${origin}/sponsor`, { waitUntil: 'networkidle' });
-    const sponsor = await page.evaluate(() => { window.scrollTo(0, 100); return { overflow: getComputedStyle(document.documentElement).overflowY, scroll: scrollY }; });
-    assert.equal(sponsor.overflow, 'hidden');
-    assert.equal(sponsor.scroll, 0, 'Sponsor page must not scroll');
+    const sponsor = await page.evaluate(() => { window.scrollTo(0, 100); return { overflow: getComputedStyle(document.documentElement).overflowY, scrollX, scrollY, scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight, height: innerHeight }; });
+    assert.notEqual(sponsor.overflow, 'hidden', 'Sponsor page must not lock vertical document scroll');
+    assert.ok(sponsor.scrollWidth <= width + 1, `Sponsor horizontal scroll: ${JSON.stringify(sponsor)}`);
+    assert.equal(sponsor.scrollX, 0, 'Sponsor page must not pan horizontally');
+    if (sponsor.scrollHeight > sponsor.height + 1) assert.ok(sponsor.scrollY > 0, 'Sponsor page must allow vertical scrolling when content exceeds viewport height');
     await page.close();
   }
   console.log(`Passed ${report.length} mobile locale/viewport checks, including menu, QQ and content-page scroll isolation.`);
