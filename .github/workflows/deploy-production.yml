@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  deployments: write
 
 concurrency:
   group: turboism-www-production
@@ -50,6 +49,9 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      deployments: write
     environment:
       name: production-preview
     outputs:
@@ -96,6 +98,9 @@ jobs:
     needs: stage
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      deployments: write
     environment:
       name: production-cutover
       url: https://www.turboism.dev
