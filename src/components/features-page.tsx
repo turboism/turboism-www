@@ -1,9 +1,15 @@
 "use client";
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocale } from '@/components/locale-provider';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { toHtmlLang, type Language } from '@/lib/i18n';
 import styles from './features-page.module.css';
 const videos: [string, Record<Language, string>][] = [
@@ -36,61 +42,52 @@ const closeCopy: Record<Language, string> = {
   ja: '閉じる',
   ko: '닫기',
 };
-function VideoCard({id,title,play,onPlay}:{id:string;title:string;play:string;onPlay:()=>void}){
+function VideoCard({id,title,play,onPlay}:{id:string;title:string;play:string;onPlay:(trigger:HTMLButtonElement)=>void}){
   return <figure className={styles.card}><div className={styles.frame}>
-    <button type="button" onClick={onPlay} aria-label={`${play}: ${title}`}><img src={`/features/${id}.webp`} alt="" width={800} height={450} loading="lazy" decoding="async"/><span className={styles.play} aria-hidden="true">▶</span></button></div><figcaption>{title}</figcaption></figure>;
+    <button type="button" onClick={(event)=>onPlay(event.currentTarget)} aria-label={`${play}: ${title}`}><img src={`/features/${id}.webp`} alt="" width={800} height={450} loading="lazy" decoding="async"/><span className={styles.play} aria-hidden="true">▶</span></button></div><figcaption>{title}</figcaption></figure>;
 }
 export function FeaturesPage(){
   const { lang, setLang } = useLocale();
   const text = copy[lang];
   const [activeVideo, setActiveVideo] = useState<{ id: string; title: string } | null>(null);
-
-  useEffect(() => {
-    if (!activeVideo) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setActiveVideo(null);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeVideo]);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   return <div className={styles.site}><SiteHeader lang={lang} setLang={setLang}/><main className={styles.main} lang={toHtmlLang(lang)}>
-    <div className={styles.grid}>{videos.map(([id,t])=><VideoCard key={id} id={id} title={t[lang]} play={text.play} onPlay={()=>setActiveVideo({id, title: t[lang]})}/>)}</div>
+    <div className={styles.grid}>{videos.map(([id,t])=><VideoCard key={id} id={id} title={t[lang]} play={text.play} onPlay={(trigger)=>{ lastTriggerRef.current = trigger; setActiveVideo({id, title: t[lang]}); }}/>)}</div>
     <div className={styles.actions}><Link className={styles.primary} href="/download">{text.download}<span aria-hidden="true">↓</span></Link><a href="https://space.bilibili.com/4204300/lists/9225838?type=season" target="_blank" rel="noopener noreferrer">{text.channel}<span aria-hidden="true">↗</span></a></div>
-    {activeVideo && (
-      <div
-        className={styles.modalBackdrop}
-        onClick={() => setActiveVideo(null)}
-        role="dialog"
-        aria-modal="true"
-        aria-label={activeVideo.title}
+    <Dialog open={activeVideo !== null} onOpenChange={(open) => { if (!open) setActiveVideo(null); }}>
+      <DialogContent
+        overlayClassName={styles.modalBackdrop}
+        viewportClassName={styles.modalViewport}
+        className={styles.modalContent}
+        initialFocus={closeButtonRef}
+        finalFocus={lastTriggerRef}
       >
-        <div
-          className={styles.modalContent}
-          onClick={e => e.stopPropagation()}
-        >
-          <div className={styles.modalHeader}>
-            <h2 className={styles.modalTitle}>{activeVideo.title}</h2>
-            <button
-              type="button"
-              className={styles.modalClose}
-              onClick={() => setActiveVideo(null)}
-              aria-label={closeCopy[lang]}
-            >
-              ✕
-            </button>
-          </div>
-          <div className={styles.modalPlayer}>
-            <iframe
-              src={`https://player.bilibili.com/player.html?bvid=${activeVideo.id}&page=1&autoplay=1&high_quality=1&danmaku=0`}
-              title={activeVideo.title}
-              allow="autoplay; fullscreen"
-              allowFullScreen
-              referrerPolicy="no-referrer-when-downgrade"
-            />
-          </div>
-        </div>
-      </div>
-    )}
+        {activeVideo && (
+          <>
+            <div className={styles.modalHeader}>
+              <DialogTitle className={styles.modalTitle}>{activeVideo.title}</DialogTitle>
+              <DialogClose
+                ref={closeButtonRef}
+                className={styles.modalClose}
+                aria-label={closeCopy[lang]}
+              >
+                ✕
+              </DialogClose>
+            </div>
+            <div className={styles.modalPlayer}>
+              <iframe
+                src={`https://player.bilibili.com/player.html?bvid=${activeVideo.id}&page=1&autoplay=1&high_quality=1&danmaku=0`}
+                title={activeVideo.title}
+                allow="autoplay; fullscreen"
+                allowFullScreen
+                referrerPolicy="no-referrer-when-downgrade"
+              />
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   </main><SiteFooter lang={lang}/></div>;
 }
