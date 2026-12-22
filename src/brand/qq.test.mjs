@@ -15,7 +15,7 @@ test('all four languages keep the QQ panel but the icon itself never launches QQ
     assert.match(markup,/726739398/);assert.match(markup,/aria-expanded="false"/);assert.match(markup,/role="dialog"/);assert.match(markup,/data-qq-copy/);assert.match(markup,/fill="currentColor"/);assert.doesNotMatch(markup,/https?:\/\/(?:qm|shang)\.qq\.com/);
     const trigger=markup.match(/<button[^>]*data-qq-trigger[^>]*>/)?.[0];
     assert.ok(trigger,`QQ trigger should be a button for ${locale}`);assert.doesNotMatch(trigger,/href=/);
-    assert.doesNotMatch(markup,/data-qq-launch|data-qq-text="(?:title|subtitle|open|hint)"/);
+    assert.doesNotMatch(markup,/data-qq-launch|data-qq-text="(?:title|open|hint)"/,`the panel keeps only the group label, number and copy control for ${locale}`);assert.match(markup,/data-qq-text="subtitle"/);
     for (const status of forbiddenStatus) assert.doesNotMatch(markup,new RegExp(status.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
   }
   assert.match(qqMarkup('invalid'),/QQ/);new Function(qqStaticScript());
