@@ -12,7 +12,6 @@ import { ReleaseNotes } from './release-notes';
 import { DownloadCount } from './download-counts';
 import { useDownloadCounts } from './use-download-counts';
 import { DEFAULT_COMPATIBILITY_URL, selectReleaseCompatibility, selectReleaseNotes } from '@/lib/releases/release-details.mjs';
-import { loadCumulativeDownloadCount } from '@/lib/releases/download-counts.mjs';
 import { applyTiltVariables, resetTiltVariables } from '@/lib/tilt-3d';
 
 const DOWNLOAD_CARD_MAX_TILT_DEG = 3;
@@ -34,11 +33,26 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
 
   useEffect(() => {
     if (!showDownloadCounts) return;
-    let active = true;
-    void loadCumulativeDownloadCount().then(c => {
-      if (active && c != null) setCumulative(c);
-    });
-    return () => { active = false; };
+    const controller = new AbortController();
+    void fetch('/api/downloads/cumulative', {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok || controller.signal.aborted) return null;
+        const body = (await response.json()) as { total?: unknown };
+        return typeof body?.total === 'number' && Number.isSafeInteger(body.total) && body.total >= 0
+          ? body.total
+          : null;
+      })
+      .then((total) => {
+        if (!controller.signal.aborted && total != null) setCumulative(total);
+      })
+      .catch(() => {});
+    return () => {
+      controller.abort();
+    };
   }, [showDownloadCounts]);
 
   useEffect(() => () => pending.current?.abort(), []);
