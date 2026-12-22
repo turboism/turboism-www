@@ -6,19 +6,31 @@ import '@/brand/typography.css';
 import './violet-home.css';
 import './violet-typography.css';
 import { AnnouncementBanner } from '@/components/announcement-banner';
+import { LocaleProvider } from '@/components/locale-provider';
 import { siteConfig } from '@/data/site';
+import { toHtmlLang } from '@/lib/i18n';
+import { resolveRequestLocale } from '@/lib/request-locale';
+
+const buildId = process.env.NEXT_PUBLIC_BUILD_ID;
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://turboism.dev'),
   title: siteConfig.name,
   description: siteConfig.description,
   alternates: { canonical: '/' },
+  ...(buildId ? { other: { 'turboism-build': buildId } } : {}),
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const initialLocale = await resolveRequestLocale();
   return (
-    <html lang="en" className={`${brandFontVariables} h-full antialiased`}>
-      <body className="relative flex min-h-full flex-col"><AnnouncementBanner />{children}</body>
+    <html lang={toHtmlLang(initialLocale)} className={`${brandFontVariables} h-full antialiased`}>
+      <body className="relative flex min-h-full flex-col">
+        <LocaleProvider initialLocale={initialLocale}>
+          <AnnouncementBanner />
+          {children}
+        </LocaleProvider>
+      </body>
     </html>
   );
 }

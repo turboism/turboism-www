@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { Fragment, useEffect, useSyncExternalStore } from 'react';
-import { DEFAULT_LANGUAGE, persistLanguage, readStoredLanguage, type Language } from '@/lib/i18n';
+import { Fragment } from 'react';
+import { useLocale } from '@/components/locale-provider';
+import { toHtmlLang } from '@/lib/i18n';
 import { legalCopy, type LegalDocument, type LegalSegment } from './legal-copy';
 import { SiteFooter } from './site-footer';
 import { SiteHeader } from './site-header';
@@ -10,36 +11,15 @@ import styles from './about-page.module.css';
 
 type LegalKind = 'privacy' | 'terms';
 
-function subscribe(callback: () => void) {
-  window.addEventListener('turboism:language', callback);
-  window.addEventListener('storage', callback);
-  return () => {
-    window.removeEventListener('turboism:language', callback);
-    window.removeEventListener('storage', callback);
-  };
-}
-
-const snapshot = () => readStoredLanguage() ?? DEFAULT_LANGUAGE;
-const serverSnapshot = () => DEFAULT_LANGUAGE;
-
 export function LegalPage({ kind }: { kind: LegalKind }) {
-  const lang = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
+  const { lang, setLang } = useLocale();
   const text = legalCopy[lang];
   const doc = text[kind];
 
-  useEffect(() => {
-    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
-  }, [lang]);
-
-  function changeLanguage(next: Language) {
-    persistLanguage(next);
-    window.dispatchEvent(new Event('turboism:language'));
-  }
-
   return (
     <div className={styles.site}>
-      <SiteHeader lang={lang} setLang={changeLanguage} />
-      <main className={styles.main} lang={lang === 'zh' ? 'zh-CN' : lang}>
+      <SiteHeader lang={lang} setLang={setLang} />
+      <main className={styles.main} lang={toHtmlLang(lang)}>
         <LegalArticle doc={doc} titleId={`${kind}-title`} />
         <div className={styles.actions}>
           <Link href="/">{text.actions.home}</Link>
