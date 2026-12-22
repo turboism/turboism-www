@@ -50,6 +50,7 @@ jobs:
       - name: Build for the existing production project
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          NEXT_PUBLIC_BUILD_ID: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
           vercel build --prod --token="$VERCEL_TOKEN"
@@ -111,30 +112,65 @@ jobs:
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           STAGED_URL: ${{ steps.stage.outputs.url }}
+          NEXT_PUBLIC_BUILD_ID: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -euo pipefail
           vercel promote "$STAGED_URL" --yes --token="$VERCEL_TOKEN"
           node --input-type=module <<'JS'
-          const deadline = Date.now() + 60_000;
-          let lastError = 'Timed out waiting for https://turboism.dev';
+          import assert from 'node:assert/strict';
+
+          const expectedHostname = new URL(process.env.STAGED_URL).hostname;
+          const buildId = process.env.NEXT_PUBLIC_BUILD_ID;
+          assert.ok(buildId, 'NEXT_PUBLIC_BUILD_ID is required to verify promotion');
+          const buildMarker = `<meta name="turboism-build" content="${buildId}"`;
+          const deadline = Date.now() + 90_000;
+          let deploymentReady = false;
+          let lastError = 'Timed out waiting for promoted deployment on https://turboism.dev';
+
           while (Date.now() < deadline) {
             try {
+              if (!deploymentReady) {
+                const apiResponse = await fetch(
+                  `https://api.vercel.com/v13/deployments/turboism.dev?teamId=${process.env.VERCEL_ORG_ID}`,
+                  {
+                    headers: { Authorization: `Bearer ${process.env.VERCEL_TOKEN}` },
+                    signal: AbortSignal.timeout(10_000),
+                  },
+                );
+                if (!apiResponse.ok) {
+                  lastError = `Vercel deployments API HTTP ${apiResponse.status}`;
+                  await new Promise(resolve => setTimeout(resolve, 2000));
+                  continue;
+                }
+                const current = await apiResponse.json();
+                const currentProjectId = current.projectId ?? current.project?.id;
+                if (currentProjectId !== process.env.VERCEL_PROJECT_ID || current.url !== expectedHostname) {
+                  lastError = `Production points to ${current.url ?? 'unknown'} (waiting for ${expectedHostname})`;
+                  await new Promise(resolve => setTimeout(resolve, 2000));
+                  continue;
+                }
+                deploymentReady = true;
+                console.log(`Vercel API reports turboism.dev -> ${expectedHostname}.`);
+              }
+
               const response = await fetch('https://turboism.dev', {
                 signal: AbortSignal.timeout(10_000),
                 cache: 'no-store',
               });
               const html = await response.text();
-              if (response.ok && html.includes('id="violet-heading"')) {
-                console.log('https://turboism.dev is ready.');
+              if (response.ok && html.includes('id="violet-heading"') && html.includes(buildMarker)) {
+                console.log(`https://turboism.dev is serving build ${buildId}.`);
                 process.exit(0);
               }
-              lastError = `HTTP ${response.status}`;
+              lastError = response.ok
+                ? `HTTP 200 without expected build marker ${buildId}`
+                : `HTTP ${response.status}`;
             } catch (error) {
               lastError = String(error);
             }
             await new Promise(resolve => setTimeout(resolve, 2000));
           }
-          console.error(`Readiness poll failed after 60s: ${lastError}`);
+          console.error(`Readiness poll failed after 90s: ${lastError}`);
           process.exit(1);
           JS
       - name: Verify the public production domain
