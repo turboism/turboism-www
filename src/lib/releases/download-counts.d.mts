@@ -11,7 +11,12 @@ export interface DownloadCounts {
   github: { count: number | null; asOf: string | null; internalBaseline?: number };
   asOf: string;
 }
+export interface CumulativeDownloadCountOptions {
+  githubToken?: string;
+  cache?: RequestCache;
+  concurrency?: number;
+}
 export function validateDownloadCounts(value: unknown, version: string): DownloadCounts;
-export function loadDownloadCounts(version: string, fetcher?: typeof fetch, signal?: AbortSignal): Promise<DownloadCounts | null>;
+export function loadDownloadCounts(version: string, fetcher?: typeof fetch, signal?: AbortSignal, options?: { cache?: RequestCache }): Promise<DownloadCounts | null>;
 export function loadChannelDownloadCount(channel: 'stable' | 'beta' | 'nightly', fetcher?: typeof fetch, signal?: AbortSignal): Promise<number | null>;
-export function loadCumulativeDownloadCount(fetcher?: typeof fetch, signal?: AbortSignal): Promise<number | null>;
+export function loadCumulativeDownloadCount(fetcher?: typeof fetch, signal?: AbortSignal, options?: CumulativeDownloadCountOptions): Promise<number | null>;
