@@ -12,3 +12,95 @@
   --color-muted-foreground: var(--muted-foreground);
 }
 @layer base { body { margin: 0; min-height: 100vh; } }
+
+@property --tb-beam-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.tb-border-beam {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: tbBeamEntrance 2.1s cubic-bezier(0.22, 1, 0.36, 1) 0.35s 1 both;
+}
+
+.tb-border-beam-primary {
+  background: conic-gradient(
+    from var(--tb-beam-angle),
+    transparent 0deg,
+    transparent 270deg,
+    rgba(238, 232, 170, 0.95) 315deg,
+    rgba(255, 255, 255, 0.92) 342deg,
+    transparent 360deg
+  );
+}
+
+.tb-border-beam-warm {
+  background: conic-gradient(
+    from var(--tb-beam-angle),
+    transparent 0deg,
+    transparent 260deg,
+    rgba(106, 90, 205, 0.78) 310deg,
+    rgba(238, 232, 170, 0.95) 340deg,
+    transparent 360deg
+  );
+}
+
+@keyframes tbBeamEntrance {
+  0% {
+    --tb-beam-angle: 0deg;
+    opacity: 0;
+  }
+  16% {
+    opacity: 0.95;
+  }
+  84% {
+    opacity: 0.85;
+  }
+  100% {
+    --tb-beam-angle: 360deg;
+    opacity: 0;
+  }
+}
+
+@keyframes tbBeamHover {
+  0% {
+    --tb-beam-angle: 0deg;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 0.85;
+  }
+  100% {
+    --tb-beam-angle: 360deg;
+    opacity: 0;
+  }
+}
+
+:where(a, button):is(:hover, :focus-visible) > .tb-border-beam {
+  animation: tbBeamHover 1.45s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tb-border-beam {
+    display: none;
+    animation: none;
+  }
+}

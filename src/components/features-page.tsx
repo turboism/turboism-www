@@ -1,7 +1,15 @@
 "use client";
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { m } from 'motion/react';
 import { useLocale } from '@/components/locale-provider';
+import { BorderBeam } from '@/components/motion/border-beam';
+import { Reveal } from '@/components/motion/reveal';
+import {
+  DURATION_BASE_SEC,
+  REVEAL_OFFSET_PX,
+  VIOLET_EASE,
+} from '@/components/motion/tokens';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import {
@@ -189,24 +197,32 @@ export function FeaturesPage() {
     <div className={styles.site}>
       <SiteHeader lang={lang} setLang={setLang} />
       <main className={styles.main} lang={toHtmlLang(lang)}>
-        <section className={styles.hero} aria-labelledby="features-title">
+        <m.section
+          className={styles.hero}
+          aria-labelledby="features-title"
+          initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.7 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: DURATION_BASE_SEC, ease: VIOLET_EASE }}
+        >
           <p className={styles.eyebrow}>{text.eyebrow}</p>
           <h1 id="features-title">{text.title}</h1>
           <p className={styles.lead}>{text.lead}</p>
-        </section>
+        </m.section>
         <div className={styles.grid}>
-          {videos.map(([id, t]) => (
-            <VideoCard
-              key={id}
-              id={id}
-              title={t[lang]}
-              play={text.play}
-              onPlay={(trigger) => openVideo(id, trigger)}
-            />
+          {videos.map(([id, t], index) => (
+            <Reveal key={id} index={index}>
+              <VideoCard
+                id={id}
+                title={t[lang]}
+                play={text.play}
+                onPlay={(trigger) => openVideo(id, trigger)}
+              />
+            </Reveal>
           ))}
         </div>
         <div className={styles.actions}>
           <Link className={styles.primary} href="/download">
+            <BorderBeam variant="primary" />
             {text.download}
             <span aria-hidden="true">↓</span>
           </Link>

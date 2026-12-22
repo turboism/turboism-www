@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { SlidingNumber } from '@/components/motion/sliding-number';
 import type { Language } from '@/lib/i18n';
 import { type DownloadCounts } from '@/lib/releases/download-counts.mjs';
 import styles from './download-counts.module.css';
@@ -44,7 +45,9 @@ export function DownloadCount({ version, lang, data }: { version: string; lang: 
       <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 17v4h14v-4"/></svg>
       <span data-count-total className={styles.totalLabel}>
         <span>{text.label} </span>
-        <strong className={styles.countNumber}>{formattedNumber}</strong>
+        <strong className={styles.countNumber}>
+          {counts?.total == null ? '—' : <SlidingNumber value={counts.total} locale={locale} />}
+        </strong>
         {text.suffix && <span>{text.suffix}</span>}
       </span>
     </summary>

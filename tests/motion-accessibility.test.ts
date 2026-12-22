@@ -71,3 +71,26 @@ test('SponsorPage removes infinite sponsorFloat animation and keeps reduced-moti
   assert.doesNotMatch(sponsorCss, /\.platformItem\s*\{[^}]*\binfinite\b/);
   assert.match(sponsorCss, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.platformItem\s*\{\s*animation:\s*none;/);
 });
+
+test('MotionProvider enforces global reducedMotion="user" with LazyMotion and bounded BorderBeam', () => {
+  const rootLayout = readFileSync(new URL('../src/app/layout.tsx', import.meta.url), 'utf8');
+  const motionProvider = readFileSync(
+    new URL('../src/components/motion/motion-provider.tsx', import.meta.url),
+    'utf8',
+  );
+  const borderBeamCss = readFileSync(
+    new URL('../src/app/globals.css', import.meta.url),
+    'utf8',
+  );
+  const dialogSource = readFileSync(
+    new URL('../src/components/ui/dialog.tsx', import.meta.url),
+    'utf8',
+  );
+
+  assert.match(rootLayout, /<MotionProvider>/);
+  assert.match(motionProvider, /<MotionConfig\s+reducedMotion="user">/);
+  assert.match(motionProvider, /<LazyMotion\s+features=\{domMax\}\s+strict>/);
+  assert.doesNotMatch(borderBeamCss, /\binfinite\b/);
+  assert.match(borderBeamCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+  assert.match(dialogSource, /motion-reduce:transition-none/);
+});
