@@ -300,7 +300,16 @@ const ready = true;
       const keys = await page.locator('[data-asset-key]').evaluateAll(nodes => nodes.map(n => n.getAttribute('data-asset-key')));
       assert.equal(new Set(keys).size, keys.length, 'Every data-asset-key on the page must be unique');
 
-      assert.match(await page.locator('[data-portable-section]').textContent(),/GraalJS/);
+      const portableText = await page.locator('[data-portable-section]').textContent();
+      assert.match(portableText, /ZIP/);
+      assert.doesNotMatch(portableText, /GraalJS/);
+      const expectedPortableHint = {
+        en: 'Manual installation; includes all bundled plugins',
+        zh: '手动安装，内置全部随包插件',
+        ja: '手動インストール。全同梱プラグインを含む',
+        ko: '수동 설치, 전체 번들 플러그인 포함'
+      }[locale];
+      assert.ok(portableText.includes(expectedPortableHint), `Portable section should include ${locale} portableHint`);
 
       // Wait for release details to render after the language preference changes.
       await page.locator(`[data-notes-language=${locale}]`).waitFor();
