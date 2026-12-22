@@ -1,9 +1,9 @@
 "use client";
 import Link from 'next/link';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useLocale } from '@/components/locale-provider';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
-import { DEFAULT_LANGUAGE, type Language, persistLanguage, readStoredLanguage } from '@/lib/i18n';
+import { toHtmlLang, type Language } from '@/lib/i18n';
 import styles from './about-page.module.css';
 type Copy = {eyebrow:string;first:string;mark:string;end:string;lead:string;whatTitle:string;what:string;doTitle:string;doBody:string;parts:[string,string,string][];wantTitle:string;want:string;wantLinks:[string,string][];sponsorLabel:string;blogLabel:string;download:string;docs:string;faq:[string,string][]};
 const copy: Record<Language, Copy> = {
@@ -32,14 +32,10 @@ const copy: Record<Language, Copy> = {
     wantTitle:"원하는 기능이 없나요?",want:"필요한 기능이 Turboism에 없다면 플러그인 SDK와 템플릿으로 직접 플러그인이나 스크립트를 만들 수 있습니다. 기본 기능으로 넣고 싶다면 퍼스트파티 플러그인을 요청할 수도 있습니다.",wantLinks:[["플러그인 개발 문서", "/docs"], ["플러그인 요청", "https://github.com/turboism/turboism-plugin-directory/issues/new?template=plugin-request.md"]],sponsorLabel:"후원",blogLabel:"블로그",
     download:'Turboism 다운로드',docs:'문서 읽기',faq:[['비용을 내야 하나요?','아니요. 이것은 현재 저 개인이 유지·관리하고 있는 오픈소스 무료 소프트웨어이며, 사용하기 위해 비용을 낼 필요가 없습니다. 이것을 당신에게 나눕니다. 이것은 다른 사람이 건네는 꽃다발입니다. 다만 여력이 되신다면 저를 응원해 주시고, 당신이 여기 있다는 것을 알려 주세요.'],['데이터는 안전한가요?','Turboism은 사용자의 허락을 넘어 동작하지 않으며, 허락 없이 데이터를 업로드, 백업 또는 삭제하지 않습니다. 프레임워크와 퍼스트파티 플러그인의 코드는 모두 오픈소스로 공개되어 직접 확인할 수 있으며, 언제든지 제거할 수 있습니다.']]},
 };
-function subscribe(callback:()=>void){window.addEventListener('turboism:language',callback);window.addEventListener('storage',callback);return()=>{window.removeEventListener('turboism:language',callback);window.removeEventListener('storage',callback);};}
-const snapshot=()=>readStoredLanguage()??DEFAULT_LANGUAGE;
-const serverSnapshot=()=>DEFAULT_LANGUAGE;
 export function AboutPage(){
-  const lang=useSyncExternalStore(subscribe,snapshot,serverSnapshot),text=copy[lang];
-  useEffect(() => { document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang; }, [lang]);
-  function changeLanguage(next:Language){persistLanguage(next);window.dispatchEvent(new Event('turboism:language'));}
-  return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main} lang={lang==='zh'?'zh-CN':lang}>
+  const { lang, setLang } = useLocale();
+  const text = copy[lang];
+  return <div className={styles.site}><SiteHeader lang={lang} setLang={setLang}/><main className={styles.main} lang={toHtmlLang(lang)}>
     <section className={styles.hero} aria-labelledby="about-title"><p className={styles.eyebrow}>{text.eyebrow}</p><h1 id="about-title">{text.first}<br/><em>{text.mark}</em>{text.end}</h1><p className={styles.lead}>{text.lead}</p></section>
     <section className={styles.section}><h2>{text.whatTitle}</h2><p>{text.what}</p></section>
     <section className={styles.section}><h2>{text.doTitle}</h2><p>{text.doBody}</p><ul className={styles.list}>{text.parts.map(([name,href,desc])=><li key={href}><a href={href.startsWith('http')?href:`https://turboism.dev${href}`}>{name}</a> — {desc}</li>)}</ul></section>

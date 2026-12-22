@@ -1,13 +1,13 @@
 "use client";
 
-import { useSyncExternalStore, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import { Star } from 'lucide-react';
+import { useLocale } from '@/components/locale-provider';
 import { MarketingViewportShell } from '@/components/marketing-viewport-shell';
-import { DEFAULT_LANGUAGE, type Language, persistLanguage, readStoredLanguage } from '@/lib/i18n';
+import type { Language } from '@/lib/i18n';
 import { applyTiltVariables, resetTiltVariables } from '@/lib/tilt-3d';
 import styles from './sponsor-page.module.css';
 
-const LANGUAGE_CHANGE_EVENT = 'turboism:language';
 const EXTERNAL_LINK_TARGET = '_blank';
 const EXTERNAL_LINK_REL = 'noopener noreferrer';
 
@@ -104,23 +104,6 @@ const copy = {
   },
 };
 
-function subscribeLanguage(callback: () => void) {
-  window.addEventListener(LANGUAGE_CHANGE_EVENT, callback);
-  window.addEventListener('storage', callback);
-  return () => {
-    window.removeEventListener(LANGUAGE_CHANGE_EVENT, callback);
-    window.removeEventListener('storage', callback);
-  };
-}
-
-function getLanguageSnapshot(): Language {
-  return readStoredLanguage() ?? DEFAULT_LANGUAGE;
-}
-
-function getServerLanguageSnapshot(): Language {
-  return DEFAULT_LANGUAGE;
-}
-
 function getPlatformAriaLabel(
   platformId: PlatformId,
   text: (typeof copy)[Language]
@@ -139,22 +122,13 @@ function getPlatformAriaLabel(
  * layout and holographic 3D ticket-stub sponsorship cards.
  */
 export function SponsorPage() {
-  const lang = useSyncExternalStore(
-    subscribeLanguage,
-    getLanguageSnapshot,
-    getServerLanguageSnapshot
-  );
+  const { lang, setLang } = useLocale();
   const text = copy[lang];
-
-  function handleLanguageChange(next: Language) {
-    persistLanguage(next);
-    window.dispatchEvent(new Event(LANGUAGE_CHANGE_EVENT));
-  }
 
   return (
     <MarketingViewportShell
       lang={lang}
-      onLanguageChange={handleLanguageChange}
+      onLanguageChange={setLang}
       className="tb-sponsor-page"
       mainClassName={styles.main}
     >
