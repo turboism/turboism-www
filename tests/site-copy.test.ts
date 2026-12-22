@@ -25,12 +25,14 @@ test('sponsor copy explains personal maintenance and removes the optional note a
   assert.match(sponsor, /通过 GitHub Star 支持/);
   assert.match(sponsor, /通过 Ko-fi 支持/);
 });
-test('sponsor page styles lock vertical scrolling to fit a single viewport', () => {
+test('sponsor page uses the shared fluid marketing viewport shell without locking scroll', () => {
   const css = readFileSync('src/components/sponsor-page.module.css', 'utf8');
-  assert.match(css, /html:has\(\.tb-sponsor-page\)/);
-  assert.match(css, /overflow:\s*hidden/);
-  assert.match(css, /overscroll-behavior:\s*none/);
-  assert.match(css, /height:\s*calc\(100dvh - var\(--tb-announcement-height, 0px\)\)/);
+  const shellCss = readFileSync('src/components/marketing-viewport-shell.module.css', 'utf8');
+  assert.doesNotMatch(css, /html:has\(\.tb-sponsor-page\)/);
+  assert.doesNotMatch(css, /max-height:\s*calc\(100dvh/);
+  assert.match(shellCss, /min-height:\s*calc\(100dvh - var\(--tb-announcement-height, 0px\)\)/);
+  assert.match(shellCss, /overflow-x:\s*clip/);
+  assert.match(sponsor, /MarketingViewportShell/);
   assert.match(sponsor, /tb-sponsor-page/);
 });
 test('about page merges the maintainer section into one pricing question and keeps support links', () => {

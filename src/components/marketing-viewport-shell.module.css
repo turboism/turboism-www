@@ -1,0 +1,31 @@
+.shell {
+  min-height: calc(100vh - var(--tb-announcement-height, 0px));
+  min-height: calc(100svh - var(--tb-announcement-height, 0px));
+  min-height: calc(100dvh - var(--tb-announcement-height, 0px));
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+  background: var(--tb-paper);
+  box-sizing: border-box;
+}
+
+.main {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding-top: var(--tb-header-height);
+  box-sizing: border-box;
+}
+
+.shell :global(.tb-footer) {
+  flex-shrink: 0;
+  margin-top: auto;
+}
+
+@media (max-height: 540px) {
+  :global(:root:has(.tb-marketing-shell)) {
+    --tb-header-height: 56px;
+  }
+}
