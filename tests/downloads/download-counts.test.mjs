@@ -139,3 +139,99 @@ test('cumulative downloads refresh historical GitHub counts and preserve the int
   statistics.github.internalBaseline = -1;
   assert.equal(await loadCumulativeDownloadCount(fetcher), null);
 });
+
+test('cumulative downloads send optional GITHUB_TOKEN Authorization header and configurable cache mode', async () => {
+  const { loadCumulativeDownloadCount } = await implementation();
+  const seen = [];
+  const fetcher = async (url, init) => {
+    seen.push({ url, headers: init?.headers, cache: init?.cache });
+    if (url.startsWith(releasesUrl)) return Response.json([historicalRelease('1.2.3')]);
+    return Response.json(sample('1.2.3'));
+  };
+
+  assert.equal(
+    await loadCumulativeDownloadCount(fetcher, undefined, { githubToken: 'ghp_test_token_123', cache: 'default' }),
+    1234,
+  );
+  const githubCall = seen.find(call => call.url.startsWith(releasesUrl));
+  const versionCall = seen.find(call => call.url.endsWith('/1.2.3.json'));
+  assert.equal(githubCall?.headers?.Authorization, 'Bearer ghp_test_token_123');
+  assert.equal(versionCall?.cache, 'default');
+
+  seen.length = 0;
+  assert.equal(await loadCumulativeDownloadCount(fetcher, undefined, { githubToken: '' }), 1234);
+  const unauthCall = seen.find(call => call.url.startsWith(releasesUrl));
+  const defaultCacheCall = seen.find(call => call.url.endsWith('/1.2.3.json'));
+  assert.equal(unauthCall?.headers?.Authorization, undefined);
+  assert.equal(defaultCacheCall?.cache, 'no-store');
+});
+
+test('bounded worker pool of 8 reduces wall-clock time vs waves of 4 across 2 pages and 40 versions with identical sum', async () => {
+  const { loadCumulativeDownloadCount } = await implementation();
+  const versions = Array.from({ length: 40 }, (_, index) => `1.${Math.floor(index / 10)}.${index % 10}`);
+  const page1 = versions.slice(0, 20).map((version, index) => historicalRelease(version, 10 + index));
+  const page2 = versions.slice(20).map((version, index) => historicalRelease(version, 30 + index));
+
+  const versionDelayMs = (version) => {
+    const idx = versions.indexOf(version);
+    // Every 4th version is slower to expose head-of-line blocking in sequential waves of 4.
+    return idx % 4 === 0 ? 30 : 8;
+  };
+
+  let active = 0;
+  let peak = 0;
+  const makeFetcher = () => async (url) => {
+    if (url === releasesUrl + 1) {
+      await new Promise(r => setTimeout(r, 10));
+      return Response.json(page1, { headers: { Link: `<${releasesUrl}2>; rel="next"` } });
+    }
+    if (url === releasesUrl + 2) {
+      await new Promise(r => setTimeout(r, 10));
+      return Response.json(page2);
+    }
+    const version = url.split('/').pop().slice(0, -5);
+    active++;
+    if (active > peak) peak = active;
+    await new Promise(r => setTimeout(r, versionDelayMs(version)));
+    active--;
+    const idx = versions.indexOf(version);
+    const total = 100 + idx;
+    const stats = sample(version);
+    stats.official.count = 40;
+    stats.github.count = total - 40;
+    stats.total = total;
+    return Response.json(stats);
+  };
+
+  // Baseline: simulate sequential waves of 4 over the exact same 2 pages and 40 versions.
+  const waveFetcher = makeFetcher();
+  const waveStart = performance.now();
+  const page1Res = await waveFetcher(releasesUrl + 1);
+  const page1Data = await page1Res.json();
+  const page2Res = await waveFetcher(releasesUrl + 2);
+  const page2Data = await page2Res.json();
+  const allVersions = [...page1Data, ...page2Data].map(r => r.tag_name.slice(1));
+  let waveTotal = 0;
+  for (let offset = 0; offset < allVersions.length; offset += 4) {
+    const batch = await Promise.all(allVersions.slice(offset, offset + 4).map(async (v) => {
+      const res = await waveFetcher(`https://api.turboism.dev/v1/downloads/${v}.json`);
+      return (await res.json()).total;
+    }));
+    for (const value of batch) waveTotal += value;
+  }
+  const waveDurationMs = performance.now() - waveStart;
+
+  // Worker pool of 8 (default concurrency).
+  active = 0;
+  peak = 0;
+  const poolStart = performance.now();
+  const poolTotal = await loadCumulativeDownloadCount(makeFetcher(), undefined, { githubToken: '' });
+  const poolDurationMs = performance.now() - poolStart;
+
+  assert.equal(poolTotal, waveTotal);
+  assert.equal(peak, 8, `Expected peak concurrency of 8 workers, saw ${peak}`);
+  assert.ok(
+    poolDurationMs < waveDurationMs,
+    `Expected worker pool (${poolDurationMs.toFixed(1)}ms) to be faster than waves of 4 (${waveDurationMs.toFixed(1)}ms)`,
+  );
+});

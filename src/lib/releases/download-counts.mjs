@@ -4,7 +4,8 @@ const GITHUB_RELEASES_URL = 'https://api.github.com/repos/turboism/Turboism/rele
 const RELEASE_PAGE_SIZE = 100;
 const MAX_RELEASE_PAGES = 10;
 const RELEASE_TIMEOUT_MS = 15000;
-const STATISTICS_CONCURRENCY = 4;
+const STATISTICS_CONCURRENCY = 8;
+const DEFAULT_CACHE_MODE = 'no-store';
 const HTTP_NOT_FOUND = 404;
 const EMPTY_COUNT = 0;
 const FIRST_PAGE = 1;
@@ -73,12 +74,13 @@ export function validateDownloadCounts(value, version) {
     github: { count: d.github.count, asOf: d.github.asOf, ...(internalBaseline === undefined ? {} : {internalBaseline}) }, asOf: d.asOf };
 }
 
-async function readDownloadCounts(version, fetcher, signal) {
+async function readDownloadCounts(version, fetcher, signal, options = {}) {
   if (!validVersion(version) || signal?.aborted) return null;
+  const cache = options?.cache ?? DEFAULT_CACHE_MODE;
   try {
     const timeout = AbortSignal.timeout(10000);
     const response = await fetcher(`${API_ORIGIN}/v1/downloads/${version}.json`, {
-      headers: { Accept: 'application/json' }, redirect: 'error', cache: 'no-store',
+      headers: { Accept: 'application/json' }, redirect: 'error', cache,
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     if (response.status === HTTP_NOT_FOUND) return undefined;
@@ -99,8 +101,8 @@ async function readDownloadCounts(version, fetcher, signal) {
   } catch { return null; }
 }
 
-export async function loadDownloadCounts(version, fetcher = fetch, signal) {
-  return await readDownloadCounts(version, fetcher, signal) ?? null;
+export async function loadDownloadCounts(version, fetcher = fetch, signal, options) {
+  return await readDownloadCounts(version, fetcher, signal, options) ?? null;
 }
 
 export async function loadChannelDownloadCount(channel, fetcher = fetch, signal) {
@@ -123,42 +125,80 @@ export async function loadChannelDownloadCount(channel, fetcher = fetch, signal)
   }
 }
 
-export async function loadCumulativeDownloadCount(fetcher = fetch, signal) {
+function resolveGithubToken(options) {
+  const raw = options && 'githubToken' in options
+    ? options.githubToken
+    : (typeof window === 'undefined' && typeof process !== 'undefined' ? process.env?.GITHUB_TOKEN : undefined);
+  if (typeof raw !== 'string') return '';
+  return raw.trim();
+}
+
+export async function loadCumulativeDownloadCount(fetcher = fetch, signal, options = {}) {
   if (signal?.aborted) return null;
+  const requestedConcurrency = options?.concurrency;
+  const concurrency = Number.isSafeInteger(requestedConcurrency) && requestedConcurrency > 0
+    ? requestedConcurrency
+    : STATISTICS_CONCURRENCY;
+  const cache = options?.cache ?? DEFAULT_CACHE_MODE;
   try {
-    const versions = await loadPublishedDownloadCounts(fetcher, signal);
+    const versions = await loadPublishedDownloadCounts(fetcher, signal, options);
     const entries = [...versions.entries()];
+    const workerCount = Math.min(concurrency, entries.length);
+    let nextIndex = EMPTY_COUNT;
     let total = EMPTY_COUNT;
-    for (let offset = EMPTY_COUNT; offset < entries.length; offset += STATISTICS_CONCURRENCY) {
-      const totals = await Promise.all(entries.slice(offset, offset + STATISTICS_CONCURRENCY).map(async ([version, githubCount]) => {
-        const statistics = await readDownloadCounts(version, fetcher, signal);
+    let failed = false;
+    const poolController = new AbortController();
+    const workerSignal = signal ? AbortSignal.any([signal, poolController.signal]) : poolController.signal;
+
+    const runWorker = async () => {
+      while (!failed && !workerSignal.aborted) {
+        const index = nextIndex++;
+        if (index >= entries.length) return;
+        const [version, githubCount] = entries[index];
+        const statistics = await readDownloadCounts(version, fetcher, workerSignal, { cache });
+        if (failed || workerSignal.aborted) return;
+        let versionTotal;
         // Untracked releases predate the official mirror and retain their GitHub counts.
-        if (statistics === undefined) return githubCount;
-        if (statistics?.total == null) return null;
-        const baseline = statistics.github.internalBaseline;
-        // Historical API snapshots retain official totals but stop refreshing GitHub counts.
-        return baseline === undefined ? statistics.total
-          : statistics.official.count + Math.max(EMPTY_COUNT, githubCount - baseline);
-      }));
-      if (signal?.aborted || totals.some(value => value === null)) return null;
-      for (const value of totals) {
-        total += value;
-        if (!count(total)) return null;
+        if (statistics === undefined) {
+          versionTotal = githubCount;
+        } else if (statistics?.total == null) {
+          failed = true;
+          poolController.abort();
+          return;
+        } else {
+          const baseline = statistics.github.internalBaseline;
+          // Historical API snapshots retain official totals but stop refreshing GitHub counts.
+          versionTotal = baseline === undefined
+            ? statistics.total
+            : statistics.official.count + Math.max(EMPTY_COUNT, githubCount - baseline);
+        }
+        total += versionTotal;
+        if (!count(total)) {
+          failed = true;
+          poolController.abort();
+          return;
+        }
       }
-    }
-    return signal?.aborted ? null : total;
+    };
+
+    await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+    return failed || signal?.aborted ? null : total;
   } catch {
     return null;
   }
 }
 
 /** Complete enumeration prevents channel rotation from removing historical downloads. */
-async function loadPublishedDownloadCounts(fetcher, signal) {
+async function loadPublishedDownloadCounts(fetcher, signal, options = {}) {
   const versions = new Map();
+  const githubToken = resolveGithubToken(options);
+  const headers = githubToken
+    ? { ...JSON_ACCEPT, Authorization: `Bearer ${githubToken}` }
+    : JSON_ACCEPT;
   for (let page = FIRST_PAGE; page <= MAX_RELEASE_PAGES; page++) {
     const timeout = AbortSignal.timeout(RELEASE_TIMEOUT_MS);
     const response = await fetcher(`${GITHUB_RELEASES_URL}?per_page=${RELEASE_PAGE_SIZE}&page=${page}`, {
-      headers: JSON_ACCEPT, redirect: 'error', cache: 'no-store',
+      headers, redirect: 'error', cache: 'no-store',
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
     require(response.ok && response.headers.get('content-type')?.includes('application/json'));

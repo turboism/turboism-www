@@ -5,14 +5,13 @@ import { SiteFooter } from '@/components/site-footer';
 import { persistLanguage, type Language } from '@/lib/i18n';
 import { API_ORIGIN, formatArtifactSize, type ReleaseChannel, type SourceId, type DownloadAsset, type UpdateDocument } from '@/lib/releases/client.mjs';
 import { loadUpdateDocumentResilient } from '@/lib/releases/resilient.mjs';
-import { chooseDownloadRoute, mirrorCandidates } from '@/lib/releases/automatic-source.mjs';
+import { chooseDownloadRoute, isDownloadRouteInFlight, mirrorCandidates, readCachedDownloadRoute } from '@/lib/releases/automatic-source.mjs';
 import { downloadCopy, unavailableMessage, type DownloadCopy } from './download-copy';
 import styles from './download-page.module.css';
 import { ReleaseNotes } from './release-notes';
 import { DownloadCount } from './download-counts';
 import { useDownloadCounts } from './use-download-counts';
 import { DEFAULT_COMPATIBILITY_URL, selectReleaseCompatibility, selectReleaseNotes } from '@/lib/releases/release-details.mjs';
-import { loadCumulativeDownloadCount } from '@/lib/releases/download-counts.mjs';
 import { applyTiltVariables, resetTiltVariables } from '@/lib/tilt-3d';
 
 const DOWNLOAD_CARD_MAX_TILT_DEG = 3;
@@ -34,11 +33,26 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
 
   useEffect(() => {
     if (!showDownloadCounts) return;
-    let active = true;
-    void loadCumulativeDownloadCount().then(c => {
-      if (active && c != null) setCumulative(c);
-    });
-    return () => { active = false; };
+    const controller = new AbortController();
+    void fetch('/api/downloads/cumulative', {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok || controller.signal.aborted) return null;
+        const body = (await response.json()) as { total?: unknown };
+        return typeof body?.total === 'number' && Number.isSafeInteger(body.total) && body.total >= 0
+          ? body.total
+          : null;
+      })
+      .then((total) => {
+        if (!controller.signal.aborted && total != null) setCumulative(total);
+      })
+      .catch(() => {});
+    return () => {
+      controller.abort();
+    };
   }, [showDownloadCounts]);
 
   useEffect(() => () => pending.current?.abort(), []);
@@ -106,19 +120,42 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
   useEffect(() => {
     if(!sampleAsset)return;
     const controller=new AbortController();
-    const timer=setTimeout(()=>{
-      const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+    const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+    const effectiveType=connection?.effectiveType;
+    const shouldSkip=!mirrorCandidates(sampleAsset,channel) || navigator.onLine===false ||
+      Boolean(connection?.saveData) || ['slow-2g','2g'].includes(effectiveType??'');
+    if(shouldSkip){
+      queueMicrotask(()=>{
+        if(!controller.signal.aborted)setRouteResult({key:probeKey,route:'official',status:'skipped'});
+      });
+      return ()=>{controller.abort();};
+    }
+    const cachedRoute=readCachedDownloadRoute(sampleAsset,channel,{effectiveType});
+    if(cachedRoute){
+      queueMicrotask(()=>{
+        if(!controller.signal.aborted)setRouteResult({key:probeKey,route:cachedRoute,status:'ready'});
+      });
+      return ()=>{controller.abort();};
+    }
+    const runProbe=()=>{
+      const latestConnection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+      const latestEffectiveType=latestConnection?.effectiveType;
       if(!mirrorCandidates(sampleAsset,channel) || navigator.onLine===false ||
-         connection?.saveData || ['slow-2g','2g'].includes(connection?.effectiveType??'')){
+         latestConnection?.saveData || ['slow-2g','2g'].includes(latestEffectiveType??'')){
         if(!controller.signal.aborted)setRouteResult({key:probeKey,route:'official',status:'skipped'});
         return;
       }
-      void chooseDownloadRoute(sampleAsset,channel,fetch,controller.signal).then(route=>{
+      void chooseDownloadRoute(sampleAsset,channel,fetch,controller.signal,{effectiveType:latestEffectiveType}).then(route=>{
         if(!controller.signal.aborted)setRouteResult({key:probeKey,route,status:'ready'});
       }).catch(()=>{
         if(!controller.signal.aborted)setRouteResult({key:probeKey,route:'official',status:'skipped'});
       });
-    },350);
+    };
+    if(isDownloadRouteInFlight(sampleAsset,channel,{effectiveType})){
+      runProbe();
+      return ()=>{controller.abort();};
+    }
+    const timer=setTimeout(runProbe,350);
     return ()=>{clearTimeout(timer);controller.abort();};
   },[sampleAsset,channel,probeKey]);
   const guide=`/docs/${lang}/use/overview`;
