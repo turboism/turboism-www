@@ -3,8 +3,7 @@
 import type { CSSProperties } from 'react';
 import { Star } from 'lucide-react';
 import { useLocale } from '@/components/locale-provider';
-import { SiteHeader } from '@/components/site-header';
-import { SiteFooter } from '@/components/site-footer';
+import { MarketingViewportShell } from '@/components/marketing-viewport-shell';
 import type { Language } from '@/lib/i18n';
 import { applyTiltVariables, resetTiltVariables } from '@/lib/tilt-3d';
 import styles from './sponsor-page.module.css';
@@ -127,11 +126,13 @@ export function SponsorPage() {
   const text = copy[lang];
 
   return (
-    <div className={`${styles.site} tb-sponsor-page`}>
-      <SiteHeader lang={lang} setLang={setLang} />
-
-      <main className={styles.main}>
-        <div className={styles.stage}>
+    <MarketingViewportShell
+      lang={lang}
+      onLanguageChange={setLang}
+      className="tb-sponsor-page"
+      mainClassName={styles.main}
+    >
+      <div className={styles.stage}>
           <div className={styles.intro}>
             <section className={styles.hero} aria-labelledby="sponsor-title">
               <h1 id="sponsor-title">
@@ -213,10 +214,7 @@ export function SponsorPage() {
               })}
             </ul>
           </div>
-        </div>
-      </main>
-
-      <SiteFooter lang={lang} />
-    </div>
+      </div>
+    </MarketingViewportShell>
   );
 }
