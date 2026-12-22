@@ -59,6 +59,7 @@ try {
       assert.equal(await trigger.getAttribute('href'), null);
       assert.equal(await trigger.getAttribute('aria-expanded'), 'true');
       assert.equal(await panel.locator('[data-qq-number]').textContent(), '726739398');
+      assert.equal(await panel.locator('.tb-qq-subtitle').textContent(), { zh: 'Turboism QQ 交流群', en: 'Turboism community on QQ', ja: 'Turboism QQ コミュニティ', ko: 'Turboism QQ 커뮤니티' }[locale]);
       assert.equal(await panel.locator('[data-qq-status]').textContent(), '');
       assert.equal(await page.evaluate(() => window.__qqRequests.length), before, 'Opening the panel must not request QQ');
       assert.equal(page.url(), currentUrl);

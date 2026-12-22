@@ -25,13 +25,13 @@ try {
     await page.screenshot({ path: `artifacts/qq-explicit/home-${locale}-${width}.png` });
     await page.goto(origin + '/sponsor', { waitUntil: 'networkidle' });
     await page.waitForFunction(value => document.documentElement.lang === value, locale === 'zh' ? 'zh-CN' : locale);
+    const main = page.locator('main');
     const hero = page.locator('section[aria-labelledby="sponsor-title"]');
     assert.equal(await hero.locator('a[href="/thanks"]').count(), 0);
     assert.equal(await hero.locator('p').count(), 1, 'Explanation only; no eyebrow or tagline paragraph');
     assert.equal(await hero.getByText(removedSponsorLeads[locale], { exact: true }).count(), 0);
     assert.ok((await hero.locator('h1 + p').innerText()).trim(), 'The explanation must immediately follow the title');
     assert.equal(await hero.locator('h1').innerText(), 'Help!');
-    const main = page.locator('main');
     assert.equal(await main.locator('a[href="https://ifdian.net/a/raintrap341"]').count(), 1);
     assert.equal(await main.locator('a[href="https://app.unifans.io/c/raintrap341"]').count(), 1);
     assert.ok((await hero.innerText()).includes('And I do appreciate you being round.'));

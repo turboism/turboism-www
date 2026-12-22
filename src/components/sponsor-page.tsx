@@ -188,6 +188,7 @@ export function SponsorPage() {
               {SPONSOR_PLATFORMS.map((platform, idx) => {
                 const label = text.platforms[platform.id];
                 const itemStyle = { '--float-index': idx } as CSSProperties;
+                const descriptionId = `sponsor-platform-desc-${platform.id}`;
                 return (
                   <li key={platform.id} className={styles.platformItem} style={itemStyle}>
                     <a
@@ -196,7 +197,7 @@ export function SponsorPage() {
                       href={platform.href}
                       target={EXTERNAL_LINK_TARGET}
                       rel={EXTERNAL_LINK_REL}
-                      aria-label={getPlatformAriaLabel(platform.id, text)}
+                      aria-describedby={descriptionId}
                       onPointerMove={(event) => applyTiltVariables(event.currentTarget, event)}
                       onPointerLeave={(event) => resetTiltVariables(event.currentTarget)}
                     >
@@ -230,6 +231,9 @@ export function SponsorPage() {
                         </span>
                       </span>
                     </a>
+                    <span id={descriptionId} className="sr-only">
+                      {getPlatformAriaLabel(platform.id, text)}
+                    </span>
                   </li>
                 );
               })}
