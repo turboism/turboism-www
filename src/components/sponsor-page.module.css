@@ -66,6 +66,17 @@
   font-style: italic;
 }
 
+@keyframes sponsorBodyIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .body {
   font-size: clamp(13px, 1.3vw, 15px);
   line-height: 1.75;
@@ -73,6 +84,7 @@
   margin: 0;
   max-width: 440px;
   text-wrap: balance;
+  animation: sponsorBodyIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.14s 1 both;
 }
 
 .more {
@@ -921,6 +933,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .platformItem {
+    animation: none;
+  }
+
+  .body {
     animation: none;
   }
 

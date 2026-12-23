@@ -18,7 +18,6 @@ import styles from './sponsor-page.module.css';
 
 const EXTERNAL_LINK_TARGET = '_blank';
 const EXTERNAL_LINK_REL = 'noopener noreferrer';
-const SPONSOR_BODY_DELAY_SEC = 0.14;
 const SPONSOR_MORE_DELAY_SEC = 0.24;
 const SPONSOR_CARD_BASE_DELAY_SEC = 0.12;
 const SPONSOR_CARD_STEP_SEC = 0.08;
@@ -156,13 +155,7 @@ export function SponsorPage() {
               <h1 id="sponsor-title">
                 <TextReveal segments={headlineSegments} />
               </h1>
-              <m.div
-                initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: DURATION_BASE_SEC, delay: SPONSOR_BODY_DELAY_SEC, ease: VIOLET_EASE }}
-              >
-                <p className={styles.body}>{text.body}</p>
-              </m.div>
+              <p className={styles.body}>{text.body}</p>
             </section>
 
             <m.section
