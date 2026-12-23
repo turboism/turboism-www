@@ -45,7 +45,7 @@ test('RootLayout does not use dynamic server APIs that force per-request SSR', (
   assert.doesNotMatch(layout, /\bcookies\s*\(/);
   assert.doesNotMatch(layout, /\bheaders\s*\(/);
   assert.doesNotMatch(layout, /\bconnection\s*\(/);
-  assert.equal(existsSync(new URL('../src/lib/request-locale.ts', import.meta.url)), false);
+  assert.equal(existsSync(new URL('../src/lib/request-locale.ts', import.meta.url)), true);
 });
 
 function runLocaleSyncScript({

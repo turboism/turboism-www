@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   classifyReleaseChannel,
+  compactReleaseHistoryForLocale,
   filterPreviousReleases,
   GITHUB_REPO_URL,
   loadReleaseHistory,
@@ -208,4 +209,82 @@ test('loadReleaseHistory parses valid API responses and falls back cleanly on er
   });
   assert.equal(oversized.status, 'unavailable');
   assert.deepEqual(oversized.releases, []);
+});
+
+test('deduplicates notes when notesByLanguage.en is present and compacts history per request locale', () => {
+  const rev = 'b'.repeat(40);
+  const localizedBody = [
+    'Raw body fallback',
+    `<!-- turboism-notes-v1 ${JSON.stringify({
+      sourceRevision: rev,
+      locales: {
+        en: '### English notes\n- Added pagination',
+        zh: '### 中文说明\n- 新增分页',
+        ja: '### 日本語\n- ページネーションを追加',
+      },
+    })} -->`,
+  ].join('\n');
+
+  const localizedItem = parseGitHubReleaseHistoryItem(makeGitHubRelease({ tag: 'v0.71.0', body: localizedBody }));
+  assert.ok(localizedItem);
+  assert.equal(localizedItem.notes, '', 'notes must not duplicate notesByLanguage.en');
+  assert.equal(localizedItem.notesByLanguage?.en, '### English notes\n- Added pagination');
+  assert.deepEqual(selectReleaseNotes(localizedItem, 'en'), {
+    text: '### English notes\n- Added pagination',
+    language: 'en',
+    fallback: false,
+  });
+
+  const plainItem = parseGitHubReleaseHistoryItem(
+    makeGitHubRelease({ tag: 'v0.70.15', body: '### Plain release\n- No localized block' }),
+  );
+  assert.ok(plainItem);
+  assert.equal(plainItem.notes, '### Plain release\n- No localized block');
+  assert.equal(plainItem.notesByLanguage, undefined);
+
+  const history = {
+    status: 'ready',
+    releases: [localizedItem, plainItem],
+    fetchedAt: '2026-10-01T12:00:00Z',
+  };
+
+  // English request strips notesByLanguage completely and keeps English text in notes
+  const enHistory = compactReleaseHistoryForLocale(history, 'en');
+  assert.equal(enHistory.releases[0].notesByLanguage, undefined);
+  assert.equal(enHistory.releases[0].notes, '### English notes\n- Added pagination');
+  assert.deepEqual(selectReleaseNotes(enHistory.releases[0], 'en'), {
+    text: '### English notes\n- Added pagination',
+    language: 'en',
+    fallback: false,
+  });
+
+  // Chinese request keeps only zh for translated release and English fallback for plain release
+  const zhHistory = compactReleaseHistoryForLocale(history, 'zh');
+  assert.deepEqual(Object.keys(zhHistory.releases[0].notesByLanguage ?? {}), ['zh']);
+  assert.equal(zhHistory.releases[0].notes, '');
+  assert.deepEqual(selectReleaseNotes(zhHistory.releases[0], 'zh'), {
+    text: '### 中文说明\n- 新增分页',
+    language: 'zh',
+    fallback: false,
+  });
+  assert.equal(zhHistory.releases[1].notesByLanguage, undefined);
+  assert.deepEqual(selectReleaseNotes(zhHistory.releases[1], 'zh'), {
+    text: '### Plain release\n- No localized block',
+    language: 'en',
+    fallback: true,
+  });
+
+  // Korean request (missing translation) preserves English fallback text and fallback=true without other locales
+  const koHistory = compactReleaseHistoryForLocale(history, 'ko');
+  assert.equal(koHistory.releases[0].notesByLanguage, undefined);
+  assert.equal(koHistory.releases[0].notes, '### English notes\n- Added pagination');
+  assert.deepEqual(selectReleaseNotes(koHistory.releases[0], 'ko'), {
+    text: '### English notes\n- Added pagination',
+    language: 'en',
+    fallback: true,
+  });
+
+  // Unavailable history is returned unchanged
+  const unavailable = { status: 'unavailable', releases: [], fetchedAt: '2026-10-01T12:00:00Z' };
+  assert.strictEqual(compactReleaseHistoryForLocale(unavailable, 'zh'), unavailable);
 });

@@ -31,14 +31,14 @@ test('/roadmap uses PageShell and /changelog delegates to ChangelogPageView with
   assert.equal(countMatches(roadmap, /<h1\b/g), 1, 'src/app/roadmap/page.tsx must render exactly one <h1>');
   assert.match(
     roadmap,
-    /export const metadata:\s*Metadata\s*=\s*(?:buildPageMetadata\(\s*)?\{[\s\S]*title:\s*["']Roadmap["']/,
+    /export const metadata:\s*Metadata\s*=\s*(?:buildPageMetadata\()?\s*\{[\s\S]*title:\s*["']Roadmap["']/,
     'src/app/roadmap/page.tsx must export route-specific metadata title "Roadmap"',
   );
 
   const changelogRoute = readFileSync('src/app/changelog/page.tsx', 'utf8');
   assert.match(
     changelogRoute,
-    /export const metadata:\s*Metadata\s*=\s*(?:buildPageMetadata\(\s*)?\{[\s\S]*title:\s*["']Changelog["']/,
+    /export const metadata:\s*Metadata\s*=\s*(?:buildPageMetadata\()?\s*\{[\s\S]*title:\s*["']Changelog["']/,
     'src/app/changelog/page.tsx must export route-specific metadata title "Changelog"',
   );
   assert.match(changelogRoute, /<ChangelogPageView\b/);

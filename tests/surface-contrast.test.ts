@@ -1,0 +1,327 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+const WCAG_AA_NORMAL_TEXT_RATIO = 4.5;
+
+const brandCss = readFileSync(new URL('../src/brand/brand.css', import.meta.url), 'utf8');
+const changelogCss = readFileSync(
+  new URL('../src/components/changelog-page.module.css', import.meta.url),
+  'utf8',
+);
+const downloadCss = readFileSync(
+  new URL('../src/components/download-page.module.css', import.meta.url),
+  'utf8',
+);
+const featuresCss = readFileSync(
+  new URL('../src/components/features-page.module.css', import.meta.url),
+  'utf8',
+);
+
+interface RgbaColor {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+}
+
+interface CssRule {
+  selectors: string[];
+  declarations: Map<string, string>;
+}
+
+function stripCssComments(css: string): string {
+  return css.replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
+function normalizeSelector(selector: string): string {
+  return selector.trim().replace(/\s+/g, ' ');
+}
+
+function parseCssRules(css: string): CssRule[] {
+  const cleaned = stripCssComments(css);
+  const rules: CssRule[] = [];
+  let i = 0;
+
+  while (i < cleaned.length) {
+    const braceStart = cleaned.indexOf('{', i);
+    if (braceStart === -1) break;
+
+    const prelude = cleaned.slice(i, braceStart).trim();
+    let depth = 1;
+    let j = braceStart + 1;
+    while (j < cleaned.length && depth > 0) {
+      if (cleaned[j] === '{') depth++;
+      else if (cleaned[j] === '}') depth--;
+      j++;
+    }
+
+    const body = cleaned.slice(braceStart + 1, j - 1);
+    if (prelude.startsWith('@')) {
+      if (prelude.startsWith('@media') || prelude.startsWith('@supports')) {
+        rules.push(...parseCssRules(body));
+      }
+    } else if (prelude.length > 0) {
+      const declarations = new Map<string, string>();
+      for (const rawDecl of body.split(';')) {
+        const colonIdx = rawDecl.indexOf(':');
+        if (colonIdx === -1) continue;
+        const prop = rawDecl.slice(0, colonIdx).trim().toLowerCase();
+        const value = rawDecl
+          .slice(colonIdx + 1)
+          .replace(/\s*!important\s*$/i, '')
+          .trim();
+        if (prop && value) {
+          declarations.set(prop, value);
+        }
+      }
+      rules.push({
+        selectors: prelude.split(',').map(normalizeSelector),
+        declarations,
+      });
+    }
+
+    i = j;
+  }
+
+  return rules;
+}
+
+function parseRootTokens(css: string): Map<string, string> {
+  const tokens = new Map<string, string>();
+  for (const rule of parseCssRules(css)) {
+    if (!rule.selectors.includes(':root')) continue;
+    for (const [prop, value] of rule.declarations) {
+      if (prop.startsWith('--')) {
+        tokens.set(prop, value);
+      }
+    }
+  }
+  return tokens;
+}
+
+function resolveCssValue(rawValue: string, tokens: Map<string, string>, depth = 0): string {
+  assert.ok(depth < 10, `Circular CSS variable reference in "${rawValue}"`);
+  const value = rawValue.trim();
+  const varMatch = value.match(/^var\(\s*(--[a-zA-Z0-9-_]+)(?:\s*,\s*(.+))?\s*\)$/);
+  if (!varMatch) return value;
+
+  const [, tokenName, fallback] = varMatch;
+  const resolved = tokens.get(tokenName) ?? fallback;
+  assert.ok(resolved !== undefined, `Undefined CSS custom property: ${tokenName}`);
+  return resolveCssValue(resolved, tokens, depth + 1);
+}
+
+function parseColor(rawValue: string, tokens: Map<string, string>): RgbaColor {
+  const value = resolveCssValue(rawValue, tokens);
+
+  const hex3 = value.match(/^#([0-9a-fA-F]{3})$/);
+  if (hex3) {
+    const [r, g, b] = hex3[1].split('').map((ch) => parseInt(ch + ch, 16));
+    return { r, g, b, a: 1 };
+  }
+
+  const hex6 = value.match(/^#([0-9a-fA-F]{6})$/);
+  if (hex6) {
+    return {
+      r: parseInt(hex6[1].slice(0, 2), 16),
+      g: parseInt(hex6[1].slice(2, 4), 16),
+      b: parseInt(hex6[1].slice(4, 6), 16),
+      a: 1,
+    };
+  }
+
+  const rgba = value.match(
+    /^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)(?:\s*,\s*(\d+(?:\.\d+)?))?\s*\)$/i,
+  );
+  if (rgba) {
+    return {
+      r: Number(rgba[1]),
+      g: Number(rgba[2]),
+      b: Number(rgba[3]),
+      a: rgba[4] === undefined ? 1 : Number(rgba[4]),
+    };
+  }
+
+  assert.fail(`Unsupported color format "${value}" (from "${rawValue}")`);
+}
+
+function compositeOver(fg: RgbaColor, bg: RgbaColor): RgbaColor {
+  assert.equal(bg.a, 1, 'Background color must be opaque for contrast calculation');
+  const alpha = fg.a;
+  return {
+    r: fg.r * alpha + bg.r * (1 - alpha),
+    g: fg.g * alpha + bg.g * (1 - alpha),
+    b: fg.b * alpha + bg.b * (1 - alpha),
+    a: 1,
+  };
+}
+
+function relativeLuminance(color: RgbaColor): number {
+  const toLinear = (channel: number) => {
+    const srgb = channel / 255;
+    return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * toLinear(color.r) + 0.7152 * toLinear(color.g) + 0.0722 * toLinear(color.b);
+}
+
+function contrastRatio(fgRaw: string, bgRaw: string, tokens: Map<string, string>): number {
+  const bg = parseColor(bgRaw, tokens);
+  const fg = compositeOver(parseColor(fgRaw, tokens), bg);
+  const l1 = relativeLuminance(fg);
+  const l2 = relativeLuminance(bg);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function getPropertyForSelector(rules: CssRule[], selector: string, property: string): string {
+  const target = normalizeSelector(selector);
+  let found: string | undefined;
+  for (const rule of rules) {
+    if (rule.selectors.includes(target) && rule.declarations.has(property)) {
+      found = rule.declarations.get(property);
+    }
+  }
+  assert.ok(found !== undefined, `Expected "${property}" declaration on selector "${target}"`);
+  return found;
+}
+
+test('brand.css defines accessible surface tokens for --tb-violet, --tb-deep, and --tb-soft', () => {
+  const tokens = parseRootTokens(brandCss);
+
+  const onVioletMuted = tokens.get('--tb-on-violet-muted');
+  assert.ok(onVioletMuted, 'brand.css must define --tb-on-violet-muted');
+  assert.equal(
+    parseColor(onVioletMuted, tokens).a,
+    1,
+    '--tb-on-violet-muted must be an opaque color to avoid compositing contrast drops',
+  );
+
+  const onVioletRatio = contrastRatio('var(--tb-on-violet-muted)', 'var(--tb-violet)', tokens);
+  const onDeepRatio = contrastRatio('var(--tb-on-violet-muted)', 'var(--tb-deep)', tokens);
+  const mutedOnSoftRatio = contrastRatio('var(--tb-muted-on-soft)', 'var(--tb-soft)', tokens);
+
+  assert.ok(
+    onVioletRatio >= WCAG_AA_NORMAL_TEXT_RATIO,
+    `--tb-on-violet-muted on --tb-violet contrast ${onVioletRatio.toFixed(2)}:1 must be >= ${WCAG_AA_NORMAL_TEXT_RATIO}:1`,
+  );
+  assert.ok(
+    onDeepRatio >= WCAG_AA_NORMAL_TEXT_RATIO,
+    `--tb-on-violet-muted on --tb-deep contrast ${onDeepRatio.toFixed(2)}:1 must be >= ${WCAG_AA_NORMAL_TEXT_RATIO}:1`,
+  );
+  assert.ok(
+    mutedOnSoftRatio >= WCAG_AA_NORMAL_TEXT_RATIO,
+    `--tb-muted-on-soft on --tb-soft contrast ${mutedOnSoftRatio.toFixed(2)}:1 must be >= ${WCAG_AA_NORMAL_TEXT_RATIO}:1`,
+  );
+});
+
+test('changelog, download, and features page CSS modules meet WCAG 2.2 AA contrast on --tb-soft and --tb-violet surfaces', () => {
+  const tokens = parseRootTokens(brandCss);
+  const changelogRules = parseCssRules(changelogCss);
+  const downloadRules = parseCssRules(downloadCss);
+  const featuresRules = parseCssRules(featuresCss);
+
+  const explicitPairings: Array<{
+    file: string;
+    rules: CssRule[];
+    fgSelector: string;
+    bgSelector: string;
+    expectedToken: string;
+  }> = [
+    {
+      file: 'changelog-page.module.css',
+      rules: changelogRules,
+      fgSelector: '.primaryDownload .size',
+      bgSelector: '.primaryDownload',
+      expectedToken: 'var(--tb-on-violet-muted)',
+    },
+    {
+      file: 'changelog-page.module.css',
+      rules: changelogRules,
+      fgSelector: '.primaryDownload .size',
+      bgSelector: '.primaryDownload:hover',
+      expectedToken: 'var(--tb-on-violet-muted)',
+    },
+    {
+      file: 'changelog-page.module.css',
+      rules: changelogRules,
+      fgSelector: '.secondaryLink:hover .size',
+      bgSelector: '.secondaryLink:hover',
+      expectedToken: 'var(--tb-muted-on-soft)',
+    },
+    {
+      file: 'download-page.module.css',
+      rules: downloadRules,
+      fgSelector: '.archivePrimaryLink .archiveSize',
+      bgSelector: '.archivePrimaryLink',
+      expectedToken: 'var(--tb-muted-on-soft)',
+    },
+    {
+      file: 'download-page.module.css',
+      rules: downloadRules,
+      fgSelector: '.archivePrimaryLink:hover .archiveSize',
+      bgSelector: '.archivePrimaryLink:hover',
+      expectedToken: 'var(--tb-on-violet-muted)',
+    },
+    {
+      file: 'download-page.module.css',
+      rules: downloadRules,
+      fgSelector: '.archiveLink:hover .archiveSize',
+      bgSelector: '.archiveLink:hover',
+      expectedToken: 'var(--tb-muted-on-soft)',
+    },
+    {
+      file: 'features-page.module.css',
+      rules: featuresRules,
+      fgSelector: '.playerStatus',
+      bgSelector: '.playerPlaceholder',
+      expectedToken: 'var(--tb-muted-on-soft)',
+    },
+    {
+      file: 'features-page.module.css',
+      rules: featuresRules,
+      fgSelector: '.fallbackBody',
+      bgSelector: '.playerFallback',
+      expectedToken: 'var(--tb-muted-on-soft)',
+    },
+  ];
+
+  for (const pairing of explicitPairings) {
+    const fg = getPropertyForSelector(pairing.rules, pairing.fgSelector, 'color');
+    const bg = getPropertyForSelector(pairing.rules, pairing.bgSelector, 'background');
+    assert.equal(
+      fg,
+      pairing.expectedToken,
+      `${pairing.file} ${pairing.fgSelector} should use ${pairing.expectedToken}`,
+    );
+
+    const ratio = contrastRatio(fg, bg, tokens);
+    assert.ok(
+      ratio >= WCAG_AA_NORMAL_TEXT_RATIO,
+      `${pairing.file} ${pairing.fgSelector} (${fg}) on ${pairing.bgSelector} (${bg}) is ${ratio.toFixed(2)}:1 (< ${WCAG_AA_NORMAL_TEXT_RATIO}:1)`,
+    );
+  }
+
+  // Verify every direct --tb-soft and --tb-violet surface rule with a text color in all three modules meets >= 4.5:1.
+  const modules: Array<[string, CssRule[]]> = [
+    ['changelog-page.module.css', changelogRules],
+    ['download-page.module.css', downloadRules],
+    ['features-page.module.css', featuresRules],
+  ];
+
+  for (const [file, rules] of modules) {
+    for (const rule of rules) {
+      const bg = rule.declarations.get('background') ?? rule.declarations.get('background-color');
+      const fg = rule.declarations.get('color');
+      if (!bg || !fg) continue;
+      if (bg !== 'var(--tb-soft)' && bg !== 'var(--tb-violet)') continue;
+
+      const ratio = contrastRatio(fg, bg, tokens);
+      assert.ok(
+        ratio >= WCAG_AA_NORMAL_TEXT_RATIO,
+        `${file} "${rule.selectors.join(', ')}" pairs ${fg} on ${bg} (${ratio.toFixed(2)}:1 < ${WCAG_AA_NORMAL_TEXT_RATIO}:1)`,
+      );
+    }
+  }
+});
