@@ -2,12 +2,13 @@ import type { Metadata } from 'next';
 import { unstable_cache } from 'next/cache';
 import { loadReleaseHistory } from '@/lib/releases/history.mjs';
 import { ChangelogPageView, type ChangelogFilter } from '@/components/changelog-page';
+import { buildPageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: 'Changelog',
   description: 'Live release history and localized release notes for Turboism Stable, Beta, and Nightly builds.',
-  alternates: { canonical: '/changelog' },
-};
+  path: '/changelog',
+});
 
 const getCachedChangelogHistory = unstable_cache(
   async () => loadReleaseHistory(),

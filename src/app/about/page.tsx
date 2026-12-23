@@ -1,4 +1,13 @@
 import type { Metadata } from 'next';
 import { AboutPage } from '@/components/about-page';
-export const metadata: Metadata = {title: 'About', description: 'What Turboism is and what it does', alternates: {canonical: '/about'}};
-export default function Page(){return <AboutPage/>;}
+import { buildPageMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = buildPageMetadata({
+  title: 'About',
+  description: 'What Turboism is and how it extends Live2D Cubism Editor.',
+  path: '/about',
+});
+
+export default function Page() {
+  return <AboutPage />;
+}
