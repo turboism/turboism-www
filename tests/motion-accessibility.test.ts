@@ -94,3 +94,16 @@ test('MotionProvider enforces global reducedMotion="user" with LazyMotion and bo
   assert.match(borderBeamCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
   assert.match(dialogSource, /motion-reduce:transition-none/);
 });
+
+test('Phase 2 pages use shared Violet motion primitives with reduced-motion guards and Violet filter pills', () => {
+  const sponsorSource = readFileSync(new URL('../src/components/sponsor-page.tsx', import.meta.url), 'utf8');
+  const changelogSource = readFileSync(new URL('../src/components/changelog-page.tsx', import.meta.url), 'utf8');
+  const changelogCss = readFileSync(new URL('../src/components/changelog-page.module.css', import.meta.url), 'utf8');
+  const aboutSource = readFileSync(new URL('../src/components/about-page.tsx', import.meta.url), 'utf8');
+
+  assert.match(sponsorSource, /<TextReveal\b/);
+  assert.match(changelogSource, /layoutId="changelog-filter-pill"/);
+  assert.match(changelogCss, /\.filterIndicator\s*\{[^}]*background:\s*var\(--tb-violet\)/);
+  assert.match(aboutSource, /<TextReveal\b/);
+  assert.match(aboutSource, /<Reveal\b/);
+});

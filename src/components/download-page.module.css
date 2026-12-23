@@ -537,6 +537,12 @@
   filter: drop-shadow(4px 6px 0 rgba(106, 90, 205, 0.14));
 }
 
+.portableContainer:has(.portableStub:focus-visible) {
+  outline: 2px solid var(--tb-violet);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
 .portableStub {
   position: relative;
   display: flex;
@@ -545,6 +551,9 @@
   padding: 16px 24px;
   border: 1.5px dashed var(--stub-border);
   border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
   background-color: #fffdf9;
   background-image:
     radial-gradient(circle at 0 50%, transparent 7.2px, var(--stub-border) 7.5px, var(--stub-border) 8.9px, transparent 9.2px),
@@ -586,7 +595,8 @@
   padding: 0 3px;
 }
 
-.portableLink:hover {
+.portableStub:hover .portableLink,
+.portableStub:focus-visible .portableLink {
   color: var(--tb-deep);
 }
 
@@ -1103,6 +1113,9 @@
   justify-content: space-between;
   gap: 16px 24px;
   flex-wrap: wrap;
+}
+
+.archive[data-archive-expanded="true"] .archiveHeader {
   padding-bottom: 16px;
   border-bottom: 1px dashed rgba(106, 90, 205, 0.24);
 }
@@ -1111,6 +1124,33 @@
   font: 600 18px / 1.3 var(--tb-sans);
   color: var(--tb-ink);
   margin: 0;
+}
+
+.archiveToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.archiveToggle:hover {
+  color: var(--tb-violet);
+}
+
+.archiveToggle .toggleArrow {
+  color: var(--tb-violet);
+}
+
+.archiveBody[hidden] {
+  display: none;
 }
 
 .archiveHint {
