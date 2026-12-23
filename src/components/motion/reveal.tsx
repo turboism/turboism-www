@@ -62,6 +62,7 @@ export function ChannelTransition({
   className,
 }: ChannelTransitionProps) {
   const prefersReducedMotion = useReducedMotion();
+  const featuresReady = useMotionFeaturesReady();
 
   if (prefersReducedMotion) {
     return <div className={className}>{children}</div>;
@@ -75,7 +76,7 @@ export function ChannelTransition({
       <m.div
         key={transitionKey}
         className={className}
-        initial={{ opacity: 0, x: offset }}
+        initial={featuresReady ? { opacity: 0, x: offset } : false}
         animate={{ opacity: 1, x: 0 }}
         exit={{ opacity: 0, x: -offset * 0.5 }}
         transition={{

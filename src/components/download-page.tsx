@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { AnimatePresence, m } from 'motion/react';
 import { useLocale } from '@/components/locale-provider';
 import { BorderBeam } from '@/components/motion/border-beam';
+import { useMotionFeaturesReady } from '@/components/motion/features-ready';
 import { LayoutMotionProvider } from '@/components/motion/layout-motion-provider';
 import { ChannelTransition } from '@/components/motion/reveal';
 import { SlidingNumber } from '@/components/motion/sliding-number';
@@ -37,6 +38,7 @@ const EMPTY_HISTORY: ReleaseHistoryResult = { status: 'unavailable', releases: [
 
 export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, initialCumulative, showDownloadCounts = false }: { initial: UpdateDocument; initialHistory?: ReleaseHistoryResult; initialCumulative?: number | null; showDownloadCounts?: boolean }) {
   const { lang, setLang } = useLocale();
+  const featuresReady = useMotionFeaturesReady();
   const [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
   const [data, setData] = useState<UpdateDocument>(initial), [busy, setBusy] = useState(false);
   const [switchDirection, setSwitchDirection] = useState<'forward' | 'backward' | null>(null);
@@ -232,7 +234,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
         <m.p
           key="beta-warning"
           className={styles.warning}
-          initial={{ opacity: 0, y: -REVEAL_OFFSET_PX * 0.5 }}
+          initial={featuresReady ? { opacity: 0, y: -REVEAL_OFFSET_PX * 0.5 } : false}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -REVEAL_OFFSET_PX * 0.4 }}
           transition={{ duration: DURATION_FAST_SEC, ease: VIOLET_EASE }}
@@ -395,10 +397,10 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
               const checksumUrl = item.installer?.checksumUrl ?? item.portable?.checksumUrl ?? null;
               return (
                 <m.li
-                  key={item.tag}
+                  key={featuresReady ? item.tag : `pending-${item.tag}`}
                   className={styles.archiveItem}
                   data-archive-version={item.version}
-                  initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.6 }}
+                  initial={featuresReady ? { opacity: 0, y: REVEAL_OFFSET_PX * 0.6 } : false}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={VIEWPORT_ONCE}
                   transition={{

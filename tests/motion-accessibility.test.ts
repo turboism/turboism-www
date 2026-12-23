@@ -170,6 +170,41 @@ test("SSR heroes and TextReveal render visible on initial paint without opacity:
   assert.doesNotMatch(changelogSource, /initial=\{\{[^}]*opacity:\s*0/);
 });
 
+test("Hidden motion initial states stay visible until LazyMotion features resolve", () => {
+  const gatedSources = [
+    ["../src/components/motion/text-reveal.tsx", 1],
+    ["../src/components/motion/sliding-number.tsx", 1],
+    ["../src/components/about-page.tsx", 2],
+    ["../src/components/features-page.tsx", 1],
+    ["../src/components/changelog-page.tsx", 1],
+    ["../src/components/sponsor-page.tsx", 2],
+    ["../src/components/download-page.tsx", 2],
+  ] as const;
+
+  for (const [sourcePath, expected] of gatedSources) {
+    const source = readFileSync(new URL(sourcePath, import.meta.url), "utf8");
+    const gateCount = source.match(/initial=\{featuresReady \?/g)?.length ?? 0;
+
+    assert.match(source, /useMotionFeaturesReady\(\)/, `${sourcePath} must read the feature gate`);
+    assert.doesNotMatch(
+      source,
+      /initial=\{\{/,
+      `${sourcePath} must not paint an initial hidden state before features resolve`,
+    );
+    assert.equal(
+      gateCount,
+      expected,
+      `${sourcePath} must gate ${expected} hidden initial state(s)`,
+    );
+  }
+
+  const revealSource = readFileSync(
+    new URL("../src/components/motion/reveal.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(revealSource, /initial=\{featuresReady \? \{ opacity: 0, x: offset \} : false\}/);
+});
+
 test("Phase 2 pages use shared Violet motion primitives with reduced-motion guards and Violet filter pills", () => {
   const sponsorSource = readFileSync(
     new URL("../src/components/sponsor-page.tsx", import.meta.url),

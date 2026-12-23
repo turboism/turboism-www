@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { m } from 'motion/react';
 import { useLocale } from '@/components/locale-provider';
 import { BorderBeam } from '@/components/motion/border-beam';
+import { useMotionFeaturesReady } from '@/components/motion/features-ready';
 import { Reveal } from '@/components/motion/reveal';
 import {
   DURATION_BASE_SEC,
@@ -155,6 +156,7 @@ function VideoCard({
 export function FeaturesPage() {
   const { lang, setLang } = useLocale();
   const text = copy[lang];
+  const featuresReady = useMotionFeaturesReady();
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
   const [playerState, setPlayerState] = useState<PlayerState>('loading');
   const [reloadKey, setReloadKey] = useState(0);
@@ -198,9 +200,10 @@ export function FeaturesPage() {
       <SiteHeader lang={lang} setLang={setLang} />
       <main className={styles.main} lang={toHtmlLang(lang)}>
         <m.section
+          key={featuresReady ? 'hero' : 'hero-pending'}
           className={styles.hero}
           aria-labelledby="features-title"
-          initial={{ y: REVEAL_OFFSET_PX * 0.7 }}
+          initial={featuresReady ? { y: REVEAL_OFFSET_PX * 0.7 } : false}
           animate={{ y: 0 }}
           transition={{ duration: DURATION_BASE_SEC, ease: VIOLET_EASE }}
         >

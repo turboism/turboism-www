@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { m } from "motion/react";
 import { useLocale } from "@/components/locale-provider";
+import { useMotionFeaturesReady } from "@/components/motion/features-ready";
 import { LayoutMotionProvider } from "@/components/motion/layout-motion-provider";
 import { ChannelTransition, Reveal } from "@/components/motion/reveal";
 import {
@@ -35,6 +36,7 @@ export function ChangelogPageView({
   initialChannel?: ChangelogFilter;
 }) {
   const { lang, setLang } = useLocale();
+  const featuresReady = useMotionFeaturesReady();
   const [filter, setFilter] = useState<ChangelogFilter>(initialChannel);
   const [visibleCount, setVisibleCount] = useState<number>(CHANGELOG_PAGE_SIZE);
   const [switchDirection, setSwitchDirection] = useState<"forward" | "backward" | null>(null);
@@ -87,8 +89,9 @@ export function ChangelogPageView({
         <SiteHeader lang={lang} setLang={setLang} />
         <main className={styles.main}>
           <m.section
+            key={featuresReady ? "hero" : "hero-pending"}
             className={styles.hero}
-            initial={{ y: REVEAL_OFFSET_PX * 0.7 }}
+            initial={featuresReady ? { y: REVEAL_OFFSET_PX * 0.7 } : false}
             animate={{ y: 0 }}
             transition={{ duration: DURATION_BASE_SEC, ease: VIOLET_EASE }}
           >
