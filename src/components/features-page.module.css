@@ -39,9 +39,9 @@
 .skeletonBar,.skeletonBarShort{display:block;height:10px;border-radius:4px;background:var(--tb-border);animation:skeletonPulse 1.4s ease-in-out infinite}
 .skeletonBar{width:100%}
 .skeletonBarShort{width:62%;margin:0 auto}
-.playerStatus{margin:0;font-size:13px;color:var(--tb-muted)}
+.playerStatus{margin:0;font-size:13px;color:var(--tb-muted-on-soft)}
 .fallbackTitle{margin:0 0 8px;font-size:15px;font-weight:600;color:var(--tb-ink)}
-.fallbackBody{margin:0 0 20px;max-width:460px;font-size:13px;line-height:1.7;color:var(--tb-muted)}
+.fallbackBody{margin:0 0 20px;max-width:460px;font-size:13px;line-height:1.7;color:var(--tb-muted-on-soft)}
 .fallbackActions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
 .retryButton,.externalLink{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 18px;border-radius:5px;font-size:13px;font-family:inherit;cursor:pointer;text-decoration:none;transition:background 0.15s,border-color 0.15s,color 0.15s}
 .retryButton{background:var(--tb-violet);color:#fff;border:1px solid var(--tb-violet)}
