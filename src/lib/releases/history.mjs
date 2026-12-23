@@ -1,5 +1,5 @@
 import { validateCompatibility } from './client.mjs';
-import { optionalReleaseNotes } from './release-details.mjs';
+import { optionalReleaseNotes, selectReleaseNotes } from './release-details.mjs';
 
 export const GITHUB_REPO_URL = 'https://github.com/turboism/Turboism';
 export const GITHUB_RELEASES_API_URL = 'https://api.github.com/repos/turboism/Turboism/releases';
@@ -78,7 +78,7 @@ function parseEmbeddedMetadata(body) {
   });
 
   return {
-    notes: notes.slice(0, 24000),
+    notes: optional.notesByLanguage?.en ? '' : notes.slice(0, 24000),
     ...(optional.notesByLanguage ? { notesByLanguage: optional.notesByLanguage } : {}),
     buildNumber,
     sourceRevision,
@@ -177,6 +177,40 @@ export function parseGitHubReleasesHistory(list) {
 export function filterPreviousReleases(releases, channel, currentVersion = null) {
   if (!Array.isArray(releases)) return [];
   return releases.filter(item => item.channel === channel && item.version !== currentVersion);
+}
+
+/**
+ * Strips inactive locales from a release history result for server-to-client serialization
+ * while preserving the resolved locale's notes or English fallback text and fallback flag.
+ */
+export function compactReleaseHistoryForLocale(history, language = 'en') {
+  if (!history || history.status !== 'ready' || !Array.isArray(history.releases)) {
+    return history;
+  }
+  const releases = history.releases.map((entry) => {
+    const selected = selectReleaseNotes(entry, language);
+    const compacted = {
+      version: entry.version,
+      tag: entry.tag,
+      channel: entry.channel,
+      name: entry.name,
+      publishedAt: entry.publishedAt,
+      buildNumber: entry.buildNumber,
+      sourceRevision: entry.sourceRevision,
+      githubReleaseUrl: entry.githubReleaseUrl,
+      notes: '',
+      compatibility: entry.compatibility,
+      installer: entry.installer,
+      portable: entry.portable,
+    };
+    if (language !== 'en' && !selected.fallback && selected.text) {
+      compacted.notesByLanguage = { [language]: selected.text };
+    } else {
+      compacted.notes = selected.text;
+    }
+    return compacted;
+  });
+  return { ...history, releases };
 }
 
 async function readLimitedJson(response, maxBytes) {

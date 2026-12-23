@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useLocale } from '@/components/locale-provider';
 import { SiteHeader } from '@/components/site-header';
@@ -10,10 +10,11 @@ import { toHtmlLang } from '@/lib/i18n';
 import { formatArtifactSize, type ReleaseChannel } from '@/lib/releases/client.mjs';
 import { GITHUB_RELEASES_PAGE_URL, type ReleaseHistoryResult } from '@/lib/releases/history.mjs';
 import { selectReleaseCompatibility, selectReleaseNotes } from '@/lib/releases/release-details.mjs';
-import { changelogCopy } from './changelog-copy';
+import { CHANGELOG_PAGE_SIZE, changelogCopy } from './changelog-copy';
 import styles from './changelog-page.module.css';
 
 export type ChangelogFilter = 'all' | ReleaseChannel;
+export { CHANGELOG_PAGE_SIZE };
 
 const FILTERS: readonly ChangelogFilter[] = ['all', 'stable', 'beta', 'nightly'];
 
@@ -26,23 +27,43 @@ export function ChangelogPageView({
 }) {
   const { lang, setLang } = useLocale();
   const [filter, setFilter] = useState<ChangelogFilter>(initialChannel);
+  const [visibleCount, setVisibleCount] = useState<number>(CHANGELOG_PAGE_SIZE);
   const text = changelogCopy[lang];
-  const dateFormatter = new Intl.DateTimeFormat(toHtmlLang(lang), {
-    dateStyle: 'medium',
-    timeZone: 'UTC',
-  });
+  const dateFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(toHtmlLang(lang), {
+        dateStyle: 'medium',
+        timeZone: 'UTC',
+      }),
+    [lang],
+  );
 
-  const visibleReleases =
-    filter === 'all'
-      ? initialHistory.releases
-      : initialHistory.releases.filter((item) => item.channel === filter);
+  const filteredReleases = useMemo(
+    () =>
+      filter === 'all'
+        ? initialHistory.releases
+        : initialHistory.releases.filter((item) => item.channel === filter),
+    [initialHistory.releases, filter],
+  );
+
+  const visibleReleases = useMemo(
+    () => filteredReleases.slice(0, visibleCount),
+    [filteredReleases, visibleCount],
+  );
+
+  const remainingCount = Math.max(0, filteredReleases.length - visibleReleases.length);
 
   function selectFilter(next: ChangelogFilter) {
     setFilter(next);
+    setVisibleCount(CHANGELOG_PAGE_SIZE);
     if (typeof window !== 'undefined') {
       const target = next === 'all' ? '/changelog' : `/changelog?channel=${next}`;
       window.history.replaceState(null, '', target);
     }
+  }
+
+  function loadMore() {
+    setVisibleCount((count) => count + CHANGELOG_PAGE_SIZE);
   }
 
   return (
@@ -200,6 +221,18 @@ export function ChangelogPageView({
                 </article>
               );
             })}
+            {remainingCount > 0 && (
+              <div className={styles.pagination}>
+                <button
+                  type="button"
+                  className={styles.loadMoreButton}
+                  data-changelog-load-more
+                  onClick={loadMore}
+                >
+                  {text.loadMore} ({remainingCount})
+                </button>
+              </div>
+            )}
           </div>
         )}
       </main>

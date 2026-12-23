@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { unstable_cache } from 'next/cache';
-import { loadReleaseHistory } from '@/lib/releases/history.mjs';
+import { compactReleaseHistoryForLocale, loadReleaseHistory } from '@/lib/releases/history.mjs';
+import { resolveRequestLocale } from '@/lib/request-locale';
 import { ChangelogPageView, type ChangelogFilter } from '@/components/changelog-page';
 
 export const metadata: Metadata = {
@@ -27,8 +28,12 @@ export default async function ChangelogPage({
 }: {
   searchParams: Promise<{ channel?: string }>;
 }) {
-  const requested = (await searchParams).channel;
+  const [{ channel: requested }, locale, history] = await Promise.all([
+    searchParams,
+    resolveRequestLocale(),
+    getCachedChangelogHistory(),
+  ]);
   const initialChannel = parseChannelFilter(requested);
-  const history = await getCachedChangelogHistory();
-  return <ChangelogPageView initialHistory={history} initialChannel={initialChannel} />;
+  const localizedHistory = compactReleaseHistoryForLocale(history, locale);
+  return <ChangelogPageView initialHistory={localizedHistory} initialChannel={initialChannel} />;
 }
