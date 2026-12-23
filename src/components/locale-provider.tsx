@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   DEFAULT_LANGUAGE,
   persistLanguage,
@@ -40,6 +41,7 @@ export function LocaleProvider({
   initialLocale?: Language;
   children: ReactNode;
 }) {
+  const router = useRouter();
   const getSnapshot = useCallback(
     () => readStoredLanguage() ?? initialLocale,
     [initialLocale],
@@ -51,9 +53,16 @@ export function LocaleProvider({
     document.documentElement.lang = toHtmlLang(lang);
   }, [lang]);
 
-  const setLang = useCallback((next: Language) => {
-    persistLanguage(next);
-  }, []);
+  const setLang = useCallback(
+    (next: Language) => {
+      const previous = readStoredLanguage() ?? initialLocale;
+      persistLanguage(next);
+      if (next !== previous) {
+        router.refresh();
+      }
+    },
+    [initialLocale, router],
+  );
 
   const value = useMemo(() => ({ lang, setLang }), [lang, setLang]);
 

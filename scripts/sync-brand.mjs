@@ -9,7 +9,7 @@ for (const root of roots) {
   const target = path.resolve(root); await access(path.join(target, 'package.json'));
   const directory = path.join(target, 'brand');
   if (!check) await mkdir(directory, { recursive: true });
-  for (const file of ['brand.css','typography.css','fonts.ts','navigation.json','shell.tsx','menu.mjs','menu.d.mts','static-header.mjs','verify-browser.mjs','brand.test.mjs','README.md']) {
+  for (const file of ['brand.css','typography.css','fonts.ts','navigation.json','shell.tsx','menu.mjs','menu.d.mts','github-stars.mjs','github-stars.d.mts','static-header.mjs','verify-browser.mjs','brand.test.mjs','README.md']) {
     const content = await readFile(path.join(source,file),'utf8');
     if (check) { const existing = await readFile(path.join(directory,file),'utf8').catch(() => null); if (existing !== content) { failures++; console.error(`Brand drift: ${path.join(directory,file)}`); } }
     else await writeFile(path.join(directory,file),content);
