@@ -256,7 +256,7 @@
 }
 
 .primaryDownload .size {
-  color: rgba(255, 255, 255, 0.86);
+  color: var(--tb-on-violet-muted);
 }
 
 .secondaryLink {
@@ -269,6 +269,10 @@
   color: var(--tb-violet);
   border-color: rgba(106, 90, 205, 0.45);
   background: var(--tb-soft);
+}
+
+.secondaryLink:hover .size {
+  color: var(--tb-muted-on-soft);
 }
 
 .size {
