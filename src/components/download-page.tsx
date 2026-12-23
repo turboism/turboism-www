@@ -42,6 +42,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
   const [cumulative, setCumulative] = useState<number | null>(initialCumulative ?? null);
   const [maxCollapsedHeight, setMaxCollapsedHeight] = useState<number | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isArchiveExpanded, setIsArchiveExpanded] = useState(false);
   const [isTooLong, setIsTooLong] = useState(false);
   const downloadColRef = useRef<HTMLDivElement>(null);
   const notesRef = useRef<HTMLElement>(null);
@@ -78,6 +79,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
   async function choose(next:ReleaseChannel, updateHistory=true) {
     setSwitchDirection(next === channel ? null : next === 'beta' ? 'forward' : 'backward');
     setIsExpanded(false);
+    setIsArchiveExpanded(false);
     pending.current?.abort(); const controller = new AbortController(); pending.current = controller;
     const request = ++sequence.current;
     setChannel(next); setBusy(true);
@@ -177,6 +179,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
   },[sampleAsset,channel,probeKey]);
   const guide=`/docs/${lang}/use/overview`;
   const archiveHeadingId = useId();
+  const archiveBodyId = useId();
   const previousReleases = filterPreviousReleases(initialHistory.releases, channel, release?.version ?? null).slice(0, 10);
   const dateFormatter = new Intl.DateTimeFormat(toHtmlLang(lang), { dateStyle: 'medium', timeZone: 'UTC' });
 
@@ -344,10 +347,21 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
         <div className={styles.stateActions}><button type="button" onClick={()=>void choose(channel,false)}>{text.retry} ↻</button><a href="https://github.com/turboism/Turboism/releases" target="_blank" rel="noopener noreferrer">{text.githubPage} ↗</a></div>
       </section>}
     </div>
-    <section className={styles.archive} data-previous-versions aria-labelledby={archiveHeadingId}>
+    <section className={styles.archive} data-previous-versions data-archive-expanded={isArchiveExpanded} aria-labelledby={archiveHeadingId}>
       <div className={styles.archiveHeader}>
         <div>
-          <h2 id={archiveHeadingId}>{text.previousVersions}</h2>
+          <h2 id={archiveHeadingId}>
+            <button
+              type="button"
+              className={styles.archiveToggle}
+              onClick={() => setIsArchiveExpanded(expanded => !expanded)}
+              aria-expanded={isArchiveExpanded}
+              aria-controls={archiveBodyId}
+            >
+              <span>{text.previousVersions}</span>
+              <span aria-hidden="true" className={styles.toggleArrow}>{isArchiveExpanded ? '↑' : '↓'}</span>
+            </button>
+          </h2>
           <p className={styles.archiveHint}>{text.previousVersionsHint}</p>
         </div>
         <div className={styles.archiveHeaderLinks}>
@@ -359,69 +373,71 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
           </a>
         </div>
       </div>
-      {initialHistory.status === 'unavailable' ? (
-        <div className={styles.archiveFallback} data-previous-versions-status="unavailable">
-          <p>{text.previousVersionsUnavailable}</p>
-          <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
-            {text.githubPage} ↗
-          </a>
-        </div>
-      ) : previousReleases.length === 0 ? (
-        <div className={styles.archiveFallback} data-previous-versions-status="empty">
-          <p>{text.previousVersionsEmpty}</p>
-          <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
-            {text.githubPage} ↗
-          </a>
-        </div>
-      ) : (
-        <ul className={styles.archiveList} data-previous-versions-status="ready">
-          {previousReleases.map((item, index) => {
-            const checksumUrl = item.installer?.checksumUrl ?? item.portable?.checksumUrl ?? null;
-            return (
-              <m.li
-                key={item.tag}
-                className={styles.archiveItem}
-                data-archive-version={item.version}
-                initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.6 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={VIEWPORT_ONCE}
-                transition={{
-                  duration: DURATION_BASE_SEC,
-                  delay: computeStaggerDelay(index),
-                  ease: VIOLET_EASE,
-                }}
-              >
-                <div className={styles.archiveMeta}>
-                  <span className={styles.archiveVersion}>v{item.version}</span>
-                  <time dateTime={item.publishedAt}>{dateFormatter.format(new Date(item.publishedAt))} UTC</time>
-                </div>
-                <div className={styles.archiveLinks}>
-                  {item.installer && (
-                    <a className={styles.archivePrimaryLink} href={item.installer.url} target="_blank" rel="noopener noreferrer">
-                      <span>{text.windows}</span>
-                      <span className={styles.archiveSize}>{formatArtifactSize(item.installer.size)}</span>
+      <div id={archiveBodyId} className={styles.archiveBody} hidden={!isArchiveExpanded}>
+        {initialHistory.status === 'unavailable' ? (
+          <div className={styles.archiveFallback} data-previous-versions-status="unavailable">
+            <p>{text.previousVersionsUnavailable}</p>
+            <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
+              {text.githubPage} ↗
+            </a>
+          </div>
+        ) : previousReleases.length === 0 ? (
+          <div className={styles.archiveFallback} data-previous-versions-status="empty">
+            <p>{text.previousVersionsEmpty}</p>
+            <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
+              {text.githubPage} ↗
+            </a>
+          </div>
+        ) : (
+          <ul className={styles.archiveList} data-previous-versions-status="ready">
+            {previousReleases.map((item, index) => {
+              const checksumUrl = item.installer?.checksumUrl ?? item.portable?.checksumUrl ?? null;
+              return (
+                <m.li
+                  key={item.tag}
+                  className={styles.archiveItem}
+                  data-archive-version={item.version}
+                  initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.6 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={VIEWPORT_ONCE}
+                  transition={{
+                    duration: DURATION_BASE_SEC,
+                    delay: computeStaggerDelay(index),
+                    ease: VIOLET_EASE,
+                  }}
+                >
+                  <div className={styles.archiveMeta}>
+                    <span className={styles.archiveVersion}>v{item.version}</span>
+                    <time dateTime={item.publishedAt}>{dateFormatter.format(new Date(item.publishedAt))} UTC</time>
+                  </div>
+                  <div className={styles.archiveLinks}>
+                    {item.installer && (
+                      <a className={styles.archivePrimaryLink} href={item.installer.url} target="_blank" rel="noopener noreferrer">
+                        <span>{text.windows}</span>
+                        <span className={styles.archiveSize}>{formatArtifactSize(item.installer.size)}</span>
+                      </a>
+                    )}
+                    {item.portable && (
+                      <a className={styles.archiveLink} href={item.portable.url} target="_blank" rel="noopener noreferrer">
+                        <span>{text.portable}</span>
+                        <span className={styles.archiveSize}>{formatArtifactSize(item.portable.size)}</span>
+                      </a>
+                    )}
+                    {checksumUrl && (
+                      <a className={styles.archiveLink} href={checksumUrl} target="_blank" rel="noopener noreferrer">
+                        SHA-256
+                      </a>
+                    )}
+                    <a className={styles.archiveLink} href={item.githubReleaseUrl} target="_blank" rel="noopener noreferrer">
+                      {text.githubRelease} ↗
                     </a>
-                  )}
-                  {item.portable && (
-                    <a className={styles.archiveLink} href={item.portable.url} target="_blank" rel="noopener noreferrer">
-                      <span>{text.portable}</span>
-                      <span className={styles.archiveSize}>{formatArtifactSize(item.portable.size)}</span>
-                    </a>
-                  )}
-                  {checksumUrl && (
-                    <a className={styles.archiveLink} href={checksumUrl} target="_blank" rel="noopener noreferrer">
-                      SHA-256
-                    </a>
-                  )}
-                  <a className={styles.archiveLink} href={item.githubReleaseUrl} target="_blank" rel="noopener noreferrer">
-                    {text.githubRelease} ↗
-                  </a>
-                </div>
-              </m.li>
-            );
-          })}
-        </ul>
-      )}
+                  </div>
+                </m.li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </section>
     <section className={styles.guide}><h2>{text.install}</h2><p>{compatibility.summary ?? text.compatibility}</p><div className={styles.guideLinks}><a href={guide}>{text.guide} →</a><a href={compatibility.matrixUrl ?? DEFAULT_COMPATIBILITY_URL}>{text.compatibilityDetails} →</a></div></section>
   </main><SiteFooter lang={lang}/></div>;
@@ -481,25 +497,23 @@ function PortableDownloadSection({
       data-asset-key={asset.key}
       data-asset-sha256={asset.sha256}
     >
-      <div className={styles.portableStub}>
-        <div className={styles.portableRow}>
-          <a
-            className={styles.portableLink}
-            href={primaryHref}
-            aria-describedby={descriptionId}
-            data-auto-source={useEdge ? 'edge' : 'official'}
-          >
-            {text.portable}
-          </a>
+      <a
+        className={styles.portableStub}
+        href={primaryHref}
+        aria-describedby={descriptionId}
+        data-auto-source={useEdge ? 'edge' : 'official'}
+      >
+        <span className={styles.portableRow}>
+          <span className={styles.portableLink}>{text.portable}</span>
           <span className={styles.portableMeta}>
             {formatArtifactSize(asset.size)}
           </span>
-        </div>
+        </span>
         <span id={descriptionId} className="sr-only">
           {`${text.download} ${asset.name}`}
         </span>
         <span hidden aria-hidden="true">{asset.sha256} {text.portableHint}</span>
-      </div>
+      </a>
     </div>
   );
 }
