@@ -36,3 +36,13 @@ Run these checks locally before pushing so agent runs match `.github/workflows/c
   node scripts/verify-mobile-home.mjs
   ```
   If Playwright is installed in an isolated directory or using a system Chromium binary, set `PLAYWRIGHT_MODULE` and `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` accordingly.
+
+## Commit Attribution and Git Hooks
+
+- Do not add AI coding agent `Co-authored-by` trailers (such as Claude, Copilot, Codex, Cursor, Devin, DeepSeek, Gemini, Aider, GLM, OpenHands, or Sisyphus) to commit messages.
+- Human `Co-authored-by` trailers and accepted workspace bots (`google-labs-stitch[bot]`, `github-actions[bot]`, `turboism-plugin-directory[bot]`, `turboism[bot]`, and `turboism-agent`) remain permitted.
+- `npm install` automatically configures `core.hooksPath` to `.githooks` via the `prepare` script in local Git checkouts. To activate the versioned `.githooks/commit-msg` hook manually, run:
+  ```bash
+  git config core.hooksPath .githooks
+  ```
+- Note: setting `core.hooksPath` overrides `.git/hooks/`.
