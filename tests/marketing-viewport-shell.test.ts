@@ -66,24 +66,31 @@ test("neither marketing route locks html or body scroll or clips vertical viewpo
   assert.doesNotMatch(stripComments(homeCss), /\.tb-footer\s*\{[^}]*position:\s*absolute/);
 });
 
-test("homepage and sponsor page never hide .vh-compat, .vh-field, .cardHint, or .more p", () => {
+test("homepage and sponsor page never hide .vh-compat, .vh-preview, .cardHint, or .more p", () => {
   const cleanHomeCss = stripComments(homeCss);
   const cleanSponsorCss = stripComments(sponsorCss);
 
   assert.doesNotMatch(cleanHomeCss, /\.vh-compat[^{]*\{[^}]*display:\s*none/);
-  assert.doesNotMatch(cleanHomeCss, /\.vh-field[^{]*\{[^}]*display:\s*none/);
-  assert.doesNotMatch(cleanHomeCss, /\.vh-word[^{]*\{[^}]*display:\s*none/);
+  assert.doesNotMatch(cleanHomeCss, /\.vh-preview[^{]*\{[^}]*display:\s*none/);
   assert.doesNotMatch(cleanSponsorCss, /\.cardHint[^{]*\{[^}]*display:\s*none/);
   assert.doesNotMatch(cleanSponsorCss, /\.more\s+p[^{]*\{[^}]*display:\s*none/);
 });
 
-test("homepage hero heading allows wrapping and capability strip reflows in-flow on narrow or short viewports", () => {
+test("MarketingViewportShell provides a localized skip-to-main-content link targeting #main-content", () => {
+  assert.match(shellTsx, /href="#main-content"/);
+  assert.match(shellTsx, /<main\s+id="main-content"\s+tabIndex=\{-1\}/);
+  for (const locale of ["en", "zh", "ja", "ko"]) {
+    assert.match(shellTsx, new RegExp(`${locale}:\\s*"[^"]+"`));
+  }
+});
+
+test("homepage hero heading allows wrapping and preview/sections stack cleanly on mobile", () => {
   const cleanHomeCss = stripComments(homeCss);
   assert.doesNotMatch(cleanHomeCss, /\.vh-copy\s+h1\s*\{[^}]*white-space:\s*nowrap/);
-  assert.match(cleanHomeCss, /@media\s*\(max-width:\s*1199px\)\s*,\s*\(max-height:\s*680px\)/);
+  assert.match(cleanHomeCss, /@media\s*\(max-width:\s*960px\)/);
   assert.match(
     cleanHomeCss,
-    /\.vh-field\s*\{[^}]*position:\s*relative[^}]*display:\s*flex[^}]*flex-wrap:\s*wrap/,
+    /\.vh-panel-workflow[\s\S]*grid-template-columns:\s*minmax\(0,\s*1fr\)/,
   );
 });
 

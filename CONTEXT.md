@@ -14,7 +14,7 @@ This supersedes the previous blue/sacred/glassmorphism brief. Use #6A5ACD primar
 
 ## Homepage
 
-Use the integrated Violet hero: Just create / 专注创作 (headline without terminal punctuation); 21 specific capability names with complete en/zh/ja/ko copy. Keep all capabilities on small screens, without dots, and leave the center unobstructed. Motion is optional, small, keyboard accessible and respects reduced-motion. No visible pause/reset toolbar. Do not add the removed open-source/tagline/disclaimer/preview footer copy. The primary action links to `/download` and must not bypass its verified availability logic.
+Use the Violet V4 **Hero + Live Workspace Preview long-page** (Direction B): display serif headline (`Just create` / `专注创作`, without terminal punctuation) with complete `en`/`zh`/`ja`/`ko` copy, primary CTA linking to `/download` (never bypassing its verified availability logic), secondary CTAs to `/features` and locale-preserving `/docs/{lang}`, and an interactive Cubism + Turboism workspace preview above the fold. Below the fold, organize content into hairline-divided (`#E5E1EE`) editorial sections covering core workflow & performance highlights, plugin ecosystem & AI Agent / MCP integration (with locale-preserving links to `/plugins`, `/sdk/index.html`, `/docs/{lang}`, and `/learn?lang={lang}`), and Cubism Editor `5.0.00 – 5.3.05` compatibility with a closing `/download` CTA. Hero headline, description, and primary CTA must render immediately visible on SSR (`opacity: 1`), meet WCAG 2.2 AA contrast and focus/skip-link standards, and respect `prefers-reduced-motion`. Do not add the removed open-source/tagline/disclaimer/preview footer copy.
 
 ## Navigation and footer
 

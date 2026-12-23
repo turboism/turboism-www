@@ -43,41 +43,34 @@ try {
         (expected) => document.querySelector("#violet-heading")?.textContent === expected,
         title,
       );
-      assert.equal(await page.locator(".vh-word").count(), 21);
+      assert.equal(await page.locator(".vh-tab").count(), 3);
+      assert.equal(await page.locator(".vh-section").count(), 3);
       const geometry = await page.evaluate(() => {
-        const words = [...document.querySelectorAll(".vh-word span")].map((node) => ({
-          text: node.textContent,
-          rect: node.getBoundingClientRect().toJSON(),
-        }));
-        const collisions = [];
-        for (let i = 0; i < words.length; i++)
-          for (let j = i + 1; j < words.length; j++) {
-            const a = words[i].rect,
-              b = words[j].rect;
-            if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)
-              collisions.push([words[i].text, words[j].text]);
-          }
         const h = document.querySelector("#violet-heading").getBoundingClientRect();
+        const preview = document.querySelector(".vh-preview").getBoundingClientRect();
         return {
           overflow: document.documentElement.scrollWidth > innerWidth,
-          collisions,
-          outside: words
-            .filter(({ rect: r }) => r.left < 0 || r.right > innerWidth)
-            .map((x) => x.text),
           headingFits: h.left >= 0 && h.right <= innerWidth,
+          previewFits: preview.left >= -1 && preview.right <= innerWidth + 1,
         };
       });
       assert.equal(geometry.overflow, false, JSON.stringify({ width, locale, geometry }));
       assert.equal(geometry.headingFits, true);
-      assert.deepEqual(geometry.collisions, []);
-      assert.deepEqual(geometry.outside, []);
-      const first = page.locator(".vh-word").first();
-      await first.focus();
-      await first.press("ArrowRight");
-      assert.equal(await first.getAttribute("data-x"), "12");
-      await first.press("Home");
-      assert.equal(await first.getAttribute("data-x"), "0");
-      assert.equal(await page.locator(".vh-primary").getAttribute("href"), "/download");
+      assert.equal(geometry.previewFits, true);
+      const firstTab = page.locator('.vh-tab[data-tab="workflow"]');
+      await firstTab.focus();
+      await firstTab.press("ArrowRight");
+      assert.equal(
+        await page.locator('.vh-tab[data-tab="performance"]').getAttribute("aria-selected"),
+        "true",
+      );
+      await page.locator('.vh-tab[data-tab="performance"]').press("Home");
+      assert.equal(await firstTab.getAttribute("aria-selected"), "true");
+      assert.equal(await page.locator(".vh-actions .vh-primary").getAttribute("href"), "/download");
+      assert.equal(
+        await page.locator(".vh-compat a").getAttribute("href"),
+        `/docs/${locale}/use/compatibility`,
+      );
       assert.deepEqual(
         await page
           .locator(".tb-socials")
