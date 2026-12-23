@@ -4,12 +4,12 @@ import { useCallback, useState, type ReactNode } from "react";
 import { LazyMotion, MotionConfig } from "motion/react";
 import { MotionFeaturesReadyContext, UNAVAILABLE_FEATURES } from "./features-ready";
 
-/** Provides global reduced-motion compliance and async tree-shaken Motion features across the site. */
+/** Provides global reduced-motion compliance and code-split Motion features across the site. */
 export function MotionProvider({ children }: { children: ReactNode }) {
   const [featuresReady, setFeaturesReady] = useState(false);
   const loadFeatures = useCallback(
     () =>
-      import("./dom-animation")
+      import("./motion-features")
         .then((mod) => mod.default)
         .then((features) => {
           setFeaturesReady(true);

@@ -12,7 +12,7 @@ export function LayoutMotionProvider({ children }: { children: ReactNode }) {
   const [featuresReady, setFeaturesReady] = useState(false);
   const loadFeatures = useCallback(
     () =>
-      import("./dom-max")
+      import("./motion-features")
         .then((mod) => mod.default)
         .then((features) => {
           setFeaturesReady(true);

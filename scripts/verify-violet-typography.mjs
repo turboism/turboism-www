@@ -64,34 +64,30 @@ try {
           "专注创作",
         );
       }
-      const first = page.locator(".vh-word").first();
-      await first.focus();
-      // Keyboard input must precede sampling :focus-visible. Merely calling
-      // focus() after a pointer interaction can hide the original rectangle.
-      await first.press("ArrowRight");
+      const firstTab = page.locator('.vh-tab[data-tab="workflow"]');
+      await firstTab.focus();
+      await firstTab.press("ArrowRight");
       check(
-        `${locale}/${width}: keyboard movement retained`,
-        await first.getAttribute("data-x"),
-        "12",
+        `${locale}/${width}: workspace preview tab keyboard navigation`,
+        await page.locator('.vh-tab[data-tab="performance"]').getAttribute("aria-selected"),
+        "true",
       );
-      await first.press("Home");
-      check(`${locale}/${width}: Home reset retained`, await first.getAttribute("data-x"), "0");
-      const focused = await first.evaluate((node) => {
-        const css = getComputedStyle(node),
-          text = getComputedStyle(node.firstElementChild);
+      await page.locator('.vh-tab[data-tab="performance"]').press("Home");
+      check(
+        `${locale}/${width}: workspace preview tab Home reset`,
+        await firstTab.getAttribute("aria-selected"),
+        "true",
+      );
+      const focused = await firstTab.evaluate((node) => {
+        const css = getComputedStyle(node);
         return {
-          border: css.borderTopWidth,
           outline: css.outlineStyle,
-          shadow: css.boxShadow,
-          decoration: text.textDecorationLine,
         };
       });
-      check(`${locale}/${width}: no focus rectangle`, focused.outline, "none");
-      check(`${locale}/${width}: no capability border`, focused.border, "0px");
-      check(`${locale}/${width}: no capability shadow`, focused.shadow, "none");
       check(
-        `${locale}/${width}: keyboard focus remains visible as underline`,
-        focused.decoration.includes("underline"),
+        `${locale}/${width}: workspace tab has visible keyboard focus outline`,
+        focused.outline,
+        "solid",
       );
       const root = (await cdp.send("DOM.getDocument")).root.nodeId;
       const heading = (
@@ -110,27 +106,12 @@ try {
             ),
         ),
       );
-      if (locale !== "en") {
-        const wordNode = (
-          await cdp.send("DOM.querySelector", { nodeId: root, selector: ".vh-word-0 span" })
-        ).nodeId;
-        const wordFonts = (await cdp.send("CSS.getPlatformFontsForNode", { nodeId: wordNode }))
-          .fonts;
-        check(
-          `${locale}/${width}: capability uses the original serif family`,
-          wordFonts.some(
-            (font) =>
-              font.isCustomFont &&
-              normalized(`${font.familyName} ${font.postScriptName}`).includes(
-                normalized(expectedFont),
-              ),
-          ),
-        );
-      }
-      await page.locator(".vh-primary").focus();
+      await page.locator(".vh-actions .vh-primary").focus();
       check(
         `${locale}/${width}: download link still has keyboard focus outline`,
-        await page.locator(".vh-primary").evaluate((node) => getComputedStyle(node).outlineStyle),
+        await page
+          .locator(".vh-actions .vh-primary")
+          .evaluate((node) => getComputedStyle(node).outlineStyle),
         "solid",
       );
       await page.evaluate(() => {

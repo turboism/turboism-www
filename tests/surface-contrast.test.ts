@@ -17,6 +17,7 @@ const featuresCss = readFileSync(
   new URL("../src/components/features-page.module.css", import.meta.url),
   "utf8",
 );
+const violetHomeCss = readFileSync(new URL("../src/app/violet-home.css", import.meta.url), "utf8");
 
 interface RgbaColor {
   r: number;
@@ -216,11 +217,12 @@ test("brand.css defines accessible surface tokens for --tb-violet, --tb-deep, an
   );
 });
 
-test("changelog, download, and features page CSS modules meet WCAG 2.2 AA contrast on --tb-soft and --tb-violet surfaces", () => {
+test("changelog, download, features, and homepage CSS meet WCAG 2.2 AA contrast on --tb-soft and --tb-violet surfaces", () => {
   const tokens = parseRootTokens(brandCss);
   const changelogRules = parseCssRules(changelogCss);
   const downloadRules = parseCssRules(downloadCss);
   const featuresRules = parseCssRules(featuresCss);
+  const violetHomeRules = parseCssRules(violetHomeCss);
 
   const explicitPairings: Array<{
     file: string;
@@ -285,6 +287,41 @@ test("changelog, download, and features page CSS modules meet WCAG 2.2 AA contra
       bgSelector: ".playerFallback",
       expectedToken: "var(--tb-muted-on-soft)",
     },
+    {
+      file: "violet-home.css",
+      rules: violetHomeRules,
+      fgSelector: ".vh-section-lead",
+      bgSelector: ".violet-home",
+      expectedToken: "var(--tb-muted)",
+    },
+    {
+      file: "violet-home.css",
+      rules: violetHomeRules,
+      fgSelector: ".vh-card-body",
+      bgSelector: ".vh-highlight-card",
+      expectedToken: "var(--tb-muted)",
+    },
+    {
+      file: "violet-home.css",
+      rules: violetHomeRules,
+      fgSelector: ".vh-param-val",
+      bgSelector: ".vh-param-row",
+      expectedToken: "var(--tb-muted-on-soft)",
+    },
+    {
+      file: "violet-home.css",
+      rules: violetHomeRules,
+      fgSelector: ".vh-tab",
+      bgSelector: ".vh-tabs",
+      expectedToken: "var(--tb-muted)",
+    },
+    {
+      file: "violet-home.css",
+      rules: violetHomeRules,
+      fgSelector: ".vh-code-caption",
+      bgSelector: ".vh-code-box",
+      expectedToken: "var(--tb-muted-on-soft)",
+    },
   ];
 
   for (const pairing of explicitPairings) {
@@ -303,11 +340,12 @@ test("changelog, download, and features page CSS modules meet WCAG 2.2 AA contra
     );
   }
 
-  // Verify every direct --tb-soft and --tb-violet surface rule with a text color in all three modules meets >= 4.5:1.
+  // Verify every direct --tb-soft and --tb-violet surface rule with a text color in all four stylesheets meets >= 4.5:1.
   const modules: Array<[string, CssRule[]]> = [
     ["changelog-page.module.css", changelogRules],
     ["download-page.module.css", downloadRules],
     ["features-page.module.css", featuresRules],
+    ["violet-home.css", violetHomeRules],
   ];
 
   for (const [file, rules] of modules) {
