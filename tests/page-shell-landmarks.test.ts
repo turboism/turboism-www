@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { siteConfig } from '@/data/site';
+import { SITE_NAME, TITLE_TEMPLATE } from '@/lib/seo';
 
 function countMatches(source: string, pattern: RegExp): number {
   return [...source.matchAll(pattern)].length;
@@ -8,7 +10,12 @@ function countMatches(source: string, pattern: RegExp): number {
 
 test('root layout defines a default and templated page title', () => {
   const layout = readFileSync('src/app/layout.tsx', 'utf8');
-  assert.match(layout, /title:\s*\{[\s\S]*default:\s*siteConfig\.name[\s\S]*template:\s*['"]%s · Turboism['"][\s\S]*\}/);
+  assert.equal(SITE_NAME, siteConfig.name);
+  assert.equal(TITLE_TEMPLATE, '%s · Turboism');
+  assert.match(
+    layout,
+    /title:\s*\{[\s\S]*default:\s*(?:siteConfig\.name|SITE_NAME)[\s\S]*template:\s*(?:['"]%s · Turboism['"]|TITLE_TEMPLATE)[\s\S]*\}/,
+  );
   assert.equal(countMatches(layout, /<main\b/g), 0, 'RootLayout must not render <main> directly when pages own their shell');
 });
 
@@ -28,14 +35,14 @@ test('/roadmap uses PageShell and /changelog delegates to ChangelogPageView with
   assert.equal(countMatches(roadmap, /<h1\b/g), 1, 'src/app/roadmap/page.tsx must render exactly one <h1>');
   assert.match(
     roadmap,
-    /export const metadata:\s*Metadata\s*=\s*\{[\s\S]*title:\s*["']Roadmap["']/,
+    /export const metadata:\s*Metadata\s*=\s*(?:buildPageMetadata\(\s*)?\{[\s\S]*title:\s*["']Roadmap["']/,
     'src/app/roadmap/page.tsx must export route-specific metadata title "Roadmap"',
   );
 
   const changelogRoute = readFileSync('src/app/changelog/page.tsx', 'utf8');
   assert.match(
     changelogRoute,
-    /export const metadata:\s*Metadata\s*=\s*\{[\s\S]*title:\s*["']Changelog["']/,
+    /export const metadata:\s*Metadata\s*=\s*(?:buildPageMetadata\(\s*)?\{[\s\S]*title:\s*["']Changelog["']/,
     'src/app/changelog/page.tsx must export route-specific metadata title "Changelog"',
   );
   assert.match(changelogRoute, /<ChangelogPageView\b/);
