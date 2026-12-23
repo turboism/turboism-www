@@ -1,10 +1,22 @@
 "use client";
 import Link from 'next/link';
+import { m } from 'motion/react';
 import { useLocale } from '@/components/locale-provider';
+import { BorderBeam } from '@/components/motion/border-beam';
+import { Reveal } from '@/components/motion/reveal';
+import { TextReveal } from '@/components/motion/text-reveal';
+import {
+  DURATION_BASE_SEC,
+  REVEAL_OFFSET_PX,
+  VIOLET_EASE,
+} from '@/components/motion/tokens';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { toHtmlLang, type Language } from '@/lib/i18n';
 import styles from './about-page.module.css';
+
+const ABOUT_TITLE_DELAY_SEC = 0.06;
+const ABOUT_LEAD_DELAY_SEC = 0.18;
 type Copy = {eyebrow:string;first:string;mark:string;end:string;lead:string;whatTitle:string;what:string;doTitle:string;doBody:string;parts:[string,string,string][];wantTitle:string;want:string;wantLinks:[string,string][];sponsorLabel:string;blogLabel:string;download:string;docs:string;faq:[string,string][]};
 const copy: Record<Language, Copy> = {
   en: {eyebrow:'ABOUT TURBOISM',first:'Less routine more',mark:'creation',end:'',lead:'Turboism is a Java Agent and plugin framework for Live2D Cubism Editor',
@@ -35,12 +47,44 @@ const copy: Record<Language, Copy> = {
 export function AboutPage(){
   const { lang, setLang } = useLocale();
   const text = copy[lang];
+  const markSegments = [
+    <em key="mark">{text.mark}</em>,
+    text.end,
+  ].filter((segment) => segment !== '');
+
   return <div className={styles.site}><SiteHeader lang={lang} setLang={setLang}/><main className={styles.main} lang={toHtmlLang(lang)}>
-    <section className={styles.hero} aria-labelledby="about-title"><p className={styles.eyebrow}>{text.eyebrow}</p><h1 id="about-title">{text.first}<br/><em>{text.mark}</em>{text.end}</h1><p className={styles.lead}>{text.lead}</p></section>
-    <section className={styles.section}><h2>{text.whatTitle}</h2><p>{text.what}</p></section>
-    <section className={styles.section}><h2>{text.doTitle}</h2><p>{text.doBody}</p><ul className={styles.list}>{text.parts.map(([name,href,desc])=><li key={href}><a href={href.startsWith('http')?href:`https://turboism.dev${href}`}>{name}</a> — {desc}</li>)}</ul></section>
-    <section className={styles.section}><h2>{text.wantTitle}</h2><p>{text.want}</p><ul className={styles.list}>{text.wantLinks.map(([name,href])=><li key={href}><a href={href.startsWith('http')?href:`https://turboism.dev${href}`}>{name}</a></li>)}</ul></section>
-    {text.faq.map(([q,a],index)=><section key={q} className={styles.section}><h2>{q}</h2><p>{a}</p>{index===0?<ul className={styles.list}><li><Link href="/sponsor">{text.sponsorLabel}</Link></li><li><a href="https://www.raintrap341.com/" target="_blank" rel="noopener noreferrer">{text.blogLabel}</a></li></ul>:null}</section>)}
-    <div className={styles.actions}><Link className={styles.primary} href="/download">{text.download}<span aria-hidden="true">↓</span></Link><a href="https://turboism.dev/docs">{text.docs}<span aria-hidden="true">→</span></a></div>
+    <section className={styles.hero} aria-labelledby="about-title">
+      <m.p
+        className={styles.eyebrow}
+        initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.5 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: DURATION_BASE_SEC, ease: VIOLET_EASE }}
+      >
+        {text.eyebrow}
+      </m.p>
+      <h1 id="about-title">
+        <TextReveal segments={[text.first]} baseDelaySec={ABOUT_TITLE_DELAY_SEC} className={styles.titleLine} />
+        <TextReveal segments={markSegments} baseDelaySec={ABOUT_TITLE_DELAY_SEC + 0.07} />
+      </h1>
+      <m.p
+        className={styles.lead}
+        initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: DURATION_BASE_SEC, delay: ABOUT_LEAD_DELAY_SEC, ease: VIOLET_EASE }}
+      >
+        {text.lead}
+      </m.p>
+    </section>
+    <Reveal index={0}>
+      <section className={styles.section}><h2>{text.whatTitle}</h2><p>{text.what}</p></section>
+    </Reveal>
+    <Reveal index={1}>
+      <section className={styles.section}><h2>{text.doTitle}</h2><p>{text.doBody}</p><ul className={styles.list}>{text.parts.map(([name,href,desc])=><li key={href}><a href={href.startsWith('http')?href:`https://turboism.dev${href}`}>{name}</a> — {desc}</li>)}</ul></section>
+    </Reveal>
+    <Reveal index={2}>
+      <section className={styles.section}><h2>{text.wantTitle}</h2><p>{text.want}</p><ul className={styles.list}>{text.wantLinks.map(([name,href])=><li key={href}><a href={href.startsWith('http')?href:`https://turboism.dev${href}`}>{name}</a></li>)}</ul></section>
+    </Reveal>
+    {text.faq.map(([q,a],index)=><Reveal key={q} index={index + 3}><section className={styles.section}><h2>{q}</h2><p>{a}</p>{index===0?<ul className={styles.list}><li><Link href="/sponsor">{text.sponsorLabel}</Link></li><li><a href="https://www.raintrap341.com/" target="_blank" rel="noopener noreferrer">{text.blogLabel}</a></li></ul>:null}</section></Reveal>)}
+    <div className={styles.actions}><Link className={styles.primary} href="/download"><BorderBeam variant="primary" />{text.download}<span aria-hidden="true">↓</span></Link><a href="https://turboism.dev/docs">{text.docs}<span aria-hidden="true">→</span></a></div>
   </main><SiteFooter lang={lang}/></div>;
 }

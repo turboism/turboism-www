@@ -2,7 +2,15 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { m } from 'motion/react';
 import { useLocale } from '@/components/locale-provider';
+import { ChannelTransition, Reveal } from '@/components/motion/reveal';
+import {
+  DURATION_BASE_SEC,
+  REVEAL_OFFSET_PX,
+  SPRING_SNAPPY,
+  VIOLET_EASE,
+} from '@/components/motion/tokens';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { ReleaseNotes } from '@/components/release-notes';
@@ -26,6 +34,7 @@ export function ChangelogPageView({
 }) {
   const { lang, setLang } = useLocale();
   const [filter, setFilter] = useState<ChangelogFilter>(initialChannel);
+  const [switchDirection, setSwitchDirection] = useState<'forward' | 'backward' | null>(null);
   const text = changelogCopy[lang];
   const dateFormatter = new Intl.DateTimeFormat(toHtmlLang(lang), {
     dateStyle: 'medium',
@@ -38,6 +47,11 @@ export function ChangelogPageView({
       : initialHistory.releases.filter((item) => item.channel === filter);
 
   function selectFilter(next: ChangelogFilter) {
+    const currentIndex = FILTERS.indexOf(filter);
+    const nextIndex = FILTERS.indexOf(next);
+    setSwitchDirection(
+      nextIndex === currentIndex ? null : nextIndex > currentIndex ? 'forward' : 'backward',
+    );
     setFilter(next);
     if (typeof window !== 'undefined') {
       const target = next === 'all' ? '/changelog' : `/changelog?channel=${next}`;
@@ -49,11 +63,16 @@ export function ChangelogPageView({
     <div className={styles.site}>
       <SiteHeader lang={lang} setLang={setLang} />
       <main className={styles.main}>
-        <section className={styles.hero}>
+        <m.section
+          className={styles.hero}
+          initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.7 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: DURATION_BASE_SEC, ease: VIOLET_EASE }}
+        >
           <p className={styles.eyebrow}>{text.eyebrow}</p>
           <h1>{text.title}</h1>
           <p className={styles.intro}>{text.intro}</p>
-        </section>
+        </m.section>
 
         <div className={styles.controls}>
           <div className={styles.filters} role="group" aria-label={text.filterLabel}>
@@ -65,7 +84,15 @@ export function ChangelogPageView({
                 aria-pressed={filter === value}
                 onClick={() => selectFilter(value)}
               >
-                {text[value]}
+                {filter === value && (
+                  <m.span
+                    layoutId="changelog-filter-pill"
+                    className={styles.filterIndicator}
+                    transition={SPRING_SNAPPY}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className={styles.filterLabel}>{text[value]}</span>
               </button>
             ))}
           </div>
@@ -77,131 +104,134 @@ export function ChangelogPageView({
           </div>
         </div>
 
-        {initialHistory.status === 'unavailable' ? (
-          <section className={styles.state} data-changelog-status="unavailable">
-            <h2>{text.unavailable}</h2>
-            <p>{text.unavailableText}</p>
-            <div className={styles.stateActions}>
-              <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
-                {text.githubReleases} ↗
-              </a>
-              <Link href="/download">{text.downloadPage} →</Link>
-            </div>
-          </section>
-        ) : visibleReleases.length === 0 ? (
-          <section className={styles.state} data-changelog-status="empty">
-            <h2>{text.empty}</h2>
-            <p>{text.emptyText}</p>
-            <div className={styles.stateActions}>
-              {filter !== 'all' && (
-                <button type="button" onClick={() => selectFilter('all')}>
-                  {text.all}
-                </button>
-              )}
-              <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
-                {text.githubReleases} ↗
-              </a>
-            </div>
-          </section>
-        ) : (
-          <div className={styles.timeline} data-changelog-status="ready">
-            {visibleReleases.map((entry) => {
-              const notes = selectReleaseNotes(entry, lang);
-              const compatibility = selectReleaseCompatibility(entry, lang);
-              const checksumUrl = entry.installer?.checksumUrl ?? entry.portable?.checksumUrl ?? null;
+        <ChannelTransition transitionKey={`${initialHistory.status}-${filter}`} direction={switchDirection}>
+          {initialHistory.status === 'unavailable' ? (
+            <section className={styles.state} data-changelog-status="unavailable">
+              <h2>{text.unavailable}</h2>
+              <p>{text.unavailableText}</p>
+              <div className={styles.stateActions}>
+                <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
+                  {text.githubReleases} ↗
+                </a>
+                <Link href="/download">{text.downloadPage} →</Link>
+              </div>
+            </section>
+          ) : visibleReleases.length === 0 ? (
+            <section className={styles.state} data-changelog-status="empty">
+              <h2>{text.empty}</h2>
+              <p>{text.emptyText}</p>
+              <div className={styles.stateActions}>
+                {filter !== 'all' && (
+                  <button type="button" onClick={() => selectFilter('all')}>
+                    {text.all}
+                  </button>
+                )}
+                <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
+                  {text.githubReleases} ↗
+                </a>
+              </div>
+            </section>
+          ) : (
+            <div className={styles.timeline} data-changelog-status="ready">
+              {visibleReleases.map((entry, index) => {
+                const notes = selectReleaseNotes(entry, lang);
+                const compatibility = selectReleaseCompatibility(entry, lang);
+                const checksumUrl = entry.installer?.checksumUrl ?? entry.portable?.checksumUrl ?? null;
 
-              return (
-                <article
-                  key={entry.tag}
-                  className={styles.entry}
-                  data-changelog-version={entry.version}
-                  data-changelog-entry-channel={entry.channel}
-                >
-                  <header className={styles.entryHeader}>
-                    <div className={styles.entryTitleRow}>
-                      <h2>v{entry.version}</h2>
-                      <span className={styles.channelBadge} data-channel-badge={entry.channel}>
-                        {text[entry.channel]}
-                      </span>
-                      <time dateTime={entry.publishedAt}>
-                        {dateFormatter.format(new Date(entry.publishedAt))} UTC
-                      </time>
-                      {entry.buildNumber !== null && (
-                        <span className={styles.buildMeta}>
-                          {text.build} {entry.buildNumber}
-                        </span>
-                      )}
-                    </div>
-                    {compatibility.summary && (
-                      <p className={styles.compatibility}>
-                        <span>{compatibility.summary}</span>
-                      </p>
-                    )}
-                    <div className={styles.entryLinks}>
-                      {entry.installer && (
-                        <a
-                          className={styles.primaryDownload}
-                          href={entry.installer.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <span>{text.windows}</span>
-                          <span className={styles.size}>{formatArtifactSize(entry.installer.size)}</span>
-                        </a>
-                      )}
-                      {entry.portable && (
-                        <a
-                          className={styles.secondaryLink}
-                          href={entry.portable.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <span>{text.portable}</span>
-                          <span className={styles.size}>{formatArtifactSize(entry.portable.size)}</span>
-                        </a>
-                      )}
-                      {checksumUrl && (
-                        <a
-                          className={styles.secondaryLink}
-                          href={checksumUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {text.checksum}
-                        </a>
-                      )}
-                      <a
-                        className={styles.secondaryLink}
-                        href={entry.githubReleaseUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {text.githubRelease} ↗
-                      </a>
-                    </div>
-                  </header>
+                return (
+                  <Reveal key={entry.tag} index={index}>
+                    <article
+                      className={styles.entry}
+                      data-changelog-version={entry.version}
+                      data-changelog-entry-channel={entry.channel}
+                    >
+                      <header className={styles.entryHeader}>
+                        <div className={styles.entryTitleRow}>
+                          <h2>v{entry.version}</h2>
+                          <span className={styles.channelBadge} data-channel-badge={entry.channel}>
+                            {text[entry.channel]}
+                          </span>
+                          <time dateTime={entry.publishedAt}>
+                            {dateFormatter.format(new Date(entry.publishedAt))} UTC
+                          </time>
+                          {entry.buildNumber !== null && (
+                            <span className={styles.buildMeta}>
+                              {text.build} {entry.buildNumber}
+                            </span>
+                          )}
+                        </div>
+                        {compatibility.summary && (
+                          <p className={styles.compatibility}>
+                            <span>{compatibility.summary}</span>
+                          </p>
+                        )}
+                        <div className={styles.entryLinks}>
+                          {entry.installer && (
+                            <a
+                              className={styles.primaryDownload}
+                              href={entry.installer.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <span>{text.windows}</span>
+                              <span className={styles.size}>{formatArtifactSize(entry.installer.size)}</span>
+                            </a>
+                          )}
+                          {entry.portable && (
+                            <a
+                              className={styles.secondaryLink}
+                              href={entry.portable.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <span>{text.portable}</span>
+                              <span className={styles.size}>{formatArtifactSize(entry.portable.size)}</span>
+                            </a>
+                          )}
+                          {checksumUrl && (
+                            <a
+                              className={styles.secondaryLink}
+                              href={checksumUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {text.checksum}
+                            </a>
+                          )}
+                          <a
+                            className={styles.secondaryLink}
+                            href={entry.githubReleaseUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {text.githubRelease} ↗
+                          </a>
+                        </div>
+                      </header>
 
-                  <div className={styles.entryBody}>
-                    {notes.fallback && notes.text && (
-                      <p className={styles.fallbackNotice} data-notes-fallback>
-                        {text.notesFallbackNotice}
-                      </p>
-                    )}
-                    {notes.text ? (
-                      <ReleaseNotes
-                        text={notes.text}
-                        language={notes.language}
-                        className={styles.markdown}
-                      />
-                    ) : (
-                      <p className={styles.emptyNotes}>{text.notesEmpty}</p>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
+                      <div className={styles.entryBody}>
+                        {notes.fallback && notes.text && (
+                          <p className={styles.fallbackNotice} data-notes-fallback>
+                            {text.notesFallbackNotice}
+                          </p>
+                        )}
+                        {notes.text ? (
+                          <ReleaseNotes
+                            text={notes.text}
+                            language={notes.language}
+                            className={styles.markdown}
+                          />
+                        ) : (
+                          <p className={styles.emptyNotes}>{text.notesEmpty}</p>
+                        )}
+                      </div>
+                    </article>
+                  </Reveal>
+                );
+              })}
+            </div>
+          )}
+        </ChannelTransition>
       </main>
       <SiteFooter lang={lang} />
     </div>
