@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  DEFAULT_LANGUAGE,
   persistLanguage,
   readStoredLanguage,
   toHtmlLang,
@@ -33,10 +34,10 @@ function subscribe(callback: () => void) {
 }
 
 export function LocaleProvider({
-  initialLocale,
+  initialLocale = DEFAULT_LANGUAGE,
   children,
 }: {
-  initialLocale: Language;
+  initialLocale?: Language;
   children: ReactNode;
 }) {
   const getSnapshot = useCallback(

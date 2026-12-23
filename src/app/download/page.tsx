@@ -5,10 +5,9 @@ import { loadUpdateDocumentResilient } from '@/lib/releases/resilient.mjs';
 import { loadReleaseHistory } from '@/lib/releases/history.mjs';
 import { hasOwnerAccess } from '@/lib/auth/owner-session.mjs';
 import { DownloadPageView } from '@/components/download-page';
-import { resolveRequestLocale } from '@/lib/request-locale';
 export const metadata:Metadata={title:{absolute:'Download Turboism'},description:'Official Turboism downloads, stable and beta channels, and client update feeds',alternates:{canonical:'/download'}};
-// Keep the route dynamic for per-request language selection, while sharing verified
-// release metadata between requests. Cache keys include the selected channel.
+// Keep the route dynamic for channel selection and owner session checks, while sharing
+// verified release metadata between requests. Cache keys include the selected channel.
 // A 60s TTL bounds how long unavailable/non-published results can be held and
 // ensures newly published releases become visible shortly after publication.
 const getCachedRelease = unstable_cache(
@@ -49,12 +48,11 @@ const getCachedReleaseHistory = unstable_cache(
 export default async function DownloadPage({searchParams}:{searchParams:Promise<{channel?:string}>}) {
   const requested=(await searchParams).channel;
   const channel=requested === 'beta' ? requested : 'stable';
-  const initialLocale = await resolveRequestLocale();
   // Statistics are owner-only. Visitors never receive the numbers and never request them.
   const showDownloadCounts=hasOwnerAccess({cookieHeader:(await headers()).get('cookie')});
   const [release, history] = await Promise.all([
     getCachedRelease(channel),
     getCachedReleaseHistory(),
   ]);
-  return <DownloadPageView initial={release} initialHistory={history} initialLocale={initialLocale} initialCumulative={null} showDownloadCounts={showDownloadCounts}/>;
+  return <DownloadPageView initial={release} initialHistory={history} initialCumulative={null} showDownloadCounts={showDownloadCounts}/>;
 }
