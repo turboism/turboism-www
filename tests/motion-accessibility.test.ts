@@ -142,9 +142,7 @@ test("SSR heroes and TextReveal render visible on initial paint without opacity:
   );
 
   const visibleGuardIndex = revealSource.indexOf("if (prefersReducedMotion || !featuresReady)");
-  const hiddenInitialIndex = revealSource.indexOf(
-    "initial={{ opacity: 0, y: REVEAL_OFFSET_PX }}",
-  );
+  const hiddenInitialIndex = revealSource.indexOf("initial={{ opacity: 0, y: REVEAL_OFFSET_PX }}");
   assert.match(revealSource, /useMotionFeaturesReady\(\)/);
   assert.ok(
     visibleGuardIndex > -1,
