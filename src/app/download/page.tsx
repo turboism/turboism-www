@@ -5,7 +5,14 @@ import { loadUpdateDocumentResilient } from '@/lib/releases/resilient.mjs';
 import { loadReleaseHistory } from '@/lib/releases/history.mjs';
 import { hasOwnerAccess } from '@/lib/auth/owner-session.mjs';
 import { DownloadPageView } from '@/components/download-page';
-export const metadata:Metadata={title:{absolute:'Download Turboism'},description:'Official Turboism downloads, stable and beta channels, and client update feeds',alternates:{canonical:'/download'}};
+import { buildPageMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = buildPageMetadata({
+  title: 'Download Turboism',
+  description: 'Official Turboism downloads, stable and beta channels, and client update feeds.',
+  path: '/download',
+  absoluteTitle: true,
+});
 // Keep the route dynamic for channel selection and owner session checks, while sharing
 // verified release metadata between requests. Cache keys include the selected channel.
 // A 60s TTL bounds how long unavailable/non-published results can be held and

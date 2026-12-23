@@ -3,12 +3,13 @@ import { PageShell } from "@/components/page-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { roadmap } from "@/data/roadmap";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Roadmap",
   description: "What is planned now, next, and later for Turboism.",
-  alternates: { canonical: "/roadmap" },
-};
+  path: "/roadmap",
+});
 
 const sections = [
   { key: "now", label: "Now", color: "bg-primary text-primary-foreground" },
