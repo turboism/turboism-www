@@ -1,18 +1,32 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { LazyMotion } from "motion/react";
-
-const loadDomMax = () => import("./dom-max").then((mod) => mod.default);
+import { MotionFeaturesReadyContext, UNAVAILABLE_FEATURES } from "./features-ready";
 
 /**
  * Provides async layout-projection Motion features (`domMax`) scoped to routes
  * that require shared `layoutId` indicators or `AnimatePresence mode="popLayout"`.
  */
 export function LayoutMotionProvider({ children }: { children: ReactNode }) {
+  const [featuresReady, setFeaturesReady] = useState(false);
+  const loadFeatures = useCallback(
+    () =>
+      import("./dom-max")
+        .then((mod) => mod.default)
+        .then((features) => {
+          setFeaturesReady(true);
+          return features;
+        })
+        .catch(() => UNAVAILABLE_FEATURES),
+    [],
+  );
+
   return (
-    <LazyMotion features={loadDomMax} strict>
-      {children}
-    </LazyMotion>
+    <MotionFeaturesReadyContext.Provider value={featuresReady}>
+      <LazyMotion features={loadFeatures} strict>
+        {children}
+      </LazyMotion>
+    </MotionFeaturesReadyContext.Provider>
   );
 }

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { useMotionFeaturesReady } from "./features-ready";
 import {
   CHANNEL_SHIFT_PX,
   DURATION_BASE_SEC,
@@ -22,9 +23,10 @@ interface RevealProps {
 /** Fades and translates content upward once when entering the viewport. */
 export function Reveal({ children, index = 0, delaySec, className }: RevealProps) {
   const prefersReducedMotion = useReducedMotion();
+  const featuresReady = useMotionFeaturesReady();
   const resolvedDelay = delaySec ?? computeStaggerDelay(index);
 
-  if (prefersReducedMotion) {
+  if (prefersReducedMotion || !featuresReady) {
     return <div className={className}>{children}</div>;
   }
 

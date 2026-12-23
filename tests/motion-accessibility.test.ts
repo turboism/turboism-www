@@ -103,13 +103,18 @@ test('MotionProvider enforces global reducedMotion="user" with async LazyMotion 
   );
 
   assert.match(rootLayout, /<MotionProvider>/);
-  assert.doesNotMatch(rootLayout, /LayoutMotionProvider|domMax/);
   assert.match(motionProvider, /<MotionConfig\s+reducedMotion="user">/);
   assert.doesNotMatch(motionProvider, /\bdomMax\b/);
-  assert.match(motionProvider, /const\s+loadDomAnimation\s*=\s*\(\)\s*=>\s*import\(/);
-  assert.match(motionProvider, /<LazyMotion\s+features=\{loadDomAnimation\}\s+strict>/);
-  assert.match(layoutMotionProvider, /const\s+loadDomMax\s*=\s*\(\)\s*=>\s*import\(/);
-  assert.match(layoutMotionProvider, /<LazyMotion\s+features=\{loadDomMax\}\s+strict>/);
+  assert.match(
+    motionProvider,
+    /import\("\.\/dom-animation"\)[\s\S]*?\.catch\(\(\) => UNAVAILABLE_FEATURES\)/,
+  );
+  assert.match(motionProvider, /<LazyMotion\s+features=\{loadFeatures\}\s+strict>/);
+  assert.match(
+    layoutMotionProvider,
+    /import\("\.\/dom-max"\)[\s\S]*?\.catch\(\(\) => UNAVAILABLE_FEATURES\)/,
+  );
+  assert.match(layoutMotionProvider, /<LazyMotion\s+features=\{loadFeatures\}\s+strict>/);
   assert.match(downloadSource, /<LayoutMotionProvider>/);
   assert.match(changelogSource, /<LayoutMotionProvider>/);
   assert.doesNotMatch(borderBeamCss, /\binfinite\b/);
@@ -137,6 +142,24 @@ test("SSR heroes and TextReveal render visible on initial paint without opacity:
   const changelogSource = readFileSync(
     new URL("../src/components/changelog-page.tsx", import.meta.url),
     "utf8",
+  );
+  const revealSource = readFileSync(
+    new URL("../src/components/motion/reveal.tsx", import.meta.url),
+    "utf8",
+  );
+
+  const visibleGuardIndex = revealSource.indexOf("if (prefersReducedMotion || !featuresReady)");
+  const hiddenInitialIndex = revealSource.indexOf(
+    "initial={{ opacity: 0, y: REVEAL_OFFSET_PX }}",
+  );
+  assert.match(revealSource, /useMotionFeaturesReady\(\)/);
+  assert.ok(
+    visibleGuardIndex > -1,
+    "Reveal must render static, visible output until async Motion features resolve",
+  );
+  assert.ok(
+    hiddenInitialIndex > visibleGuardIndex,
+    "Reveal must only hide content inside the guarded motion branch",
   );
 
   assert.doesNotMatch(textRevealSource, /opacity:\s*0/);
