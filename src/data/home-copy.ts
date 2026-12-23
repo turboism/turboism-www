@@ -16,6 +16,7 @@ export type PreviewTabId = "workflow" | "performance" | "mcp";
 export interface HomeSectionCopy {
   preview: {
     ariaLabel: string;
+    tabsLabel: string;
     windowTitle: string;
     agentBadge: string;
     statusRight: string;
@@ -101,9 +102,10 @@ export const homeSectionCopy: Record<BrandLocale, HomeSectionCopy> = {
   en: {
     preview: {
       ariaLabel: "Interactive Cubism Editor and Turboism workspace preview",
+      tabsLabel: "Workspace preview panels",
       windowTitle: "Live2D Cubism Editor 5.3.05 — Model_Rig.cmo3",
       agentBadge: "Turboism Agent",
-      statusRight: "60 FPS · Verified",
+      statusRight: "Local workspace",
       tabs: {
         workflow: "Workflow & Parameters",
         performance: "Performance Monitor",
@@ -135,10 +137,9 @@ export const homeSectionCopy: Record<BrandLocale, HomeSectionCopy> = {
       },
       performance: {
         panelTitle: "Live Performance Telemetry",
-        summaryBadge: "5.4× faster drag",
-        headline: "Heavy parent deformer drag reduced from 97.3 ms to 18.2 ms",
-        subline:
-          "Measured on a 427 MB project (719 meshes · 466 deformers) with continuous viewport dragging.",
+        summaryBadge: "Live telemetry",
+        headline: "Editor telemetry stays visible while you work",
+        subline: "Preview of the performance panel included with Turboism.",
         metrics: [
           { label: "Viewport FPS", value: "60.0", note: "Smooth 16.6 ms budget" },
           { label: "CPU Usage", value: "11.4%", note: "Low idle overhead" },
@@ -254,9 +255,10 @@ export const homeSectionCopy: Record<BrandLocale, HomeSectionCopy> = {
   zh: {
     preview: {
       ariaLabel: "Cubism Editor 与 Turboism 实机工作区交互预览",
+      tabsLabel: "工作区预览面板",
       windowTitle: "Live2D Cubism Editor 5.3.05 — Model_Rig.cmo3",
       agentBadge: "Turboism 插件已加载",
-      statusRight: "60 FPS · 已校验",
+      statusRight: "本地工作区",
       tabs: {
         workflow: "工作流与参数",
         performance: "实时性能监测",
@@ -288,9 +290,9 @@ export const homeSectionCopy: Record<BrandLocale, HomeSectionCopy> = {
       },
       performance: {
         panelTitle: "实时性能监测",
-        summaryBadge: "拖动提速 5.4×",
-        headline: "重型父变形器连续拖动，单帧计算从 97.3 ms 压至 18.2 ms",
-        subline: "基于 427 MB 重型工程（719 网格 · 466 变形器）连续视口拖动实测。",
+        summaryBadge: "实时监测",
+        headline: "编辑器内随时查看性能状态",
+        subline: "Turboism 性能面板的界面预览。",
         metrics: [
           { label: "视口帧率", value: "60.0", note: "稳守 16.6 ms 流畅线" },
           { label: "CPU 占用", value: "11.4%", note: "低后台开销" },
@@ -398,9 +400,10 @@ export const homeSectionCopy: Record<BrandLocale, HomeSectionCopy> = {
   ja: {
     preview: {
       ariaLabel: "Cubism Editor と Turboism のワークスペースプレビュー",
+      tabsLabel: "ワークスペースプレビューのパネル",
       windowTitle: "Live2D Cubism Editor 5.3.05 — Model_Rig.cmo3",
       agentBadge: "Turboism 稼働中",
-      statusRight: "60 FPS · 検証済み",
+      statusRight: "ローカルワークスペース",
       tabs: {
         workflow: "ワークフローとパラメータ",
         performance: "パフォーマンス監視",
@@ -432,9 +435,9 @@ export const homeSectionCopy: Record<BrandLocale, HomeSectionCopy> = {
       },
       performance: {
         panelTitle: "リアルタイムパフォーマンス監視",
-        summaryBadge: "ドラッグ 5.4× 高速化",
-        headline: "高負荷な親デフォーマのドラッグを 97.3 ms から 18.2 ms へ短縮",
-        subline: "427 MB プロジェクト（719 メッシュ・466 デフォーマ）での連続ドラッグ実測。",
+        summaryBadge: "リアルタイム計測",
+        headline: "編集中でもパフォーマンス状態を確認",
+        subline: "Turboism に含まれるパフォーマンスパネルのプレビューです。",
         metrics: [
           { label: "ビューポート FPS", value: "60.0", note: "16.6 ms 以内を維持" },
           { label: "CPU 使用率", value: "11.4%", note: "低オーバーヘッド" },
@@ -551,9 +554,10 @@ export const homeSectionCopy: Record<BrandLocale, HomeSectionCopy> = {
   ko: {
     preview: {
       ariaLabel: "Cubism Editor와 Turboism 작업 공간 인터랙티브 미리보기",
+      tabsLabel: "워크스페이스 미리보기 패널",
       windowTitle: "Live2D Cubism Editor 5.3.05 — Model_Rig.cmo3",
       agentBadge: "Turboism 에이전트",
-      statusRight: "60 FPS · 검증됨",
+      statusRight: "로컬 워크스페이스",
       tabs: {
         workflow: "워크플로 및 파라미터",
         performance: "성능 모니터",
@@ -585,9 +589,9 @@ export const homeSectionCopy: Record<BrandLocale, HomeSectionCopy> = {
       },
       performance: {
         panelTitle: "실시간 성능 모니터링",
-        summaryBadge: "드래그 5.4× 향상",
-        headline: "무거운 상위 디포머 드래그 지연 시간을 97.3 ms에서 18.2 ms로 단축",
-        subline: "427 MB 프로젝트(메쉬 719개 · 디포머 466개) 연속 드래그 실측 결과입니다.",
+        summaryBadge: "실시간 모니터링",
+        headline: "작업 중에도 성능 상태를 확인",
+        subline: "Turboism 성능 패널의 미리보기입니다.",
         metrics: [
           { label: "뷰포트 FPS", value: "60.0", note: "16.6 ms 예산 유지" },
           { label: "CPU 점유율", value: "11.4%", note: "낮은 유휴 부하" },

@@ -352,6 +352,10 @@
   background: var(--tb-paper);
 }
 
+.vh-panel[hidden] {
+  display: none;
+}
+
 /* Workflow panel */
 .vh-panel-workflow {
   display: grid;
