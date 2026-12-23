@@ -8,6 +8,7 @@ const sponsorPage = readFileSync('src/components/sponsor-page.tsx', 'utf8');
 const sponsorCss = readFileSync('src/components/sponsor-page.module.css', 'utf8');
 const shellTsx = readFileSync('src/components/marketing-viewport-shell.tsx', 'utf8');
 const shellCss = readFileSync('src/components/marketing-viewport-shell.module.css', 'utf8');
+const verifyCrossSiteLive = readFileSync('scripts/verify-cross-site-live.mjs', 'utf8');
 
 function stripComments(css: string): string {
   return css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -75,4 +76,42 @@ test('homepage hero heading allows wrapping and capability strip reflows in-flow
   assert.doesNotMatch(cleanHomeCss, /\.vh-copy\s+h1\s*\{[^}]*white-space:\s*nowrap/);
   assert.match(cleanHomeCss, /@media\s*\(max-width:\s*1199px\)\s*,\s*\(max-height:\s*680px\)/);
   assert.match(cleanHomeCss, /\.vh-field\s*\{[^}]*position:\s*relative[^}]*display:\s*flex[^}]*flex-wrap:\s*wrap/);
+});
+
+test('live cross-site mobile verification matches the scrollable fluid shell contract', () => {
+  assert.doesNotMatch(
+    verifyCrossSiteLive,
+    /layout\.height\s*<=\s*844/,
+    'verify-cross-site-live.mjs must not lock mobile homepage height to 844px'
+  );
+  assert.doesNotMatch(
+    verifyCrossSiteLive,
+    /Math\.abs\(layout\.y\s*-\s*422\)/,
+    'verify-cross-site-live.mjs must not require vertical centering around 422px'
+  );
+  assert.match(
+    verifyCrossSiteLive,
+    /scrollWidth\s*<=\s*width\s*\+\s*1/,
+    'verify-cross-site-live.mjs must assert no horizontal overflow on mobile'
+  );
+  assert.match(
+    verifyCrossSiteLive,
+    /overflowY[\s\S]*hidden/,
+    'verify-cross-site-live.mjs must assert overflowY is not hidden'
+  );
+  assert.match(
+    verifyCrossSiteLive,
+    /Math\.abs\(layout\.x\s*-\s*width\s*\/\s*2\)\s*<=\s*2/,
+    'verify-cross-site-live.mjs must assert horizontal centering of .vh-copy'
+  );
+  assert.match(
+    verifyCrossSiteLive,
+    /scrollHeight\s*>\s*layout\.innerHeight\s*\+\s*1/,
+    'verify-cross-site-live.mjs must guard vertical scroll checks with scrollHeight > innerHeight + 1'
+  );
+  assert.match(
+    verifyCrossSiteLive,
+    /window\.scrollTo\(0,\s*0\)/,
+    'verify-cross-site-live.mjs must reset scroll to (0, 0) after vertical scroll verification'
+  );
 });

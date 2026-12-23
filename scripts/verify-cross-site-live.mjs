@@ -69,10 +69,25 @@ try {
         if (path === '/' && width < 1200) {
           const layout = await page.evaluate(() => {
             const r = document.querySelector('.vh-copy').getBoundingClientRect();
-            return { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight, x: r.x + r.width / 2, y: r.y + r.height / 2 };
+            return {
+              scrollWidth: document.documentElement.scrollWidth,
+              scrollHeight: document.documentElement.scrollHeight,
+              innerHeight: window.innerHeight,
+              overflowY: getComputedStyle(document.documentElement).overflowY,
+              x: r.x + r.width / 2,
+            };
           });
-          assert.ok(layout.width <= width && layout.height <= 844);
-          assert.ok(Math.abs(layout.x - width / 2) <= 2 && Math.abs(layout.y - 422) <= 2);
+          assert.ok(layout.scrollWidth <= width + 1, `Mobile horizontal scroll (${width}px): ${JSON.stringify(layout)}`);
+          assert.notEqual(layout.overflowY, 'hidden', `Homepage must not lock vertical document scroll: ${JSON.stringify(layout)}`);
+          assert.ok(Math.abs(layout.x - width / 2) <= 2, `Homepage core must be horizontally centered (${width}px): ${JSON.stringify(layout)}`);
+          if (layout.scrollHeight > layout.innerHeight + 1) {
+            await page.evaluate(() => window.scrollTo(100, 100));
+            await page.mouse.wheel(100, 500);
+            const [panX, panY] = await page.evaluate(() => [window.scrollX, window.scrollY]);
+            assert.equal(panX, 0, `Homepage must not pan horizontally: ${JSON.stringify({ panX, panY, layout })}`);
+            assert.ok(panY > 0, `Homepage must allow vertical scrolling when content exceeds viewport height: ${JSON.stringify({ panX, panY, layout })}`);
+            await page.evaluate(() => window.scrollTo(0, 0));
+          }
         }
         assert.deepEqual(errors, [], `${path} has browser errors`);
         report.push({ path, width, url: page.url(), inheritedFromPreviousSite: index > 0, switches: 5, reload: true, sharedCookieOnly: true, browserErrors: 0 });
@@ -87,4 +102,4 @@ try {
     } finally { await context.close(); }
   }
 } finally { await browser.close(); await writeFile('artifacts/cross-site-language/report.json', JSON.stringify(report, null, 2)); }
-console.log(`PASS ${report.length} public cross-site workflows: actual clicks, inherited preferences, reloads and unchanged mobile centering.`);
+console.log(`PASS ${report.length} public cross-site workflows: actual clicks, inherited preferences, reloads and scrollable mobile layout.`);
