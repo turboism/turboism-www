@@ -1,7 +1,7 @@
 name: Verify public cross-site languages
 on:
   workflow_run:
-    workflows: [Deploy homepage to Vercel, Publish unified docs and SDK]
+    workflows: [Deploy homepage to Vercel]
     types: [completed]
     branches: [main]
   workflow_dispatch:
