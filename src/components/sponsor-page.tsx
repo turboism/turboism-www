@@ -6,6 +6,7 @@ import { m } from 'motion/react';
 import { useLocale } from '@/components/locale-provider';
 import { MarketingViewportShell } from '@/components/marketing-viewport-shell';
 import { BorderBeam } from '@/components/motion/border-beam';
+import { useMotionFeaturesReady } from '@/components/motion/features-ready';
 import { TextReveal } from '@/components/motion/text-reveal';
 import {
   DURATION_BASE_SEC,
@@ -136,6 +137,7 @@ function getPlatformAriaLabel(
 export function SponsorPage() {
   const { lang, setLang } = useLocale();
   const text = copy[lang];
+  const featuresReady = useMotionFeaturesReady();
   const headlineSegments = [
     text.first,
     <em key="mark">{text.mark}</em>,
@@ -159,10 +161,11 @@ export function SponsorPage() {
             </section>
 
             <m.section
+              key={featuresReady ? 'more' : 'more-pending'}
               className={styles.more}
               aria-labelledby="other-support"
-              initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.6 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={featuresReady ? { y: REVEAL_OFFSET_PX * 0.6 } : false}
+              animate={{ y: 0 }}
               transition={{ duration: DURATION_BASE_SEC, delay: SPONSOR_MORE_DELAY_SEC, ease: VIOLET_EASE }}
             >
               <h2 id="other-support">{text.other}</h2>
@@ -188,11 +191,11 @@ export function SponsorPage() {
                 const descriptionId = `sponsor-platform-desc-${platform.id}`;
                 return (
                   <m.li
-                    key={platform.id}
+                    key={featuresReady ? platform.id : `pending-${platform.id}`}
                     className={styles.platformItem}
                     style={itemStyle}
-                    initial={{ opacity: 0, x: SPONSOR_CARD_SHIFT_PX }}
-                    animate={{ opacity: 1, x: 0 }}
+                    initial={featuresReady ? { x: SPONSOR_CARD_SHIFT_PX } : false}
+                    animate={{ x: 0 }}
                     transition={{
                       duration: DURATION_BASE_SEC,
                       delay: SPONSOR_CARD_BASE_DELAY_SEC + idx * SPONSOR_CARD_STEP_SEC,

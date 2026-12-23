@@ -3,6 +3,7 @@ import Link from "next/link";
 import { m } from "motion/react";
 import { useLocale } from "@/components/locale-provider";
 import { BorderBeam } from "@/components/motion/border-beam";
+import { useMotionFeaturesReady } from "@/components/motion/features-ready";
 import { Reveal } from "@/components/motion/reveal";
 import { TextReveal } from "@/components/motion/text-reveal";
 import { DURATION_BASE_SEC, REVEAL_OFFSET_PX, VIOLET_EASE } from "@/components/motion/tokens";
@@ -230,6 +231,7 @@ const copy: Record<Language, Copy> = {
 export function AboutPage() {
   const { lang, setLang } = useLocale();
   const text = copy[lang];
+  const featuresReady = useMotionFeaturesReady();
   const markSegments = [<em key="mark">{text.mark}</em>, text.end].filter(
     (segment) => segment !== "",
   );
@@ -240,9 +242,10 @@ export function AboutPage() {
       <main className={styles.main} lang={toHtmlLang(lang)}>
         <section className={styles.hero} aria-labelledby="about-title">
           <m.p
+            key={featuresReady ? "eyebrow" : "eyebrow-pending"}
             className={styles.eyebrow}
-            initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.5 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={featuresReady ? { y: REVEAL_OFFSET_PX * 0.5 } : false}
+            animate={{ y: 0 }}
             transition={{ duration: DURATION_BASE_SEC, ease: VIOLET_EASE }}
           >
             {text.eyebrow}
@@ -256,9 +259,10 @@ export function AboutPage() {
             <TextReveal segments={markSegments} baseDelaySec={ABOUT_TITLE_DELAY_SEC + 0.07} />
           </h1>
           <m.p
+            key={featuresReady ? "lead" : "lead-pending"}
             className={styles.lead}
-            initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.6 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={featuresReady ? { y: REVEAL_OFFSET_PX * 0.6 } : false}
+            animate={{ y: 0 }}
             transition={{
               duration: DURATION_BASE_SEC,
               delay: ABOUT_LEAD_DELAY_SEC,

@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { useMotionFeaturesReady } from "./features-ready";
 import { DURATION_DIGIT_SEC, VIOLET_EASE } from "./tokens";
 
 const DIGIT_PATTERN = /^[0-9]$/;
@@ -15,6 +16,7 @@ interface SlidingNumberProps {
 /** Animates formatted integer digits with vertical rolls while keeping tabular alignment. */
 export function SlidingNumber({ value, locale = "en", className }: SlidingNumberProps) {
   const prefersReducedMotion = useReducedMotion();
+  const featuresReady = useMotionFeaturesReady();
   const formatted = new Intl.NumberFormat(locale).format(value);
 
   if (prefersReducedMotion) {
@@ -64,7 +66,7 @@ export function SlidingNumber({ value, locale = "en", className }: SlidingNumber
               <m.span
                 key={`${positionKey}-${char}`}
                 style={{ display: "inline-block" }}
-                initial={{ y: `${DIGIT_SLIDE_PERCENT}%`, opacity: 0 }}
+                initial={featuresReady ? { y: `${DIGIT_SLIDE_PERCENT}%`, opacity: 0 } : false}
                 animate={{ y: "0%", opacity: 1 }}
                 exit={{ y: `-${DIGIT_SLIDE_PERCENT}%`, opacity: 0 }}
                 transition={{

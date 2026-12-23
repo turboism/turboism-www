@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { m, useReducedMotion } from "motion/react";
+import { useMotionFeaturesReady } from "./features-ready";
 import { DURATION_REVEAL_SEC, REVEAL_OFFSET_PX, STAGGER_STEP_SEC, VIOLET_EASE } from "./tokens";
 
 interface TextRevealProps {
@@ -19,6 +20,7 @@ export function TextReveal({
   className,
 }: TextRevealProps) {
   const prefersReducedMotion = useReducedMotion();
+  const featuresReady = useMotionFeaturesReady();
 
   if (prefersReducedMotion) {
     return (
@@ -34,10 +36,10 @@ export function TextReveal({
     <span className={className}>
       {segments.map((segment, index) => (
         <m.span
-          key={index}
+          key={featuresReady ? index : `pending-${index}`}
           style={{ display: "inline-block" }}
-          initial={{ opacity: 0, y: REVEAL_OFFSET_PX }}
-          animate={{ opacity: 1, y: 0 }}
+          initial={featuresReady ? { y: REVEAL_OFFSET_PX } : false}
+          animate={{ y: 0 }}
           transition={{
             duration: DURATION_REVEAL_SEC,
             delay: baseDelaySec + index * staggerSec,

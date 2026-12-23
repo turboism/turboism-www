@@ -77,6 +77,18 @@ test('MotionProvider enforces global reducedMotion="user" with async LazyMotion 
     new URL("../src/components/motion/motion-provider.tsx", import.meta.url),
     "utf8",
   );
+  const layoutMotionProvider = readFileSync(
+    new URL("../src/components/motion/layout-motion-provider.tsx", import.meta.url),
+    "utf8",
+  );
+  const downloadSource = readFileSync(
+    new URL("../src/components/download-page.tsx", import.meta.url),
+    "utf8",
+  );
+  const changelogSource = readFileSync(
+    new URL("../src/components/changelog-page.tsx", import.meta.url),
+    "utf8",
+  );
   const borderBeamCss = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
   const dialogSource = readFileSync(
     new URL("../src/components/ui/dialog.tsx", import.meta.url),
@@ -91,10 +103,97 @@ test('MotionProvider enforces global reducedMotion="user" with async LazyMotion 
     "MotionProvider must not synchronously import domMax on first paint",
   );
   assert.match(motionProvider, /import\(["']\.\/motion-features["']\)/);
-  assert.match(motionProvider, /<LazyMotion\s+features=\{loadMotionFeatures\}\s+strict>/);
+  assert.match(motionProvider, /\.catch\(\(\) => UNAVAILABLE_FEATURES\)/);
+  assert.match(motionProvider, /<LazyMotion\s+features=\{loadFeatures\}\s+strict>/);
+  assert.match(layoutMotionProvider, /import\(["']\.\/motion-features["']\)/);
+  assert.match(layoutMotionProvider, /\.catch\(\(\) => UNAVAILABLE_FEATURES\)/);
+  assert.match(layoutMotionProvider, /<LazyMotion\s+features=\{loadFeatures\}\s+strict>/);
+  assert.match(downloadSource, /<LayoutMotionProvider>/);
+  assert.match(changelogSource, /<LayoutMotionProvider>/);
   assert.doesNotMatch(borderBeamCss, /\binfinite\b/);
   assert.match(borderBeamCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
   assert.match(dialogSource, /motion-reduce:transition-none/);
+});
+
+test("SSR heroes and TextReveal render visible on initial paint without opacity: 0", () => {
+  const textRevealSource = readFileSync(
+    new URL("../src/components/motion/text-reveal.tsx", import.meta.url),
+    "utf8",
+  );
+  const aboutSource = readFileSync(
+    new URL("../src/components/about-page.tsx", import.meta.url),
+    "utf8",
+  );
+  const sponsorSource = readFileSync(
+    new URL("../src/components/sponsor-page.tsx", import.meta.url),
+    "utf8",
+  );
+  const featuresSource = readFileSync(
+    new URL("../src/components/features-page.tsx", import.meta.url),
+    "utf8",
+  );
+  const changelogSource = readFileSync(
+    new URL("../src/components/changelog-page.tsx", import.meta.url),
+    "utf8",
+  );
+  const revealSource = readFileSync(
+    new URL("../src/components/motion/reveal.tsx", import.meta.url),
+    "utf8",
+  );
+
+  const visibleGuardIndex = revealSource.indexOf("if (prefersReducedMotion || !featuresReady)");
+  const hiddenInitialIndex = revealSource.indexOf("initial={{ opacity: 0, y: REVEAL_OFFSET_PX }}");
+  assert.match(revealSource, /useMotionFeaturesReady\(\)/);
+  assert.ok(
+    visibleGuardIndex > -1,
+    "Reveal must render static, visible output until async Motion features resolve",
+  );
+  assert.ok(
+    hiddenInitialIndex > visibleGuardIndex,
+    "Reveal must only hide content inside the guarded motion branch",
+  );
+
+  assert.doesNotMatch(textRevealSource, /opacity:\s*0/);
+  assert.doesNotMatch(violetHeroSource, /initial=\{\{[^}]*opacity:\s*0/);
+  assert.doesNotMatch(aboutSource, /initial=\{\{[^}]*opacity:\s*0/);
+  assert.doesNotMatch(sponsorSource, /initial=\{\{[^}]*opacity:\s*0/);
+  assert.doesNotMatch(featuresSource, /initial=\{\{[^}]*opacity:\s*0/);
+  assert.doesNotMatch(changelogSource, /initial=\{\{[^}]*opacity:\s*0/);
+});
+
+test("Hidden motion initial states stay visible until LazyMotion features resolve", () => {
+  const gatedSources = [
+    ["../src/components/motion/text-reveal.tsx", 1],
+    ["../src/components/motion/sliding-number.tsx", 1],
+    ["../src/components/about-page.tsx", 2],
+    ["../src/components/features-page.tsx", 1],
+    ["../src/components/changelog-page.tsx", 1],
+    ["../src/components/sponsor-page.tsx", 2],
+    ["../src/components/download-page.tsx", 2],
+  ] as const;
+
+  for (const [sourcePath, expected] of gatedSources) {
+    const source = readFileSync(new URL(sourcePath, import.meta.url), "utf8");
+    const gateCount = source.match(/initial=\{featuresReady \?/g)?.length ?? 0;
+
+    assert.match(source, /useMotionFeaturesReady\(\)/, `${sourcePath} must read the feature gate`);
+    assert.doesNotMatch(
+      source,
+      /initial=\{\{/,
+      `${sourcePath} must not paint an initial hidden state before features resolve`,
+    );
+    assert.equal(
+      gateCount,
+      expected,
+      `${sourcePath} must gate ${expected} hidden initial state(s)`,
+    );
+  }
+
+  const revealSource = readFileSync(
+    new URL("../src/components/motion/reveal.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(revealSource, /initial=\{featuresReady \? \{ opacity: 0, x: offset \} : false\}/);
 });
 
 test("Phase 2 pages use shared Violet motion primitives with reduced-motion guards and Violet filter pills", () => {
