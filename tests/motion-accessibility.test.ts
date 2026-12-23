@@ -46,27 +46,20 @@ test('AnnouncementBanner renders a keyboard-operable pause toggle separated from
   assert.match(bannerSource, /@media\(prefers-reduced-motion:reduce\)/);
 });
 
-test("VioletHero removes infinite vh-action-float and bounds vh-word drift within 5 seconds", () => {
+test("VioletHero renders immediately visible on SSR without infinite animations and respects prefers-reduced-motion", () => {
   assert.doesNotMatch(violetHomeCss, /vh-action-float/);
-  assert.match(violetHomeCss, /\.vh-word span\s*\{[^}]*animation:\s*vh-drift\b[^}]*\b1\b[^}]*\}/);
-  assert.doesNotMatch(violetHomeCss, /\.vh-word span\s*\{[^}]*\binfinite\b/);
-  assert.match(violetHomeCss, /@media\(prefers-reduced-motion:reduce\)\{[^}]*\.vh-word span/);
-
-  // Verify wander() duration + delay stays strictly under 5 seconds for all 21 capability words.
-  const r = (index: number, n: number) => {
-    const v = Math.sin((index + 1) * 12.9898 + n * 78.233) * 43758.5453;
-    return v - Math.floor(v);
-  };
-  assert.match(violetHeroSource, /--dur.*3\.2 \+ r\(3\) \* 1\.2/);
-  assert.match(violetHeroSource, /--delay.*r\(4\) \* 0\.4/);
-  for (let i = 0; i < 21; i++) {
-    const dur = Number((3.2 + r(i, 3) * 1.2).toFixed(2));
-    const delay = Number((r(i, 4) * 0.4).toFixed(2));
-    assert.ok(dur + delay <= 5, `word ${i} total animation time ${dur + delay}s must be <= 5s`);
-  }
-
-  // Keep Escape pause support intact.
-  assert.match(violetHeroSource, /event\.key === 'Escape'/);
+  assert.doesNotMatch(violetHomeCss, /\binfinite\b/);
+  assert.match(violetHomeCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+  assert.doesNotMatch(
+    violetHeroSource,
+    /initial=\{\{\s*opacity:\s*0/,
+    "Hero headline, description, and CTA must render at opacity: 1 on SSR to avoid blocking LCP",
+  );
+  assert.doesNotMatch(
+    violetHeroSource,
+    /import\s*\{[^}]*\bm\b[^}]*\}\s*from\s*['"]motion\/react['"]/,
+    "VioletHero must not depend on Framer Motion runtime on initial paint",
+  );
 });
 
 test("SponsorPage removes infinite sponsorFloat animation and keeps reduced-motion override", () => {
@@ -78,7 +71,7 @@ test("SponsorPage removes infinite sponsorFloat animation and keeps reduced-moti
   );
 });
 
-test('MotionProvider enforces global reducedMotion="user" with LazyMotion and bounded BorderBeam', () => {
+test('MotionProvider enforces global reducedMotion="user" with async LazyMotion and bounded BorderBeam', () => {
   const rootLayout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
   const motionProvider = readFileSync(
     new URL("../src/components/motion/motion-provider.tsx", import.meta.url),
@@ -92,7 +85,13 @@ test('MotionProvider enforces global reducedMotion="user" with LazyMotion and bo
 
   assert.match(rootLayout, /<MotionProvider>/);
   assert.match(motionProvider, /<MotionConfig\s+reducedMotion="user">/);
-  assert.match(motionProvider, /<LazyMotion\s+features=\{domMax\}\s+strict>/);
+  assert.doesNotMatch(
+    motionProvider,
+    /import\s*\{[^}]*\bdomMax\b[^}]*\}\s*from\s*["']motion\/react["']/,
+    "MotionProvider must not synchronously import domMax on first paint",
+  );
+  assert.match(motionProvider, /import\(["']\.\/motion-features["']\)/);
+  assert.match(motionProvider, /<LazyMotion\s+features=\{loadMotionFeatures\}\s+strict>/);
   assert.doesNotMatch(borderBeamCss, /\binfinite\b/);
   assert.match(borderBeamCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
   assert.match(dialogSource, /motion-reduce:transition-none/);

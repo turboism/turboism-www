@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { capabilities } from "../src/components/violet-hero";
+import { docsPath, homeSectionCopy, learnPath } from "../src/data/home-copy";
 
 // Inspect the literal localization data without mocking or booting Next.js.
 const source = readFileSync(new URL("../src/components/violet-hero.tsx", import.meta.url), "utf8");
@@ -150,12 +151,35 @@ test("headline drops the terminal full stop in every locale", () => {
     assert.doesNotMatch(copy[locale].title.join(""), /[.。]$/);
 });
 
-test("hero compatibility line states the supported Cubism Editor range and links to the compatibility page", () => {
+test("hero compatibility line states the supported Cubism Editor range and links to the locale-preserving compatibility page", () => {
   assert.equal(copy.en.compatibility, "Compatibility notes");
   assert.equal(copy.zh.compatibility, "兼容性说明");
   assert.equal(copy.ja.compatibility, "互換性について");
   assert.equal(copy.ko.compatibility, "호환성 안내");
-  for (const locale of ["en", "zh", "ja", "ko"] as const)
+  for (const locale of ["en", "zh", "ja", "ko"] as const) {
     assert.match(copy[locale].supportAfter, /5\.0\.00 – 5\.3\.05/);
-  assert.match(source, /href="https:\/\/turboism\.dev\/docs\/use\/compatibility"/);
+    assert.equal(docsPath(locale, "use/compatibility"), `/docs/${locale}/use/compatibility`);
+    assert.equal(docsPath(locale), `/docs/${locale}`);
+    assert.equal(learnPath(locale), `/learn?lang=${locale}`);
+  }
+  assert.match(source, /docsPath\(lang,\s*['"]use\/compatibility['"]\)/);
+  assert.match(source, /href="\/download"/);
+  assert.match(source, /href="\/features"/);
+  assert.match(source, /href="\/plugins"/);
+});
+
+test("Direction B long-page sections have complete en/zh/ja/ko localization parity", () => {
+  const enKeys = JSON.stringify(Object.keys(homeSectionCopy.en).sort());
+  for (const locale of ["en", "zh", "ja", "ko"] as const) {
+    const sections = homeSectionCopy[locale];
+    assert.equal(JSON.stringify(Object.keys(sections).sort()), enKeys);
+    assert.equal(sections.highlights.items.length, 4, `${locale} must have 4 highlight cards`);
+    assert.equal(sections.preview.workflow.paramRows.length, 4);
+    assert.equal(sections.preview.performance.metrics.length, 3);
+    assert.equal(sections.preview.mcp.commands.length, 3);
+    assert.equal(sections.closing.rangeValue, "5.0.00 – 5.3.05");
+  }
+  assert.match(homeSectionCopy.zh.highlights.heading, /[\u4e00-\u9fff]/);
+  assert.match(homeSectionCopy.ja.highlights.heading, /[\u3040-\u30ff\u4e00-\u9fff]/);
+  assert.match(homeSectionCopy.ko.highlights.heading, /[가-힣]/);
 });
