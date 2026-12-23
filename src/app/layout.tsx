@@ -9,8 +9,7 @@ import { AnnouncementBanner } from '@/components/announcement-banner';
 import { LocaleProvider } from '@/components/locale-provider';
 import { MotionProvider } from '@/components/motion/motion-provider';
 import { siteConfig } from '@/data/site';
-import { toHtmlLang } from '@/lib/i18n';
-import { resolveRequestLocale } from '@/lib/request-locale';
+import { DEFAULT_LANGUAGE, LOCALE_SYNC_SCRIPT, toHtmlLang } from '@/lib/i18n';
 import {
   DEFAULT_DESCRIPTION,
   DEFAULT_ROBOTS,
@@ -53,16 +52,22 @@ export const metadata: Metadata = {
   ...(buildId ? { other: { 'turboism-build': buildId } } : {}),
 };
 
-export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const initialLocale = await resolveRequestLocale();
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang={toHtmlLang(initialLocale)} className={`${brandFontVariables} h-full antialiased`}>
+    <html
+      lang={toHtmlLang(DEFAULT_LANGUAGE)}
+      suppressHydrationWarning
+      className={`${brandFontVariables} h-full antialiased`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: LOCALE_SYNC_SCRIPT }} />
+      </head>
       <body className="relative flex min-h-full flex-col">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: siteJsonLd }}
         />
-        <LocaleProvider initialLocale={initialLocale}>
+        <LocaleProvider>
           <MotionProvider>
             <AnnouncementBanner />
             {children}

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolveLocale, toHtmlLang } from '../src/lib/i18n';
+import { existsSync, readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { LOCALE_SYNC_SCRIPT, resolveLocale, toHtmlLang } from '../src/lib/i18n';
 
 test('toHtmlLang maps zh to zh-CN and preserves other supported locales', () => {
   assert.equal(toHtmlLang('zh'), 'zh-CN');
@@ -27,13 +28,68 @@ test('resolveLocale falls back to Accept-Language when cookie is missing or inva
   assert.equal(resolveLocale(null, ''), 'en');
 });
 
-test('RootLayout resolves request locale and wraps AnnouncementBanner and children in LocaleProvider', () => {
+test('RootLayout renders statically with DEFAULT_LANGUAGE, pre-paint lang sync, and LocaleProvider', () => {
   const layout = readFileSync(new URL('../src/app/layout.tsx', import.meta.url), 'utf8');
-  assert.match(layout, /export default async function RootLayout/);
-  assert.match(layout, /await resolveRequestLocale\(\)/);
-  assert.match(layout, /lang=\{toHtmlLang\(initialLocale\)\}/);
-  assert.match(layout, /<LocaleProvider initialLocale=\{initialLocale\}>/);
-  assert.doesNotMatch(layout, /<html lang="en"/);
+  assert.match(layout, /export default function RootLayout/);
+  assert.match(layout, /lang=\{toHtmlLang\(DEFAULT_LANGUAGE\)\}/);
+  assert.match(layout, /suppressHydrationWarning/);
+  assert.match(layout, /dangerouslySetInnerHTML=\{\{\s*__html:\s*LOCALE_SYNC_SCRIPT\s*\}\}/);
+  assert.match(layout, /<LocaleProvider>/);
+});
+
+test('RootLayout does not use dynamic server APIs that force per-request SSR', () => {
+  const layout = readFileSync(new URL('../src/app/layout.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(layout, /export default async function RootLayout/);
+  assert.doesNotMatch(layout, /next\/headers/);
+  assert.doesNotMatch(layout, /\bresolveRequestLocale\b/);
+  assert.doesNotMatch(layout, /\bcookies\s*\(/);
+  assert.doesNotMatch(layout, /\bheaders\s*\(/);
+  assert.doesNotMatch(layout, /\bconnection\s*\(/);
+  assert.equal(existsSync(new URL('../src/lib/request-locale.ts', import.meta.url)), true);
+});
+
+function runLocaleSyncScript({
+  cookie = '',
+  storage = {},
+  denyStorage = false,
+  navigatorLanguage = 'en-US',
+}: {
+  cookie?: string;
+  storage?: Record<string, string>;
+  denyStorage?: boolean;
+  navigatorLanguage?: string;
+}) {
+  const documentElement = { lang: 'en' };
+  const document = { cookie, documentElement };
+  const window = {
+    localStorage: {
+      getItem(key: string) {
+        if (denyStorage) throw new Error('SecurityError');
+        return Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null;
+      },
+    },
+    navigator: { language: navigatorLanguage },
+  };
+  vm.runInNewContext(LOCALE_SYNC_SCRIPT, { document, window });
+  return documentElement.lang;
+}
+
+test('pre-paint LOCALE_SYNC_SCRIPT resolves cookie, localStorage fallbacks, and navigator.language', () => {
+  assert.equal(runLocaleSyncScript({ cookie: 'turboism-language=zh', navigatorLanguage: 'ja-JP' }), 'zh-CN');
+  assert.equal(runLocaleSyncScript({ cookie: 'other=1; turboism-language=invalid; turboism-language=ja' }), 'ja');
+  assert.equal(runLocaleSyncScript({ cookie: 'turboism-language=ko' }), 'ko');
+  assert.equal(runLocaleSyncScript({ cookie: 'turboism-language=en', navigatorLanguage: 'zh-CN' }), 'en');
+  assert.equal(
+    runLocaleSyncScript({ storage: { 'turboism-interface-language': 'ja' }, navigatorLanguage: 'ko-KR' }),
+    'ja',
+  );
+  assert.equal(
+    runLocaleSyncScript({ storage: { 'turboism.learn.locale': 'zh' }, navigatorLanguage: 'en-US' }),
+    'zh-CN',
+  );
+  assert.equal(runLocaleSyncScript({ denyStorage: true, navigatorLanguage: 'ko-KR' }), 'ko');
+  assert.equal(runLocaleSyncScript({ denyStorage: true, navigatorLanguage: 'zh-TW' }), 'zh-CN');
+  assert.equal(runLocaleSyncScript({ navigatorLanguage: 'fr-FR' }), 'en');
 });
 
 test('marketing and download pages use shared useLocale instead of hardcoded DEFAULT_LANGUAGE snapshots', () => {
@@ -53,5 +109,6 @@ test('marketing and download pages use shared useLocale instead of hardcoded DEF
   }
 
   const downloadRoute = readFileSync(new URL('../src/app/download/page.tsx', import.meta.url), 'utf8');
-  assert.match(downloadRoute, /resolveRequestLocale/);
+  assert.doesNotMatch(downloadRoute, /resolveRequestLocale/);
+  assert.doesNotMatch(downloadRoute, /initialLocale/);
 });

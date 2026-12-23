@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  DEFAULT_LANGUAGE,
   persistLanguage,
   readStoredLanguage,
   toHtmlLang,
@@ -34,10 +35,10 @@ function subscribe(callback: () => void) {
 }
 
 export function LocaleProvider({
-  initialLocale,
+  initialLocale = DEFAULT_LANGUAGE,
   children,
 }: {
-  initialLocale: Language;
+  initialLocale?: Language;
   children: ReactNode;
 }) {
   const router = useRouter();

@@ -17,7 +17,7 @@ import {
 } from '@/components/motion/tokens';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
-import { toHtmlLang, type Language } from '@/lib/i18n';
+import { toHtmlLang } from '@/lib/i18n';
 import { API_ORIGIN, formatArtifactSize, type ReleaseChannel, type SourceId, type DownloadAsset, type UpdateDocument } from '@/lib/releases/client.mjs';
 import { filterPreviousReleases, GITHUB_RELEASES_PAGE_URL, type ReleaseHistoryResult } from '@/lib/releases/history.mjs';
 import { loadUpdateDocumentResilient } from '@/lib/releases/resilient.mjs';
@@ -34,7 +34,7 @@ const DOWNLOAD_CARD_MAX_TILT_DEG = 3;
 
 const EMPTY_HISTORY: ReleaseHistoryResult = { status: 'unavailable', releases: [], fetchedAt: '' };
 
-export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, initialCumulative, showDownloadCounts = false }: { initial: UpdateDocument; initialHistory?: ReleaseHistoryResult; initialLocale?: Language; initialCumulative?: number | null; showDownloadCounts?: boolean }) {
+export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, initialCumulative, showDownloadCounts = false }: { initial: UpdateDocument; initialHistory?: ReleaseHistoryResult; initialCumulative?: number | null; showDownloadCounts?: boolean }) {
   const { lang, setLang } = useLocale();
   const [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
   const [data, setData] = useState<UpdateDocument>(initial), [busy, setBusy] = useState(false);
