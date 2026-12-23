@@ -1,4 +1,0 @@
-en: Due to an auto-updater version restriction, starting from 0.70.4 beta2, a fresh full-package installation is required for automatic updates to download properly.
-zh: 因自更新版本限制，自 0.70.4 beta2 需要新的完整包安装才能正常自更新下载。
-ja: 自動更新のバージョン制限により、0.70.4 beta2 以降は自動更新を正常にダウンロードするため、新しいフルパッケージの再インストールが必要です。
-ko: 자동 업데이트 버전 제한으로 인해 0.70.4 beta2부터는 자동 업데이트를 정상적으로 다운로드하려면 새 전체 패키지를 설치해야 합니다.
