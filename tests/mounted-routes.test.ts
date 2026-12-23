@@ -53,9 +53,9 @@ test("legacy SDK URLs redirect to the canonical SDK mount", async () => {
   assert.ok(
     redirects.some(
       (redirect) =>
-        redirect.source === "/api/sdk/:path+"
-        && redirect.destination === "/sdk/:path*"
-        && redirect.permanent === true,
+        redirect.source === "/api/sdk/:path+" &&
+        redirect.destination === "/sdk/:path*" &&
+        redirect.permanent === true,
     ),
   );
 });

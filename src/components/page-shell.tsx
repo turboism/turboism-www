@@ -1,14 +1,14 @@
 "use client";
 
-import type { ReactNode } from 'react';
-import { useLocale } from '@/components/locale-provider';
-import { SiteHeader } from '@/components/site-header';
-import { SiteFooter } from '@/components/site-footer';
-import { toHtmlLang } from '@/lib/i18n';
+import type { ReactNode } from "react";
+import { useLocale } from "@/components/locale-provider";
+import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
+import { toHtmlLang } from "@/lib/i18n";
 
 export function PageShell({
   children,
-  mainClassName = 'flex-1 pt-20',
+  mainClassName = "flex-1 pt-20",
 }: {
   children: ReactNode;
   mainClassName?: string;

@@ -11,10 +11,15 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
 }
-@layer base { body { margin: 0; min-height: 100vh; } }
+@layer base {
+  body {
+    margin: 0;
+    min-height: 100vh;
+  }
+}
 
 @property --tb-beam-angle {
-  syntax: '<angle>';
+  syntax: "<angle>";
   initial-value: 0deg;
   inherits: false;
 }

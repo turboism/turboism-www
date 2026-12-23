@@ -2,14 +2,14 @@
 export const VIOLET_EASE = [0.22, 1, 0.36, 1] as const;
 
 export const SPRING_SNAPPY = {
-  type: 'spring',
+  type: "spring",
   stiffness: 420,
   damping: 32,
   mass: 0.85,
 } as const;
 
 export const SPRING_GENTLE = {
-  type: 'spring',
+  type: "spring",
   stiffness: 280,
   damping: 26,
   mass: 0.9,

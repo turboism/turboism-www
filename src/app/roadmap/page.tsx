@@ -15,7 +15,11 @@ const sections = [
   { key: "now", label: "Now", color: "bg-primary text-primary-foreground" },
   { key: "next", label: "Next", color: "bg-secondary text-secondary-foreground" },
   { key: "later", label: "Later", color: "bg-muted text-muted-foreground" },
-  { key: "experimental", label: "Experimental", color: "bg-destructive text-destructive-foreground" },
+  {
+    key: "experimental",
+    label: "Experimental",
+    color: "bg-destructive text-destructive-foreground",
+  },
 ] as const;
 
 export default function RoadmapPage() {

@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
-          node-version: '22'
+          node-version: "22"
       - name: Stop chat and protect historical deployment URLs
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

@@ -1,4 +1,4 @@
-import type { ReleaseChannel, ReleaseCompatibility } from './client.mjs';
+import type { ReleaseChannel, ReleaseCompatibility } from "./client.mjs";
 
 export const GITHUB_REPO_URL: string;
 export const GITHUB_RELEASES_API_URL: string;
@@ -21,13 +21,13 @@ export interface HistoricalRelease {
   sourceRevision: string | null;
   githubReleaseUrl: string;
   notes: string;
-  notesByLanguage?: Partial<Record<'en' | 'zh' | 'ja' | 'ko', string>>;
+  notesByLanguage?: Partial<Record<"en" | "zh" | "ja" | "ko", string>>;
   compatibility: ReleaseCompatibility | null;
   installer: HistoricalReleaseAsset | null;
   portable: HistoricalReleaseAsset | null;
 }
 
-export type ReleaseHistoryStatus = 'ready' | 'unavailable';
+export type ReleaseHistoryStatus = "ready" | "unavailable";
 
 export interface ReleaseHistoryResult {
   status: ReleaseHistoryStatus;
@@ -45,7 +45,7 @@ export function filterPreviousReleases(
 ): HistoricalRelease[];
 export function compactReleaseHistoryForLocale(
   history: ReleaseHistoryResult,
-  language?: 'en' | 'zh' | 'ja' | 'ko',
+  language?: "en" | "zh" | "ja" | "ko",
 ): ReleaseHistoryResult;
 export function loadReleaseHistory(options?: {
   fetcher?: typeof fetch;

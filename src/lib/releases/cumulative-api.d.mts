@@ -1,6 +1,6 @@
 export const CUMULATIVE_CACHE_REVALIDATE_SECONDS: 900;
 export const PRIVATE_NO_STORE_HEADERS: Readonly<{
-  'Cache-Control': string;
+  "Cache-Control": string;
   Vary: string;
 }>;
 export function handleCumulativeDownloadsRequest(

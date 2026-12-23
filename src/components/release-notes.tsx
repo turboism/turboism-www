@@ -1,9 +1,9 @@
-import { memo } from 'react';
-import Markdown, { type Components } from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { memo } from "react";
+import Markdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 const REMARK_PLUGINS = [remarkGfm];
-const MARKDOWN_COMPONENTS: Components = { h1: 'h3', h2: 'h3' };
+const MARKDOWN_COMPONENTS: Components = { h1: "h3", h2: "h3" };
 
 export const ReleaseNotes = memo(function ReleaseNotes({
   text,

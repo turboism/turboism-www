@@ -31,7 +31,10 @@ requireExactFields(pointer, [
 if (pointer.schemaVersion !== 2 || pointer.channel !== "stable") {
   throw new Error("Stable pointer schema or channel is invalid.");
 }
-if (typeof pointer.version !== "string" || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(pointer.version)) {
+if (
+  typeof pointer.version !== "string" ||
+  !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(pointer.version)
+) {
   throw new Error("Stable pointer version is invalid.");
 }
 const expected = `${UPDATES_ORIGIN}/turboism/releases/${pointer.version}/release.json`;
@@ -60,7 +63,10 @@ function requireExactFields(value, fields) {
   }
   const actual = Object.keys(value).sort();
   const expected = [...fields].sort();
-  if (actual.length !== expected.length || actual.some((field, index) => field !== expected[index])) {
+  if (
+    actual.length !== expected.length ||
+    actual.some((field, index) => field !== expected[index])
+  ) {
     throw new Error("Stable pointer has missing or unknown fields.");
   }
 }

@@ -7,11 +7,12 @@ const HOSTNAME = "turboism.dev";
 
 if (import.meta.url === new URL(process.argv[1], "file:").href) {
   const command = process.argv[2];
-  const operation = command === "deploy"
-    ? deploy()
-    : command === "rollback"
-      ? rollback()
-      : Promise.reject(new Error("Usage: node scripts/cloudflare-cutover.mjs deploy|rollback"));
+  const operation =
+    command === "deploy"
+      ? deploy()
+      : command === "rollback"
+        ? rollback()
+        : Promise.reject(new Error("Usage: node scripts/cloudflare-cutover.mjs deploy|rollback"));
   operation.catch((error) => {
     console.error(error);
     process.exitCode = 1;
@@ -30,8 +31,21 @@ async function deploy() {
   const previousVersion = activeVersion(status);
   if (previousVersion !== null) appendOutput("previous_version", previousVersion);
 
-  runWrangler(["versions", "deploy", "--version-id", staged.id, "--percentage", "100", "--message", `Promote ${requireValue("GITHUB_SHA")}`, "--yes"]);
-  runNode("scripts/verify-production.mjs", [], { SITE_ORIGIN: `https://${HOSTNAME}`, UPDATES_ORIGIN: "https://updates.turboism.dev" });
+  runWrangler([
+    "versions",
+    "deploy",
+    "--version-id",
+    staged.id,
+    "--percentage",
+    "100",
+    "--message",
+    `Promote ${requireValue("GITHUB_SHA")}`,
+    "--yes",
+  ]);
+  runNode("scripts/verify-production.mjs", [], {
+    SITE_ORIGIN: `https://${HOSTNAME}`,
+    UPDATES_ORIGIN: "https://updates.turboism.dev",
+  });
   const manifestUrl = stableManifestUrl();
   if (manifestUrl !== null) runNode("scripts/verify-release-assets.mjs", [manifestUrl]);
 }
@@ -39,26 +53,41 @@ async function deploy() {
 async function rollback() {
   const previousVersion = process.env.PREVIOUS_VERSION ?? "";
   if (previousVersion !== "") {
-    runWrangler(["rollback", previousVersion, "--message", `Rollback ${process.env.GITHUB_SHA ?? "failed deployment"}`, "--yes"]);
+    runWrangler([
+      "rollback",
+      previousVersion,
+      "--message",
+      `Rollback ${process.env.GITHUB_SHA ?? "failed deployment"}`,
+      "--yes",
+    ]);
     return;
   }
   const accountId = requireValue("CLOUDFLARE_ACCOUNT_ID");
   const domain = await workerDomain(accountId);
   if (domain !== null) {
-    await cloudflareApi(`/accounts/${accountId}/workers/domains/${domain.id}`, { method: "DELETE" });
+    await cloudflareApi(`/accounts/${accountId}/workers/domains/${domain.id}`, {
+      method: "DELETE",
+    });
   }
-  console.error("Initial cutover was detached. Restore the reviewed Vercel CNAME immediately using the production runbook.");
+  console.error(
+    "Initial cutover was detached. Restore the reviewed Vercel CNAME immediately using the production runbook.",
+  );
 }
 
 function stableManifestUrl() {
-  const output = execFileSync("node", ["scripts/extract-release-manifest.mjs"], { cwd: process.cwd(), env: process.env, encoding: "utf8" }).trim();
+  const output = execFileSync("node", ["scripts/extract-release-manifest.mjs"], {
+    cwd: process.cwd(),
+    env: process.env,
+    encoding: "utf8",
+  }).trim();
   const lastLine = output.split("\n").at(-1) ?? "";
   return lastLine.startsWith("https://") ? lastLine : null;
 }
 
 function activeVersion(status) {
   if (!Array.isArray(status.versions)) return null;
-  const active = status.versions.find((version) => version.percentage === 100) ?? status.versions[0];
+  const active =
+    status.versions.find((version) => version.percentage === 100) ?? status.versions[0];
   return typeof active?.version_id === "string" ? active.version_id : null;
 }
 
@@ -88,15 +117,28 @@ function previewAlias() {
 }
 
 function runWrangler(args) {
-  execFileSync("npx", ["wrangler", ...args], { cwd: process.cwd(), env: process.env, stdio: "inherit" });
+  execFileSync("npx", ["wrangler", ...args], {
+    cwd: process.cwd(),
+    env: process.env,
+    stdio: "inherit",
+  });
 }
 
 function runOutput(args) {
-  return execFileSync("npx", ["wrangler", ...args], { cwd: process.cwd(), env: process.env, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+  return execFileSync("npx", ["wrangler", ...args], {
+    cwd: process.cwd(),
+    env: process.env,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
 }
 
 function runNode(script, args, extraEnv = {}) {
-  execFileSync("node", [script, ...args], { cwd: process.cwd(), env: { ...process.env, ...extraEnv }, stdio: "inherit" });
+  execFileSync("node", [script, ...args], {
+    cwd: process.cwd(),
+    env: { ...process.env, ...extraEnv },
+    stdio: "inherit",
+  });
 }
 
 function appendOutput(name, value) {

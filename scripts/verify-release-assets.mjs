@@ -30,10 +30,14 @@ export async function verifyReleaseAssets(manifestPath, fetchImpl = fetch) {
 async function verifyAsset(asset, fetchImpl) {
   await verifyRange(asset, fetchImpl);
 
-  const response = await fetchWithTimeout(asset.url, {
-    headers: { Accept: asset.mediaType },
-    redirect: "error",
-  }, fetchImpl);
+  const response = await fetchWithTimeout(
+    asset.url,
+    {
+      headers: { Accept: asset.mediaType },
+      redirect: "error",
+    },
+    fetchImpl,
+  );
   if (!response.ok) {
     throw new Error(`${asset.name} returned HTTP ${response.status}.`);
   }
@@ -66,13 +70,17 @@ async function verifyAsset(asset, fetchImpl) {
 
 async function verifyRange(asset, fetchImpl) {
   const rangeEnd = Math.min(asset.size, RANGE_BYTES) - 1;
-  const response = await fetchWithTimeout(asset.url, {
-    headers: {
-      Accept: asset.mediaType,
-      Range: `bytes=0-${rangeEnd}`,
+  const response = await fetchWithTimeout(
+    asset.url,
+    {
+      headers: {
+        Accept: asset.mediaType,
+        Range: `bytes=0-${rangeEnd}`,
+      },
+      redirect: "error",
     },
-    redirect: "error",
-  }, fetchImpl);
+    fetchImpl,
+  );
   if (response.status !== 206) {
     throw new Error(`${asset.name} does not support byte-range verification.`);
   }
@@ -96,18 +104,22 @@ async function verifyRange(asset, fetchImpl) {
 }
 
 function parseAssets(value, manifestUrl) {
-  requireExactFields(value, [
-    "schemaVersion",
-    "product",
-    "version",
-    "tag",
-    "sourceRevision",
-    "publishedAt",
-    "githubReleaseUrl",
-    "changelogUrl",
-    "provenance",
-    "assets",
-  ], "release manifest");
+  requireExactFields(
+    value,
+    [
+      "schemaVersion",
+      "product",
+      "version",
+      "tag",
+      "sourceRevision",
+      "publishedAt",
+      "githubReleaseUrl",
+      "changelogUrl",
+      "provenance",
+      "assets",
+    ],
+    "release manifest",
+  );
   if (value.schemaVersion !== 2 || value.product !== "turboism") {
     throw new Error("Release manifest schema or product is invalid.");
   }
@@ -135,7 +147,11 @@ function parseAssets(value, manifestUrl) {
   ]);
   const names = new Set();
   return value.assets.map((asset) => {
-    requireExactFields(asset, ["name", "key", "url", "mediaType", "size", "sha256"], "release asset");
+    requireExactFields(
+      asset,
+      ["name", "key", "url", "mediaType", "size", "sha256"],
+      "release asset",
+    );
     if (typeof asset.name !== "string" || !expectedNames.has(asset.name) || names.has(asset.name)) {
       throw new Error("Release manifest has a noncanonical or duplicate artifact name.");
     }
@@ -159,10 +175,14 @@ function parseAssets(value, manifestUrl) {
 }
 
 async function fetchJson(url, maximumBytes, fetchImpl) {
-  const response = await fetchWithTimeout(url, {
-    headers: { Accept: "application/json" },
-    redirect: "error",
-  }, fetchImpl);
+  const response = await fetchWithTimeout(
+    url,
+    {
+      headers: { Accept: "application/json" },
+      redirect: "error",
+    },
+    fetchImpl,
+  );
   if (!response.ok) {
     throw new Error(`${url} returned HTTP ${response.status}.`);
   }
@@ -208,12 +228,12 @@ function requireCanonicalResponseUrl(response, expectedUrl, label) {
 function requireHttpsUrl(value, label) {
   const url = new URL(value);
   if (
-    url.protocol !== "https:"
-    || url.origin !== "https://updates.turboism.dev"
-    || url.username !== ""
-    || url.password !== ""
-    || url.search !== ""
-    || url.hash !== ""
+    url.protocol !== "https:" ||
+    url.origin !== "https://updates.turboism.dev" ||
+    url.username !== "" ||
+    url.password !== "" ||
+    url.search !== "" ||
+    url.hash !== ""
   ) {
     throw new Error(`${label} is invalid.`);
   }
@@ -232,7 +252,10 @@ function requireExactFields(value, fields, label) {
   }
   const actual = Object.keys(value).sort();
   const expected = [...fields].sort();
-  if (actual.length !== expected.length || actual.some((field, index) => field !== expected[index])) {
+  if (
+    actual.length !== expected.length ||
+    actual.some((field, index) => field !== expected[index])
+  ) {
     throw new Error(`${label} has missing or unknown fields.`);
   }
 }

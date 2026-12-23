@@ -1,12 +1,13 @@
-import assert from 'node:assert/strict';
-import test from 'node:test';
-import { createElement, useState, type ReactElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { ReleaseNotes } from '../src/components/release-notes';
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createElement, useState, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ReleaseNotes } from "../src/components/release-notes";
 
-test('release notes render GitHub Markdown without executing embedded HTML or unsafe URLs', () => {
-  const text = '# Changes\n\n- **Fixed** `apiVersion`\n\n[Details](https://github.com/turboism/Turboism)\n\n| Format | Included |\n| --- | --- |\n| ZIP | GraalJS |\n\n```js\nconst ready = true;\n```\n\n<script>alert(1)</script>\n\n[unsafe](javascript:alert)';
-  const html = renderToStaticMarkup(createElement(ReleaseNotes, { text, language: 'en' }));
+test("release notes render GitHub Markdown without executing embedded HTML or unsafe URLs", () => {
+  const text =
+    "# Changes\n\n- **Fixed** `apiVersion`\n\n[Details](https://github.com/turboism/Turboism)\n\n| Format | Included |\n| --- | --- |\n| ZIP | GraalJS |\n\n```js\nconst ready = true;\n```\n\n<script>alert(1)</script>\n\n[unsafe](javascript:alert)";
+  const html = renderToStaticMarkup(createElement(ReleaseNotes, { text, language: "en" }));
   assert.match(html, /data-notes-language="en"/);
   assert.match(html, /<h3>Changes<\/h3>/);
   assert.match(html, /<li><strong>Fixed<\/strong> <code>apiVersion<\/code><\/li>/);
@@ -17,32 +18,32 @@ test('release notes render GitHub Markdown without executing embedded HTML or un
   assert.doesNotMatch(html, /<h1>|<script>|javascript:/);
 });
 
-test('ReleaseNotes is wrapped in React.memo and hoists static remarkPlugins and components references', () => {
+test("ReleaseNotes is wrapped in React.memo and hoists static remarkPlugins and components references", () => {
   const memoComponent = ReleaseNotes as unknown as {
     $$typeof?: symbol;
     type?: (props: { text: string; language: string; className?: string }) => ReactElement<{
       children: ReactElement<{ remarkPlugins: unknown; components: unknown }>;
     }>;
   };
-  assert.equal(memoComponent.$$typeof, Symbol.for('react.memo'));
-  assert.equal(typeof memoComponent.type, 'function');
+  assert.equal(memoComponent.$$typeof, Symbol.for("react.memo"));
+  assert.equal(typeof memoComponent.type, "function");
 
-  const first = memoComponent.type!({ text: '### One', language: 'en', className: 'md' });
-  const second = memoComponent.type!({ text: '### Two', language: 'ja', className: 'md' });
+  const first = memoComponent.type!({ text: "### One", language: "en", className: "md" });
+  const second = memoComponent.type!({ text: "### Two", language: "ja", className: "md" });
 
   assert.strictEqual(
     first.props.children.props.remarkPlugins,
     second.props.children.props.remarkPlugins,
-    'remarkPlugins should be a hoisted module-level constant',
+    "remarkPlugins should be a hoisted module-level constant",
   );
   assert.strictEqual(
     first.props.children.props.components,
     second.props.children.props.components,
-    'components map should be a hoisted module-level constant',
+    "components map should be a hoisted module-level constant",
   );
 });
 
-test('re-rendering a parent with unchanged ReleaseNotes props does not re-execute markdown parsing', async () => {
+test("re-rendering a parent with unchanged ReleaseNotes props does not re-execute markdown parsing", async () => {
   // Minimal DOM implementation sufficient for React 19 createRoot reconciliation in Node.
   class MiniNode {
     nodeType: number;
@@ -53,8 +54,8 @@ test('re-rendering a parent with unchanged ReleaseNotes props does not re-execut
     childNodes: MiniNode[] = [];
     attributes = new Map<string, string>();
     style: Record<string, string> = {};
-    namespaceURI = 'http://www.w3.org/1999/xhtml';
-    private _text = '';
+    namespaceURI = "http://www.w3.org/1999/xhtml";
+    private _text = "";
 
     constructor(nodeType: number, nodeName: string, doc: MiniDocument | null) {
       this.nodeType = nodeType;
@@ -78,16 +79,16 @@ test('re-rendering a parent with unchanged ReleaseNotes props does not re-execut
       return this._text;
     }
     set nodeValue(val: string) {
-      this._text = String(val ?? '');
+      this._text = String(val ?? "");
     }
     get textContent(): string {
       if (this.nodeType === 3) return this._text;
-      return this.childNodes.map((child) => child.textContent).join('');
+      return this.childNodes.map((child) => child.textContent).join("");
     }
     set textContent(val: string) {
       this.childNodes = [];
       if (val) {
-        this.appendChild(new MiniNode(3, '#text', this.ownerDocument));
+        this.appendChild(new MiniNode(3, "#text", this.ownerDocument));
         this.childNodes[0].nodeValue = String(val);
       }
     }
@@ -130,9 +131,9 @@ test('re-rendering a parent with unchanged ReleaseNotes props does not re-execut
     activeElement: MiniNode | null = null;
     defaultView: unknown = null;
     constructor() {
-      super(9, '#document', null);
-      this.documentElement = new MiniNode(1, 'HTML', this);
-      this.body = new MiniNode(1, 'BODY', this);
+      super(9, "#document", null);
+      this.documentElement = new MiniNode(1, "HTML", this);
+      this.body = new MiniNode(1, "BODY", this);
       this.documentElement.appendChild(this.body);
       this.appendChild(this.documentElement);
     }
@@ -143,12 +144,12 @@ test('re-rendering a parent with unchanged ReleaseNotes props does not re-execut
       return new MiniNode(1, tag.toUpperCase(), this);
     }
     createTextNode(text: string) {
-      const node = new MiniNode(3, '#text', this);
+      const node = new MiniNode(3, "#text", this);
       node.nodeValue = text;
       return node;
     }
     createComment(text: string) {
-      const node = new MiniNode(8, '#comment', this);
+      const node = new MiniNode(8, "#comment", this);
       node.nodeValue = text;
       return node;
     }
@@ -179,8 +180,8 @@ test('re-rendering a parent with unchanged ReleaseNotes props does not re-execut
   const originalRender = memoReleaseNotes.type;
 
   try {
-    const { act } = await import('react');
-    const { createRoot } = await import('react-dom/client');
+    const { act } = await import("react");
+    const { createRoot } = await import("react-dom/client");
 
     let parentRenders = 0;
     let notesExecutions = 0;
@@ -195,19 +196,19 @@ test('re-rendering a parent with unchanged ReleaseNotes props does not re-execut
     function ParentHarness() {
       parentRenders += 1;
       const [unrelatedTick, setUnrelatedTick] = useState(0);
-      const [notesText, setNotesText] = useState('# Release\n\n- **Fast** markdown');
+      const [notesText, setNotesText] = useState("# Release\n\n- **Fast** markdown");
 
       triggerUnrelatedUpdate = () => setUnrelatedTick((n) => n + 1);
       updateNotesText = (next: string) => setNotesText(next);
 
       return createElement(
-        'section',
-        { 'data-tick': String(unrelatedTick) },
-        createElement(ReleaseNotes, { text: notesText, language: 'en', className: 'md' }),
+        "section",
+        { "data-tick": String(unrelatedTick) },
+        createElement(ReleaseNotes, { text: notesText, language: "en", className: "md" }),
       );
     }
 
-    const container = doc.createElement('div');
+    const container = doc.createElement("div");
     doc.body.appendChild(container);
     const root = createRoot(container as unknown as Element);
 
@@ -229,18 +230,18 @@ test('re-rendering a parent with unchanged ReleaseNotes props does not re-execut
       triggerUnrelatedUpdate();
     });
 
-    assert.equal(parentRenders, 4, 'Parent should re-render on unrelated state updates');
+    assert.equal(parentRenders, 4, "Parent should re-render on unrelated state updates");
     assert.equal(
       notesExecutions,
       1,
-      'Memoized ReleaseNotes must not re-render or reparse markdown when props are unchanged',
+      "Memoized ReleaseNotes must not re-render or reparse markdown when props are unchanged",
     );
 
     // Changing notes text must still re-render ReleaseNotes
     await act(async () => {
-      updateNotesText('# Release 2\n\n- Updated');
+      updateNotesText("# Release 2\n\n- Updated");
     });
-    assert.equal(notesExecutions, 2, 'ReleaseNotes should re-render when text prop changes');
+    assert.equal(notesExecutions, 2, "ReleaseNotes should re-render when text prop changes");
     assert.match(container.textContent, /Release 2/);
 
     await act(async () => {
@@ -252,7 +253,8 @@ test('re-rendering a parent with unchanged ReleaseNotes props does not re-execut
     else (globalThis as Record<string, unknown>).window = prevWindow;
     if (prevDocument === undefined) delete (globalThis as Record<string, unknown>).document;
     else (globalThis as Record<string, unknown>).document = prevDocument;
-    if (prevActEnv === undefined) delete (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT;
+    if (prevActEnv === undefined)
+      delete (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT;
     else (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = prevActEnv;
     if (prevIframe === undefined) delete (globalThis as Record<string, unknown>).HTMLIFrameElement;
     else (globalThis as Record<string, unknown>).HTMLIFrameElement = prevIframe;

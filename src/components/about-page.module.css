@@ -51,7 +51,7 @@
 }
 
 .hero em::before {
-  content: '';
+  content: "";
   position: absolute;
   z-index: -1;
   left: 0;
@@ -141,7 +141,10 @@
   font-size: 13px;
   color: var(--tb-violet);
   text-decoration: none;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease;
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    border-color 0.18s ease;
 }
 
 .actions a:hover {

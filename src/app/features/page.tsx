@@ -1,11 +1,11 @@
-import type { Metadata } from 'next';
-import { FeaturesPage } from '@/components/features-page';
-import { buildPageMetadata } from '@/lib/seo';
+import type { Metadata } from "next";
+import { FeaturesPage } from "@/components/features-page";
+import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: 'Features',
-  description: 'Short demos of what Turboism can do for Live2D Cubism Editor.',
-  path: '/features',
+  title: "Features",
+  description: "Short demos of what Turboism can do for Live2D Cubism Editor.",
+  path: "/features",
 });
 
 export default function Page() {

@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import type { ReactNode } from 'react';
-import { LazyMotion, MotionConfig, domMax } from 'motion/react';
+import type { ReactNode } from "react";
+import { LazyMotion, MotionConfig, domMax } from "motion/react";
 
 /** Provides global reduced-motion compliance and tree-shaken Motion features across the site. */
 export function MotionProvider({ children }: { children: ReactNode }) {

@@ -6,8 +6,12 @@
   background-image:
     radial-gradient(rgba(106, 90, 205, 0.14) 1px, transparent 1px),
     radial-gradient(rgba(106, 90, 205, 0.05) 1px, transparent 1px);
-  background-size: 24px 24px, 120px 120px;
-  background-position: 0 0, 12px 12px;
+  background-size:
+    24px 24px,
+    120px 120px;
+  background-position:
+    0 0,
+    12px 12px;
 }
 
 .main {
@@ -27,7 +31,9 @@
 
 .eyebrow {
   display: inline-block;
-  font: 600 10px / 1.4 var(--font-mono), monospace;
+  font:
+    600 10px / 1.4 var(--font-mono),
+    monospace;
   letter-spacing: 0.22em;
   color: var(--tb-violet);
   margin: 0 0 20px;
@@ -40,7 +46,11 @@
 .hero h1 {
   position: relative;
   display: inline-block;
-  font: 400 clamp(34px, 4.6vw, 58px) / 1.18 var(--font-violet-latin), var(--font-violet-zh), var(--font-violet-ja), serif;
+  font:
+    400 clamp(34px, 4.6vw, 58px) / 1.18 var(--font-violet-latin),
+    var(--font-violet-zh),
+    var(--font-violet-ja),
+    serif;
   letter-spacing: -0.03em;
   margin: 0;
   color: var(--tb-ink);
@@ -48,19 +58,25 @@
 }
 
 .hero h1::after {
-  content: '';
+  content: "";
   position: absolute;
   left: -8px;
   right: -8px;
   bottom: 0.06em;
   height: 0.28em;
-  background: linear-gradient(90deg, rgba(238, 232, 170, 0.52), rgba(238, 232, 170, 0.92) 32%, rgba(238, 232, 170, 0.86) 78%, rgba(238, 232, 170, 0.45));
+  background: linear-gradient(
+    90deg,
+    rgba(238, 232, 170, 0.52),
+    rgba(238, 232, 170, 0.92) 32%,
+    rgba(238, 232, 170, 0.86) 78%,
+    rgba(238, 232, 170, 0.45)
+  );
   border-radius: 999px 4px 999px 6px;
   z-index: -1;
   pointer-events: none;
 }
 
-:global(html[lang=ja]) .hero h1 {
+:global(html[lang="ja"]) .hero h1 {
   font-family: var(--font-violet-ja), serif;
 }
 
@@ -103,15 +119,17 @@
   color: var(--tb-muted);
   font: 500 13px / 1.2 var(--tb-sans);
   cursor: pointer;
-  transition: color 0.18s ease, background-color 0.18s ease;
+  transition:
+    color 0.18s ease,
+    background-color 0.18s ease;
 }
 
-.filters button:hover:not([aria-pressed=true]) {
+.filters button:hover:not([aria-pressed="true"]) {
   color: var(--tb-ink);
   background: var(--tb-soft);
 }
 
-.filters button[aria-pressed=true] {
+.filters button[aria-pressed="true"] {
   color: #fff;
   font-weight: 600;
 }
@@ -166,7 +184,9 @@
   background: #fffdf9;
   box-shadow: 4px 5px 0 rgba(48, 41, 75, 0.06);
   min-width: 0;
-  transition: border-color 0.2s ease, box-shadow 0.22s ease;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.22s ease;
 }
 
 .entry:hover {
@@ -190,13 +210,17 @@
 }
 
 .entryTitleRow h2 {
-  font: 600 20px / 1.25 var(--font-mono), monospace;
+  font:
+    600 20px / 1.25 var(--font-mono),
+    monospace;
   color: var(--tb-ink);
   margin: 0;
 }
 
 .channelBadge {
-  font: 600 11px / 1.2 var(--font-mono), monospace;
+  font:
+    600 11px / 1.2 var(--font-mono),
+    monospace;
   padding: 4px 9px;
   border-radius: 4px;
   border: 1px solid rgba(106, 90, 205, 0.34);
@@ -242,7 +266,10 @@
   font-size: 12px;
   font-weight: 500;
   text-decoration: none;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
 }
 
 .primaryDownload {
@@ -276,7 +303,9 @@
 }
 
 .size {
-  font: 500 11px / 1 var(--font-mono), monospace;
+  font:
+    500 11px / 1 var(--font-mono),
+    monospace;
   color: var(--tb-muted);
 }
 
@@ -476,7 +505,10 @@
   font: 600 13px / 1.2 var(--tb-sans);
   cursor: pointer;
   box-shadow: 2px 3px 0 rgba(48, 41, 75, 0.06);
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
 }
 
 .loadMoreButton:hover {
