@@ -1251,6 +1251,10 @@
   border: 1px solid rgba(106, 90, 205, 0.42);
 }
 
+.archivePrimaryLink .archiveSize {
+  color: var(--tb-muted-on-soft);
+}
+
 .archivePrimaryLink:hover {
   color: #fff;
   background: var(--tb-violet);
@@ -1258,7 +1262,7 @@
 }
 
 .archivePrimaryLink:hover .archiveSize {
-  color: rgba(255, 255, 255, 0.86);
+  color: var(--tb-on-violet-muted);
 }
 
 .archiveLink {
@@ -1271,6 +1275,10 @@
   color: var(--tb-violet);
   border-color: rgba(106, 90, 205, 0.45);
   background: var(--tb-soft);
+}
+
+.archiveLink:hover .archiveSize {
+  color: var(--tb-muted-on-soft);
 }
 
 .archiveSize {

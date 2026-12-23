@@ -31,8 +31,8 @@ try{
    assert.equal(geometry.overflow,false,JSON.stringify({width,locale,geometry}));assert.equal(geometry.headingFits,true);assert.deepEqual(geometry.collisions,[]);assert.deepEqual(geometry.outside,[]);
    const first=page.locator('.vh-word').first();await first.focus();await first.press('ArrowRight');assert.equal(await first.getAttribute('data-x'),'12');await first.press('Home');assert.equal(await first.getAttribute('data-x'),'0');
    assert.equal(await page.locator('.vh-primary').getAttribute('href'),'/download');
-   const socials=await page.locator('.tb-socials').evaluate(n=>[...n.children].map(el=>el.querySelector('[data-qq-trigger]')?'QQ':el.getAttribute('title')));
-   assert.equal(socials.length,3,JSON.stringify(socials));assert.equal(socials[0],'Discord');assert.equal(socials[1],'QQ');assert.match(socials[2]??'',/^GitHub(?: \([\d,]+ stars\))?$/);
+   assert.deepEqual(await page.locator('.tb-socials').evaluate(n=>[...n.children].map(el=>el.querySelector('[data-qq-trigger]')?'QQ':el.hasAttribute('data-tb-github')?'GitHub':el.getAttribute('title'))),['Discord','QQ','GitHub']);
+   assert.match(await page.locator('.tb-socials [data-tb-github]').getAttribute('title') || '', /^GitHub(?: \([\d,]+ stars\))?$/);
    assert.equal(await page.locator('.tb-socials [data-qq-trigger]').count(),1);
    await page.screenshot({path:`artifacts/violet/${locale}-${width}.png`,fullPage:true});
    report.push({locale,width,...geometry});

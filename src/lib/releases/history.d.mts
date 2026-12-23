@@ -43,6 +43,10 @@ export function filterPreviousReleases(
   channel: ReleaseChannel,
   currentVersion?: string | null,
 ): HistoricalRelease[];
+export function compactReleaseHistoryForLocale(
+  history: ReleaseHistoryResult,
+  language?: 'en' | 'zh' | 'ja' | 'ko',
+): ReleaseHistoryResult;
 export function loadReleaseHistory(options?: {
   fetcher?: typeof fetch;
   signal?: AbortSignal;
