@@ -1,6 +1,6 @@
-import type { PointerEvent } from 'react';
+import type { PointerEvent } from "react";
 
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const POINTER_CENTER_RATIO = 0.5;
 const POINTER_DOUBLE_SCALE = 2;
 const PERCENT_SCALE = 100;
@@ -11,7 +11,7 @@ export const DEFAULT_MAX_TILT_DEG = 8;
 export const ACTION_BUTTON_MAX_TILT_DEG = 9;
 
 function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia(REDUCED_MOTION_QUERY).matches;
+  return typeof window !== "undefined" && window.matchMedia(REDUCED_MOTION_QUERY).matches;
 }
 
 /**
@@ -21,7 +21,7 @@ function prefersReducedMotion(): boolean {
 export function applyTiltVariables(
   element: HTMLElement,
   event: PointerEvent<HTMLElement>,
-  maxTiltDeg: number = DEFAULT_MAX_TILT_DEG
+  maxTiltDeg: number = DEFAULT_MAX_TILT_DEG,
 ): void {
   if (prefersReducedMotion()) {
     return;
@@ -34,18 +34,18 @@ export function applyTiltVariables(
   const ratioY = (event.clientY - rect.top) / rect.height;
   const rotateY = (ratioX - POINTER_CENTER_RATIO) * POINTER_DOUBLE_SCALE * maxTiltDeg;
   const rotateX = (POINTER_CENTER_RATIO - ratioY) * POINTER_DOUBLE_SCALE * maxTiltDeg;
-  element.style.setProperty('--rx', `${rotateX.toFixed(2)}deg`);
-  element.style.setProperty('--ry', `${rotateY.toFixed(2)}deg`);
-  element.style.setProperty('--mx', `${(ratioX * PERCENT_SCALE).toFixed(1)}%`);
-  element.style.setProperty('--my', `${(ratioY * PERCENT_SCALE).toFixed(1)}%`);
+  element.style.setProperty("--rx", `${rotateX.toFixed(2)}deg`);
+  element.style.setProperty("--ry", `${rotateY.toFixed(2)}deg`);
+  element.style.setProperty("--mx", `${(ratioX * PERCENT_SCALE).toFixed(1)}%`);
+  element.style.setProperty("--my", `${(ratioY * PERCENT_SCALE).toFixed(1)}%`);
 }
 
 /**
  * Resets pointer-tracked 3D tilt CSS custom properties back to neutral.
  */
 export function resetTiltVariables(element: HTMLElement): void {
-  element.style.setProperty('--rx', `${RESET_TILT_DEG}deg`);
-  element.style.setProperty('--ry', `${RESET_TILT_DEG}deg`);
-  element.style.setProperty('--mx', `${DEFAULT_POINTER_PERCENT}%`);
-  element.style.setProperty('--my', `${DEFAULT_POINTER_PERCENT}%`);
+  element.style.setProperty("--rx", `${RESET_TILT_DEG}deg`);
+  element.style.setProperty("--ry", `${RESET_TILT_DEG}deg`);
+  element.style.setProperty("--mx", `${DEFAULT_POINTER_PERCENT}%`);
+  element.style.setProperty("--my", `${DEFAULT_POINTER_PERCENT}%`);
 }

@@ -1,5 +1,5 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import test from "node:test";
+import assert from "node:assert/strict";
 import {
   classifyReleaseChannel,
   compactReleaseHistoryForLocale,
@@ -8,23 +8,23 @@ import {
   loadReleaseHistory,
   parseGitHubReleaseHistoryItem,
   parseGitHubReleasesHistory,
-} from '../../src/lib/releases/history.mjs';
-import { selectReleaseNotes } from '../../src/lib/releases/release-details.mjs';
+} from "../../src/lib/releases/history.mjs";
+import { selectReleaseNotes } from "../../src/lib/releases/release-details.mjs";
 
 test.beforeEach((t) => {
-  t.mock.method(console, 'warn', () => {});
+  t.mock.method(console, "warn", () => {});
 });
 
 function makeGitHubRelease({
-  tag = 'v0.70.16',
-  name = 'Turboism 0.70.16',
+  tag = "v0.70.16",
+  name = "Turboism 0.70.16",
   draft = false,
   prerelease = false,
-  published_at = '2026-10-01T12:00:00Z',
-  body = '### Highlights\n\n- Improved timeline export',
+  published_at = "2026-10-01T12:00:00Z",
+  body = "### Highlights\n\n- Improved timeline export",
   assets,
 } = {}) {
-  const version = tag.startsWith('v') ? tag.slice(1) : tag;
+  const version = tag.startsWith("v") ? tag.slice(1) : tag;
   const root = `${GITHUB_REPO_URL}/releases/download/${tag}/`;
   const defaultAssets = [
     {
@@ -59,43 +59,65 @@ function makeGitHubRelease({
   };
 }
 
-test('classifies non-draft tags into stable, beta, and nightly and excludes drafts or invalid tags', () => {
-  assert.equal(classifyReleaseChannel({ tag_name: 'v0.70.16', draft: false, prerelease: false }), 'stable');
-  assert.equal(classifyReleaseChannel({ tag_name: 'v0.71.0-beta.2', draft: false, prerelease: true }), 'beta');
-  assert.equal(classifyReleaseChannel({ tag_name: 'v0.71.0-nightly.20261001', draft: false, prerelease: true }), 'nightly');
-  assert.equal(classifyReleaseChannel({ tag_name: 'v0.70.15', draft: true, prerelease: false }), null);
-  assert.equal(classifyReleaseChannel({ tag_name: 'not-a-semver', draft: false, prerelease: false }), null);
-  assert.equal(classifyReleaseChannel({ tag_name: 'v0.70.16-beta.01', draft: false, prerelease: true }), null);
+test("classifies non-draft tags into stable, beta, and nightly and excludes drafts or invalid tags", () => {
+  assert.equal(
+    classifyReleaseChannel({ tag_name: "v0.70.16", draft: false, prerelease: false }),
+    "stable",
+  );
+  assert.equal(
+    classifyReleaseChannel({ tag_name: "v0.71.0-beta.2", draft: false, prerelease: true }),
+    "beta",
+  );
+  assert.equal(
+    classifyReleaseChannel({
+      tag_name: "v0.71.0-nightly.20261001",
+      draft: false,
+      prerelease: true,
+    }),
+    "nightly",
+  );
+  assert.equal(
+    classifyReleaseChannel({ tag_name: "v0.70.15", draft: true, prerelease: false }),
+    null,
+  );
+  assert.equal(
+    classifyReleaseChannel({ tag_name: "not-a-semver", draft: false, prerelease: false }),
+    null,
+  );
+  assert.equal(
+    classifyReleaseChannel({ tag_name: "v0.70.16-beta.01", draft: false, prerelease: true }),
+    null,
+  );
 });
 
-test('parses embedded localized notes, build metadata, compatibility, and canonical asset links', () => {
-  const rev = 'a'.repeat(40);
+test("parses embedded localized notes, build metadata, compatibility, and canonical asset links", () => {
+  const rev = "a".repeat(40);
   const compat = {
     cubismEditor: {
-      versions: ['5.2.03', '5.3.04'],
-      ranges: [{ from: '5.2.03', to: '5.3.04' }],
+      versions: ["5.2.03", "5.3.04"],
+      ranges: [{ from: "5.2.03", to: "5.3.04" }],
     },
-    platforms: ['windows-x64'],
-    matrixUrl: 'https://turboism.dev/docs/use/compatibility',
+    platforms: ["windows-x64"],
+    matrixUrl: "https://turboism.dev/docs/use/compatibility",
   };
   const body = [
-    'Fallback body text',
+    "Fallback body text",
     `<!-- turboism-notes-v1 ${JSON.stringify({
       sourceRevision: rev,
       locales: {
-        en: '### English notes\n- Added archive',
-        zh: '### 中文说明\n- 新增历史版本',
-        ja: '### 日本語\n- 履歴を追加',
+        en: "### English notes\n- Added archive",
+        zh: "### 中文说明\n- 新增历史版本",
+        ja: "### 日本語\n- 履歴を追加",
       },
     })} -->`,
     `<!-- turboism-build-v1 ${JSON.stringify({ buildNumber: 10512, sourceRevision: rev })} -->`,
     `<!-- turboism-compatibility-v1 ${JSON.stringify(compat)} -->`,
-  ].join('\n');
+  ].join("\n");
 
-  const item = parseGitHubReleaseHistoryItem(makeGitHubRelease({ tag: 'v0.70.16', body }));
+  const item = parseGitHubReleaseHistoryItem(makeGitHubRelease({ tag: "v0.70.16", body }));
   assert.ok(item);
-  assert.equal(item.version, '0.70.16');
-  assert.equal(item.channel, 'stable');
+  assert.equal(item.version, "0.70.16");
+  assert.equal(item.channel, "stable");
   assert.equal(item.buildNumber, 10512);
   assert.equal(item.sourceRevision, rev);
   assert.deepEqual(item.compatibility, compat);
@@ -113,25 +135,25 @@ test('parses embedded localized notes, build metadata, compatibility, and canoni
     `${GITHUB_REPO_URL}/releases/download/v0.70.16/turboism-0.70.16.zip`,
   );
 
-  assert.equal(selectReleaseNotes(item, 'zh').text, '### 中文说明\n- 新增历史版本');
-  assert.equal(selectReleaseNotes(item, 'zh').fallback, false);
+  assert.equal(selectReleaseNotes(item, "zh").text, "### 中文说明\n- 新增历史版本");
+  assert.equal(selectReleaseNotes(item, "zh").fallback, false);
   // Missing Korean notes fall back to English
-  assert.equal(selectReleaseNotes(item, 'ko').language, 'en');
-  assert.equal(selectReleaseNotes(item, 'ko').fallback, true);
-  assert.equal(selectReleaseNotes(item, 'ko').text, '### English notes\n- Added archive');
+  assert.equal(selectReleaseNotes(item, "ko").language, "en");
+  assert.equal(selectReleaseNotes(item, "ko").fallback, true);
+  assert.equal(selectReleaseNotes(item, "ko").text, "### English notes\n- Added archive");
 });
 
-test('omits missing or non-canonical asset URLs without inventing download links', () => {
+test("omits missing or non-canonical asset URLs without inventing download links", () => {
   const raw = makeGitHubRelease({
-    tag: 'v0.65.0',
+    tag: "v0.65.0",
     assets: [
       {
-        name: 'TurboismInstaller-0.65.0.exe',
+        name: "TurboismInstaller-0.65.0.exe",
         size: 123456,
-        browser_download_url: 'https://evil.example.com/TurboismInstaller-0.65.0.exe',
+        browser_download_url: "https://evil.example.com/TurboismInstaller-0.65.0.exe",
       },
       {
-        name: 'turboism-0.65.0-legacy.zip',
+        name: "turboism-0.65.0-legacy.zip",
         size: 123456,
         browser_download_url: `${GITHUB_REPO_URL}/releases/download/v0.65.0/turboism-0.65.0-legacy.zip`,
       },
@@ -144,147 +166,167 @@ test('omits missing or non-canonical asset URLs without inventing download links
   assert.equal(item.githubReleaseUrl, `${GITHUB_REPO_URL}/releases/tag/v0.65.0`);
 });
 
-test('filters previous releases by channel, excludes drafts and current latest version, and sorts newest first', () => {
+test("filters previous releases by channel, excludes drafts and current latest version, and sorts newest first", () => {
   const releases = parseGitHubReleasesHistory([
-    makeGitHubRelease({ tag: 'v0.70.14', published_at: '2026-09-10T00:00:00Z' }),
-    makeGitHubRelease({ tag: 'v0.70.16', published_at: '2026-10-01T00:00:00Z' }),
-    makeGitHubRelease({ tag: 'v0.70.15', published_at: '2026-09-20T00:00:00Z' }),
-    makeGitHubRelease({ tag: 'v0.70.13', draft: true, published_at: '2026-09-01T00:00:00Z' }),
-    makeGitHubRelease({ tag: 'v0.71.0-beta.2', prerelease: true, published_at: '2026-10-02T00:00:00Z' }),
-    makeGitHubRelease({ tag: 'v0.71.0-beta.1', prerelease: true, published_at: '2026-09-25T00:00:00Z' }),
-    makeGitHubRelease({ tag: 'v0.71.0-nightly.20261002', prerelease: true, published_at: '2026-10-03T00:00:00Z' }),
+    makeGitHubRelease({ tag: "v0.70.14", published_at: "2026-09-10T00:00:00Z" }),
+    makeGitHubRelease({ tag: "v0.70.16", published_at: "2026-10-01T00:00:00Z" }),
+    makeGitHubRelease({ tag: "v0.70.15", published_at: "2026-09-20T00:00:00Z" }),
+    makeGitHubRelease({ tag: "v0.70.13", draft: true, published_at: "2026-09-01T00:00:00Z" }),
+    makeGitHubRelease({
+      tag: "v0.71.0-beta.2",
+      prerelease: true,
+      published_at: "2026-10-02T00:00:00Z",
+    }),
+    makeGitHubRelease({
+      tag: "v0.71.0-beta.1",
+      prerelease: true,
+      published_at: "2026-09-25T00:00:00Z",
+    }),
+    makeGitHubRelease({
+      tag: "v0.71.0-nightly.20261002",
+      prerelease: true,
+      published_at: "2026-10-03T00:00:00Z",
+    }),
   ]);
 
   assert.deepEqual(
     releases.map((r) => r.version),
-    ['0.71.0-nightly.20261002', '0.71.0-beta.2', '0.70.16', '0.71.0-beta.1', '0.70.15', '0.70.14'],
+    ["0.71.0-nightly.20261002", "0.71.0-beta.2", "0.70.16", "0.71.0-beta.1", "0.70.15", "0.70.14"],
   );
 
-  const prevStable = filterPreviousReleases(releases, 'stable', '0.70.16');
-  assert.deepEqual(prevStable.map((r) => r.version), ['0.70.15', '0.70.14']);
+  const prevStable = filterPreviousReleases(releases, "stable", "0.70.16");
+  assert.deepEqual(
+    prevStable.map((r) => r.version),
+    ["0.70.15", "0.70.14"],
+  );
 
-  const prevBeta = filterPreviousReleases(releases, 'beta', '0.71.0-beta.2');
-  assert.deepEqual(prevBeta.map((r) => r.version), ['0.71.0-beta.1']);
+  const prevBeta = filterPreviousReleases(releases, "beta", "0.71.0-beta.2");
+  assert.deepEqual(
+    prevBeta.map((r) => r.version),
+    ["0.71.0-beta.1"],
+  );
 });
 
-test('loadReleaseHistory parses valid API responses and falls back cleanly on errors, rate limits, timeouts, and oversized bodies', async () => {
+test("loadReleaseHistory parses valid API responses and falls back cleanly on errors, rate limits, timeouts, and oversized bodies", async () => {
   const okResult = await loadReleaseHistory({
     fetcher: async () =>
-      new Response(JSON.stringify([makeGitHubRelease({ tag: 'v0.70.16' })]), {
+      new Response(JSON.stringify([makeGitHubRelease({ tag: "v0.70.16" })]), {
         status: 200,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "Content-Type": "application/json" },
       }),
   });
-  assert.equal(okResult.status, 'ready');
+  assert.equal(okResult.status, "ready");
   assert.equal(okResult.releases.length, 1);
-  assert.equal(okResult.releases[0].version, '0.70.16');
+  assert.equal(okResult.releases[0].version, "0.70.16");
 
   const failures = [
-    async () => new Response('rate limited', { status: 403 }),
-    async () => new Response('too many requests', { status: 429 }),
-    async () => new Response('server error', { status: 500 }),
-    async () => new Response('{not json', { status: 200 }),
-    async () => new Response(JSON.stringify({ message: 'not an array' }), { status: 200 }),
+    async () => new Response("rate limited", { status: 403 }),
+    async () => new Response("too many requests", { status: 429 }),
+    async () => new Response("server error", { status: 500 }),
+    async () => new Response("{not json", { status: 200 }),
+    async () => new Response(JSON.stringify({ message: "not an array" }), { status: 200 }),
     async () => {
-      throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+      throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
     },
     async () => {
-      throw new TypeError('network down');
+      throw new TypeError("network down");
     },
   ];
 
   for (const fetcher of failures) {
     const res = await loadReleaseHistory({ fetcher });
-    assert.equal(res.status, 'unavailable');
+    assert.equal(res.status, "unavailable");
     assert.deepEqual(res.releases, []);
   }
 
   const oversized = await loadReleaseHistory({
     maxBytes: 64,
     fetcher: async () =>
-      new Response(JSON.stringify([makeGitHubRelease({ tag: 'v0.70.16' })]), {
+      new Response(JSON.stringify([makeGitHubRelease({ tag: "v0.70.16" })]), {
         status: 200,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "Content-Type": "application/json" },
       }),
   });
-  assert.equal(oversized.status, 'unavailable');
+  assert.equal(oversized.status, "unavailable");
   assert.deepEqual(oversized.releases, []);
 });
 
-test('deduplicates notes when notesByLanguage.en is present and compacts history per request locale', () => {
-  const rev = 'b'.repeat(40);
+test("deduplicates notes when notesByLanguage.en is present and compacts history per request locale", () => {
+  const rev = "b".repeat(40);
   const localizedBody = [
-    'Raw body fallback',
+    "Raw body fallback",
     `<!-- turboism-notes-v1 ${JSON.stringify({
       sourceRevision: rev,
       locales: {
-        en: '### English notes\n- Added pagination',
-        zh: '### 中文说明\n- 新增分页',
-        ja: '### 日本語\n- ページネーションを追加',
+        en: "### English notes\n- Added pagination",
+        zh: "### 中文说明\n- 新增分页",
+        ja: "### 日本語\n- ページネーションを追加",
       },
     })} -->`,
-  ].join('\n');
+  ].join("\n");
 
-  const localizedItem = parseGitHubReleaseHistoryItem(makeGitHubRelease({ tag: 'v0.71.0', body: localizedBody }));
+  const localizedItem = parseGitHubReleaseHistoryItem(
+    makeGitHubRelease({ tag: "v0.71.0", body: localizedBody }),
+  );
   assert.ok(localizedItem);
-  assert.equal(localizedItem.notes, '', 'notes must not duplicate notesByLanguage.en');
-  assert.equal(localizedItem.notesByLanguage?.en, '### English notes\n- Added pagination');
-  assert.deepEqual(selectReleaseNotes(localizedItem, 'en'), {
-    text: '### English notes\n- Added pagination',
-    language: 'en',
+  assert.equal(localizedItem.notes, "", "notes must not duplicate notesByLanguage.en");
+  assert.equal(localizedItem.notesByLanguage?.en, "### English notes\n- Added pagination");
+  assert.deepEqual(selectReleaseNotes(localizedItem, "en"), {
+    text: "### English notes\n- Added pagination",
+    language: "en",
     fallback: false,
   });
 
   const plainItem = parseGitHubReleaseHistoryItem(
-    makeGitHubRelease({ tag: 'v0.70.15', body: '### Plain release\n- No localized block' }),
+    makeGitHubRelease({ tag: "v0.70.15", body: "### Plain release\n- No localized block" }),
   );
   assert.ok(plainItem);
-  assert.equal(plainItem.notes, '### Plain release\n- No localized block');
+  assert.equal(plainItem.notes, "### Plain release\n- No localized block");
   assert.equal(plainItem.notesByLanguage, undefined);
 
   const history = {
-    status: 'ready',
+    status: "ready",
     releases: [localizedItem, plainItem],
-    fetchedAt: '2026-10-01T12:00:00Z',
+    fetchedAt: "2026-10-01T12:00:00Z",
   };
 
   // English request strips notesByLanguage completely and keeps English text in notes
-  const enHistory = compactReleaseHistoryForLocale(history, 'en');
+  const enHistory = compactReleaseHistoryForLocale(history, "en");
   assert.equal(enHistory.releases[0].notesByLanguage, undefined);
-  assert.equal(enHistory.releases[0].notes, '### English notes\n- Added pagination');
-  assert.deepEqual(selectReleaseNotes(enHistory.releases[0], 'en'), {
-    text: '### English notes\n- Added pagination',
-    language: 'en',
+  assert.equal(enHistory.releases[0].notes, "### English notes\n- Added pagination");
+  assert.deepEqual(selectReleaseNotes(enHistory.releases[0], "en"), {
+    text: "### English notes\n- Added pagination",
+    language: "en",
     fallback: false,
   });
 
   // Chinese request keeps only zh for translated release and English fallback for plain release
-  const zhHistory = compactReleaseHistoryForLocale(history, 'zh');
-  assert.deepEqual(Object.keys(zhHistory.releases[0].notesByLanguage ?? {}), ['zh']);
-  assert.equal(zhHistory.releases[0].notes, '');
-  assert.deepEqual(selectReleaseNotes(zhHistory.releases[0], 'zh'), {
-    text: '### 中文说明\n- 新增分页',
-    language: 'zh',
+  const zhHistory = compactReleaseHistoryForLocale(history, "zh");
+  assert.deepEqual(Object.keys(zhHistory.releases[0].notesByLanguage ?? {}), ["zh"]);
+  assert.equal(zhHistory.releases[0].notes, "");
+  assert.deepEqual(selectReleaseNotes(zhHistory.releases[0], "zh"), {
+    text: "### 中文说明\n- 新增分页",
+    language: "zh",
     fallback: false,
   });
   assert.equal(zhHistory.releases[1].notesByLanguage, undefined);
-  assert.deepEqual(selectReleaseNotes(zhHistory.releases[1], 'zh'), {
-    text: '### Plain release\n- No localized block',
-    language: 'en',
+  assert.deepEqual(selectReleaseNotes(zhHistory.releases[1], "zh"), {
+    text: "### Plain release\n- No localized block",
+    language: "en",
     fallback: true,
   });
 
   // Korean request (missing translation) preserves English fallback text and fallback=true without other locales
-  const koHistory = compactReleaseHistoryForLocale(history, 'ko');
+  const koHistory = compactReleaseHistoryForLocale(history, "ko");
   assert.equal(koHistory.releases[0].notesByLanguage, undefined);
-  assert.equal(koHistory.releases[0].notes, '### English notes\n- Added pagination');
-  assert.deepEqual(selectReleaseNotes(koHistory.releases[0], 'ko'), {
-    text: '### English notes\n- Added pagination',
-    language: 'en',
+  assert.equal(koHistory.releases[0].notes, "### English notes\n- Added pagination");
+  assert.deepEqual(selectReleaseNotes(koHistory.releases[0], "ko"), {
+    text: "### English notes\n- Added pagination",
+    language: "en",
     fallback: true,
   });
 
   // Unavailable history is returned unchanged
-  const unavailable = { status: 'unavailable', releases: [], fetchedAt: '2026-10-01T12:00:00Z' };
-  assert.strictEqual(compactReleaseHistoryForLocale(unavailable, 'zh'), unavailable);
+  const unavailable = { status: "unavailable", releases: [], fetchedAt: "2026-10-01T12:00:00Z" };
+  assert.strictEqual(compactReleaseHistoryForLocale(unavailable, "zh"), unavailable);
 });

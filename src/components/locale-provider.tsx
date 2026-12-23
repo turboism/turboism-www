@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import {
   createContext,
@@ -8,15 +8,15 @@ import {
   useMemo,
   useSyncExternalStore,
   type ReactNode,
-} from 'react';
-import { useRouter } from 'next/navigation';
+} from "react";
+import { useRouter } from "next/navigation";
 import {
   DEFAULT_LANGUAGE,
   persistLanguage,
   readStoredLanguage,
   toHtmlLang,
   type Language,
-} from '@/lib/i18n';
+} from "@/lib/i18n";
 
 interface LocaleContextValue {
   lang: Language;
@@ -26,11 +26,11 @@ interface LocaleContextValue {
 const LocaleContext = createContext<LocaleContextValue | null>(null);
 
 function subscribe(callback: () => void) {
-  window.addEventListener('turboism:language', callback);
-  window.addEventListener('storage', callback);
+  window.addEventListener("turboism:language", callback);
+  window.addEventListener("storage", callback);
   return () => {
-    window.removeEventListener('turboism:language', callback);
-    window.removeEventListener('storage', callback);
+    window.removeEventListener("turboism:language", callback);
+    window.removeEventListener("storage", callback);
   };
 }
 
@@ -42,10 +42,7 @@ export function LocaleProvider({
   children: ReactNode;
 }) {
   const router = useRouter();
-  const getSnapshot = useCallback(
-    () => readStoredLanguage() ?? initialLocale,
-    [initialLocale],
-  );
+  const getSnapshot = useCallback(() => readStoredLanguage() ?? initialLocale, [initialLocale]);
   const getServerSnapshot = useCallback(() => initialLocale, [initialLocale]);
   const lang = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
@@ -72,7 +69,7 @@ export function LocaleProvider({
 export function useLocale(): LocaleContextValue {
   const context = useContext(LocaleContext);
   if (!context) {
-    throw new Error('useLocale must be used within a LocaleProvider');
+    throw new Error("useLocale must be used within a LocaleProvider");
   }
   return context;
 }

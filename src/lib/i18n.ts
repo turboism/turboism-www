@@ -1,4 +1,4 @@
-import { persistLanguagePreference, readLanguagePreference } from '@/brand/language-preference.mjs';
+import { persistLanguagePreference, readLanguagePreference } from "@/brand/language-preference.mjs";
 export type Language = "en" | "zh" | "ja" | "ko";
 
 export const DEFAULT_LANGUAGE: Language = "en";
@@ -30,10 +30,7 @@ export const LOCALE_SYNC_SCRIPT =
   `if(m)document.documentElement.lang=m==='zh'?'zh-CN':m;` +
   `}catch(e){}})();`;
 
-export function resolveLocale(
-  stored?: string | null,
-  acceptLanguage?: string | null,
-): Language {
+export function resolveLocale(stored?: string | null, acceptLanguage?: string | null): Language {
   if (isLanguage(stored)) return stored;
   const accept = acceptLanguage?.split(",")[0]?.trim().toLowerCase() ?? "";
   if (accept.startsWith("zh")) return "zh";
@@ -55,7 +52,8 @@ export const translations = {
     hero: {
       title1: "Extend & Automate",
       title2: "Live2D Cubism",
-      description: "There's a lot of automation that can happen that isn't a replacement of humans, but of mind-numbing behavior.",
+      description:
+        "There's a lot of automation that can happen that isn't a replacement of humans, but of mind-numbing behavior.",
       author: "— Stewart Butterfield",
       download: "Download",
       docs: "Documentation",
@@ -70,7 +68,7 @@ export const translations = {
       download: "Download",
       github: "GitHub",
       contact: "Contact",
-    }
+    },
   },
   zh: {
     hero: {
@@ -91,7 +89,7 @@ export const translations = {
       download: "下载",
       github: "GitHub",
       contact: "联系我们",
-    }
+    },
   },
   ko: {
     hero: {
@@ -112,7 +110,7 @@ export const translations = {
       download: "다운로드",
       github: "GitHub",
       contact: "문의",
-    }
+    },
   },
   ja: {
     hero: {
@@ -133,6 +131,6 @@ export const translations = {
       download: "ダウンロード",
       github: "GitHub",
       contact: "お問い合わせ",
-    }
-  }
+    },
+  },
 };

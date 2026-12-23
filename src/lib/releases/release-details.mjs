@@ -2,50 +2,70 @@
 export function optionalReleaseNotes(release) {
   const result = {};
   const locales = release.notesByLanguage;
-  if (locales && typeof locales === 'object' && !Array.isArray(locales)) {
+  if (locales && typeof locales === "object" && !Array.isArray(locales)) {
     // New API locales must not invalidate translations this website understands.
-    const supported = Object.entries(locales).filter(([key]) => ['en', 'zh', 'ja', 'ko'].includes(key));
-    if (typeof locales.en === 'string' && supported.every(([, value]) =>
-      typeof value === 'string' && value.trim().length > 0 && value.length <= 20000)) {
+    const supported = Object.entries(locales).filter(([key]) =>
+      ["en", "zh", "ja", "ko"].includes(key),
+    );
+    if (
+      typeof locales.en === "string" &&
+      supported.every(
+        ([, value]) =>
+          typeof value === "string" && value.trim().length > 0 && value.length <= 20000,
+      )
+    ) {
       result.notesByLanguage = Object.fromEntries(supported);
     }
   }
   const url = release.notesCompareUrl;
-  if (typeof url === 'string' && /^https:\/\/github\.com\/turboism\/Turboism\/compare\/[a-f0-9]{40}\.\.\.[a-f0-9]{40}$/.test(url) &&
-      url.endsWith('...' + release.sourceRevision)) result.notesCompareUrl = url;
+  if (
+    typeof url === "string" &&
+    /^https:\/\/github\.com\/turboism\/Turboism\/compare\/[a-f0-9]{40}\.\.\.[a-f0-9]{40}$/.test(
+      url,
+    ) &&
+    url.endsWith("..." + release.sourceRevision)
+  )
+    result.notesCompareUrl = url;
   return result;
 }
 export function selectReleaseNotes(release, language) {
   const available = release.notesByLanguage?.[language];
-  return {text: available ?? release.notesByLanguage?.en ?? release.notes,
-    language: available ? language : 'en', fallback: !available && language !== 'en'};
+  return {
+    text: available ?? release.notesByLanguage?.en ?? release.notes,
+    language: available ? language : "en",
+    fallback: !available && language !== "en",
+  };
 }
 export function countForAsset(counts, asset) {
-  return counts?.assets?.find(row => row.key === asset.key && row.name === asset.name && row.sha256 === asset.sha256) ?? null;
+  return (
+    counts?.assets?.find(
+      (row) => row.key === asset.key && row.name === asset.name && row.sha256 === asset.sha256,
+    ) ?? null
+  );
 }
-export const DEFAULT_COMPATIBILITY_URL = 'https://turboism.dev/docs/use/compatibility';
+export const DEFAULT_COMPATIBILITY_URL = "https://turboism.dev/docs/use/compatibility";
 const PLATFORM_LABELS = {
-  'windows-x64': 'Windows x64',
-  'windows-arm64': 'Windows ARM64',
-  'macos-arm64': 'macOS ARM64',
-  'macos-x64': 'macOS x64',
-  'linux-x64': 'Linux x64',
+  "windows-x64": "Windows x64",
+  "windows-arm64": "Windows ARM64",
+  "macos-arm64": "macOS ARM64",
+  "macos-x64": "macOS x64",
+  "linux-x64": "Linux x64",
 };
-export function formatCompatibilityLine(compatibility, language = 'en') {
+export function formatCompatibilityLine(compatibility, language = "en") {
   if (!compatibility) return null;
-  const separator = language === 'zh' || language === 'ja' ? '、' : ', ';
+  const separator = language === "zh" || language === "ja" ? "、" : ", ";
   const ranges = compatibility.cubismEditor.ranges
-    .map(range => (range.from === range.to ? range.from : `${range.from}–${range.to}`))
+    .map((range) => (range.from === range.to ? range.from : `${range.from}–${range.to}`))
     .join(separator);
   const platforms = compatibility.platforms
-    .map(platform => PLATFORM_LABELS[platform] ?? platform)
-    .join(' / ');
-  if (language === 'zh') return `支持 Cubism Editor ${ranges} · ${platforms}`;
-  if (language === 'ja') return `Cubism Editor ${ranges} 対応 · ${platforms}`;
-  if (language === 'ko') return `Cubism Editor ${ranges} 지원 · ${platforms}`;
+    .map((platform) => PLATFORM_LABELS[platform] ?? platform)
+    .join(" / ");
+  if (language === "zh") return `支持 Cubism Editor ${ranges} · ${platforms}`;
+  if (language === "ja") return `Cubism Editor ${ranges} 対応 · ${platforms}`;
+  if (language === "ko") return `Cubism Editor ${ranges} 지원 · ${platforms}`;
   return `Supports Cubism Editor ${ranges} · ${platforms}`;
 }
-export function selectReleaseCompatibility(release, language = 'en') {
+export function selectReleaseCompatibility(release, language = "en") {
   const compatibility = release?.compatibility ?? null;
   return {
     summary: formatCompatibilityLine(compatibility, language),

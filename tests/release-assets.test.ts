@@ -15,10 +15,9 @@ const names = [
   `turboism-${version}-lite.zip`,
   `turboism-${version}-lite.zip.sha256`,
 ];
-const bodies = Object.fromEntries(names.map((name, index) => [
-  name,
-  Buffer.from(`${name}:${"x".repeat(index + 1)}`),
-]));
+const bodies = Object.fromEntries(
+  names.map((name, index) => [name, Buffer.from(`${name}:${"x".repeat(index + 1)}`)]),
+);
 
 function manifest() {
   return {
@@ -79,24 +78,20 @@ function verifierFetch(
       return response(part, 206, url, {
         "accept-ranges": "bytes",
         ...(omitLength === "range" ? {} : { "content-length": String(part.byteLength) }),
-        "content-range": badRange
-          ? `bytes 1-${end}/${asset.size}`
-          : `bytes 0-${end}/${asset.size}`,
+        "content-range": badRange ? `bytes 1-${end}/${asset.size}` : `bytes 0-${end}/${asset.size}`,
       });
     }
-    return response(body, 200, url, omitLength === "full"
-      ? {}
-      : { "content-length": String(body.byteLength) });
+    return response(
+      body,
+      200,
+      url,
+      omitLength === "full" ? {} : { "content-length": String(body.byteLength) },
+    );
   };
   return { requests, implementation };
 }
 
-function response(
-  body: BodyInit,
-  status: number,
-  url: string,
-  headers: HeadersInit,
-) {
+function response(body: BodyInit, status: number, url: string, headers: HeadersInit) {
   const result = new Response(body, { status, headers });
   Object.defineProperty(result, "url", { value: url });
   return result;
@@ -109,7 +104,10 @@ test("streams and hashes all eight assets after exact range probes", async () =>
   for (const name of names) {
     const url = `https://updates.turboism.dev/turboism/releases/${version}/${name}`;
     assert.equal(fixture.requests.filter((request) => request.url === url).length, 2);
-    assert.equal(fixture.requests.filter((request) => request.url === url && request.range !== null).length, 1);
+    assert.equal(
+      fixture.requests.filter((request) => request.url === url && request.range !== null).length,
+      1,
+    );
   }
 });
 

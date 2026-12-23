@@ -1,22 +1,19 @@
-import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { test } from 'node:test';
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
 
 const bannerSource = readFileSync(
-  new URL('../src/components/announcement-banner.tsx', import.meta.url),
-  'utf8',
+  new URL("../src/components/announcement-banner.tsx", import.meta.url),
+  "utf8",
 );
-const violetHomeCss = readFileSync(
-  new URL('../src/app/violet-home.css', import.meta.url),
-  'utf8',
-);
+const violetHomeCss = readFileSync(new URL("../src/app/violet-home.css", import.meta.url), "utf8");
 const violetHeroSource = readFileSync(
-  new URL('../src/components/violet-hero.tsx', import.meta.url),
-  'utf8',
+  new URL("../src/components/violet-hero.tsx", import.meta.url),
+  "utf8",
 );
 const sponsorCss = readFileSync(
-  new URL('../src/components/sponsor-page.module.css', import.meta.url),
-  'utf8',
+  new URL("../src/components/sponsor-page.module.css", import.meta.url),
+  "utf8",
 );
 
 test('AnnouncementBanner renders a keyboard-operable pause toggle separated from role="status" with localized labels', () => {
@@ -29,21 +26,27 @@ test('AnnouncementBanner renders a keyboard-operable pause toggle separated from
 
   // Button must live outside the role="status" container so toggling does not re-announce the banner text.
   const statusIdx = bannerSource.indexOf('className="tb-announcement-viewport" role="status"');
-  const statusCloseIdx = bannerSource.indexOf('</div>', statusIdx);
-  const buttonIdx = bannerSource.indexOf('<button', statusIdx);
+  const statusCloseIdx = bannerSource.indexOf("</div>", statusIdx);
+  const buttonIdx = bannerSource.indexOf("<button", statusIdx);
   assert.ok(statusIdx > -1, 'role="status" must be on the viewport container');
-  assert.ok(statusCloseIdx > statusIdx && buttonIdx > statusCloseIdx, 'pause button must be outside the role="status" live region');
+  assert.ok(
+    statusCloseIdx > statusIdx && buttonIdx > statusCloseIdx,
+    'pause button must be outside the role="status" live region',
+  );
 
   // Localized pause and resume labels in en, zh, ja, ko.
-  for (const locale of ['en', 'zh', 'ja', 'ko']) {
-    assert.match(bannerSource, new RegExp(`${locale}:\\s*\\{\\s*pause:\\s*'[^']+',\\s*resume:\\s*'[^']+'\\s*\\}`));
+  for (const locale of ["en", "zh", "ja", "ko"]) {
+    assert.match(
+      bannerSource,
+      new RegExp(`${locale}:\\s*\\{\\s*pause:\\s*'[^']+',\\s*resume:\\s*'[^']+'\\s*\\}`),
+    );
   }
 
   // Preserves reduced-motion handling.
   assert.match(bannerSource, /@media\(prefers-reduced-motion:reduce\)/);
 });
 
-test('VioletHero removes infinite vh-action-float and bounds vh-word drift within 5 seconds', () => {
+test("VioletHero removes infinite vh-action-float and bounds vh-word drift within 5 seconds", () => {
   assert.doesNotMatch(violetHomeCss, /vh-action-float/);
   assert.match(violetHomeCss, /\.vh-word span\s*\{[^}]*animation:\s*vh-drift\b[^}]*\b1\b[^}]*\}/);
   assert.doesNotMatch(violetHomeCss, /\.vh-word span\s*\{[^}]*\binfinite\b/);
@@ -66,25 +69,25 @@ test('VioletHero removes infinite vh-action-float and bounds vh-word drift withi
   assert.match(violetHeroSource, /event\.key === 'Escape'/);
 });
 
-test('SponsorPage removes infinite sponsorFloat animation and keeps reduced-motion override', () => {
+test("SponsorPage removes infinite sponsorFloat animation and keeps reduced-motion override", () => {
   assert.doesNotMatch(sponsorCss, /sponsorFloat/);
   assert.doesNotMatch(sponsorCss, /\.platformItem\s*\{[^}]*\binfinite\b/);
-  assert.match(sponsorCss, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.platformItem\s*\{\s*animation:\s*none;/);
+  assert.match(
+    sponsorCss,
+    /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.platformItem\s*\{\s*animation:\s*none;/,
+  );
 });
 
 test('MotionProvider enforces global reducedMotion="user" with LazyMotion and bounded BorderBeam', () => {
-  const rootLayout = readFileSync(new URL('../src/app/layout.tsx', import.meta.url), 'utf8');
+  const rootLayout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
   const motionProvider = readFileSync(
-    new URL('../src/components/motion/motion-provider.tsx', import.meta.url),
-    'utf8',
+    new URL("../src/components/motion/motion-provider.tsx", import.meta.url),
+    "utf8",
   );
-  const borderBeamCss = readFileSync(
-    new URL('../src/app/globals.css', import.meta.url),
-    'utf8',
-  );
+  const borderBeamCss = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
   const dialogSource = readFileSync(
-    new URL('../src/components/ui/dialog.tsx', import.meta.url),
-    'utf8',
+    new URL("../src/components/ui/dialog.tsx", import.meta.url),
+    "utf8",
   );
 
   assert.match(rootLayout, /<MotionProvider>/);
@@ -95,11 +98,23 @@ test('MotionProvider enforces global reducedMotion="user" with LazyMotion and bo
   assert.match(dialogSource, /motion-reduce:transition-none/);
 });
 
-test('Phase 2 pages use shared Violet motion primitives with reduced-motion guards and Violet filter pills', () => {
-  const sponsorSource = readFileSync(new URL('../src/components/sponsor-page.tsx', import.meta.url), 'utf8');
-  const changelogSource = readFileSync(new URL('../src/components/changelog-page.tsx', import.meta.url), 'utf8');
-  const changelogCss = readFileSync(new URL('../src/components/changelog-page.module.css', import.meta.url), 'utf8');
-  const aboutSource = readFileSync(new URL('../src/components/about-page.tsx', import.meta.url), 'utf8');
+test("Phase 2 pages use shared Violet motion primitives with reduced-motion guards and Violet filter pills", () => {
+  const sponsorSource = readFileSync(
+    new URL("../src/components/sponsor-page.tsx", import.meta.url),
+    "utf8",
+  );
+  const changelogSource = readFileSync(
+    new URL("../src/components/changelog-page.tsx", import.meta.url),
+    "utf8",
+  );
+  const changelogCss = readFileSync(
+    new URL("../src/components/changelog-page.module.css", import.meta.url),
+    "utf8",
+  );
+  const aboutSource = readFileSync(
+    new URL("../src/components/about-page.tsx", import.meta.url),
+    "utf8",
+  );
 
   assert.match(sponsorSource, /<TextReveal\b/);
   assert.match(changelogSource, /layoutId="changelog-filter-pill"/);

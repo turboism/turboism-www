@@ -1,25 +1,29 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 
-const hero = readFileSync(new URL('../src/components/violet-hero.tsx', import.meta.url), 'utf8');
-const sponsor = readFileSync(new URL('../src/components/sponsor-page.tsx', import.meta.url), 'utf8');
+const hero = readFileSync(new URL("../src/components/violet-hero.tsx", import.meta.url), "utf8");
+const sponsor = readFileSync(
+  new URL("../src/components/sponsor-page.tsx", import.meta.url),
+  "utf8",
+);
 
-test('homepage supporting copy is intentionally reduced in every locale', () => {
+test("homepage supporting copy is intentionally reduced in every locale", () => {
   for (const text of [
-    '为 Live2D Cubism，多添一点可能',
-    '少一点重复，把时间留给真正喜欢的事',
-    'A little more possibility for Live2D Cubism.',
-    'Less repetition. More time for what you love.',
-    'Live2D Cubism に、もう少しの可能性を。',
-    '繰り返しを減らし、好きなことに時間を。',
-    'Live2D Cubism에 더 많은 가능성을.',
-    '반복은 줄이고, 좋아하는 일에 더 많은 시간을.',
-  ]) assert.doesNotMatch(hero, new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    "为 Live2D Cubism，多添一点可能",
+    "少一点重复，把时间留给真正喜欢的事",
+    "A little more possibility for Live2D Cubism.",
+    "Less repetition. More time for what you love.",
+    "Live2D Cubism に、もう少しの可能性を。",
+    "繰り返しを減らし、好きなことに時間を。",
+    "Live2D Cubism에 더 많은 가능성을.",
+    "반복은 줄이고, 좋아하는 일에 더 많은 시간을.",
+  ])
+    assert.doesNotMatch(hero, new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 });
 
-test('sponsor page explains personal maintenance and omits secondary support links', () => {
+test("sponsor page explains personal maintenance and omits secondary support links", () => {
   assert.match(sponsor, /And I do appreciate you being round\./);
   assert.doesNotMatch(sponsor, /MADE POSSIBLE BY YOU|여러분 덕분에 가능합니다|eyebrow/);
   assert.doesNotMatch(sponsor, /自愿支持，金额由你决定/);
@@ -30,25 +34,42 @@ test('sponsor page explains personal maintenance and omits secondary support lin
 
 // Read the actual localized data without importing the client component or CSS.
 const sponsorMatch = sponsor.match(/const copy = (\{[\s\S]*?\n\});/);
-assert.ok(sponsorMatch, 'Sponsor localization data must be present');
-const sponsorCopy = JSON.parse(JSON.stringify(runInNewContext(`(${sponsorMatch[1]})`, {}, {timeout: 1000})));
-for (const language of ['zh', 'en', 'ja', 'ko']) {
+assert.ok(sponsorMatch, "Sponsor localization data must be present");
+const sponsorCopy = JSON.parse(
+  JSON.stringify(runInNewContext(`(${sponsorMatch[1]})`, {}, { timeout: 1000 })),
+);
+for (const language of ["zh", "en", "ja", "ko"]) {
   test(`${language} sponsor page removes only the introductory tagline and eyebrow`, () => {
     assert.equal(sponsorCopy[language].lead, undefined);
     assert.equal(sponsorCopy[language].eyebrow, undefined);
-    assert.equal(sponsorCopy[language].mark, 'Help!');
-    for (const key of ['mark', 'body', 'button', 'kofi', 'unifans', 'githubStar', 'other', 'contribute']) {
+    assert.equal(sponsorCopy[language].mark, "Help!");
+    for (const key of [
+      "mark",
+      "body",
+      "button",
+      "kofi",
+      "unifans",
+      "githubStar",
+      "other",
+      "contribute",
+    ]) {
       assert.ok(sponsorCopy[language][key].trim(), `${language} ${key} must be retained`);
     }
     assert.equal(sponsorCopy[language].github, undefined);
     assert.equal(sponsorCopy[language].footer, undefined);
-    for (const platform of ['afdian', 'kofi', 'unifans']) {
-      assert.ok(sponsorCopy[language].platforms[platform].name.trim(), `${language} ${platform} name must be retained`);
-      assert.ok(sponsorCopy[language].platforms[platform].hint.trim(), `${language} ${platform} hint must be retained`);
+    for (const platform of ["afdian", "kofi", "unifans"]) {
+      assert.ok(
+        sponsorCopy[language].platforms[platform].name.trim(),
+        `${language} ${platform} name must be retained`,
+      );
+      assert.ok(
+        sponsorCopy[language].platforms[platform].hint.trim(),
+        `${language} ${platform} hint must be retained`,
+      );
     }
   });
 }
-test('sponsor page omits the tagline paragraph and retired copy while retaining support destinations', () => {
+test("sponsor page omits the tagline paragraph and retired copy while retaining support destinations", () => {
   assert.doesNotMatch(sponsor, /text\.lead|styles\.lead/);
   assert.doesNotMatch(sponsor, /同样珍贵|前往 GitHub|感谢你，让更多可能慢慢发生/);
   assert.match(sponsor, /<p className=\{styles\.body\}>\{text\.body\}<\/p>/);

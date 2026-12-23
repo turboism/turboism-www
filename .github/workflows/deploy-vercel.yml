@@ -16,8 +16,8 @@ env:
   # The existing project currently owning turboism.dev and www.turboism.dev.
   VERCEL_ORG_ID: team_KfiQPAOrIG5fPMlTHxbRdahS
   VERCEL_PROJECT_ID: prj_kZCRRJtgi7O97ptlnkUz1p477o1O
-  VERCEL_TELEMETRY_DISABLED: '1'
-  NEXT_TELEMETRY_DISABLED: '1'
+  VERCEL_TELEMETRY_DISABLED: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
   deploy:
@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
-          node-version: '22'
+          node-version: "22"
           cache: npm
       - run: npm ci
       - run: node --test src/brand/brand.test.mjs src/brand/qq.test.mjs
@@ -180,7 +180,7 @@ jobs:
           SITE_ORIGIN: https://turboism.dev
           QQ_ORIGIN: https://turboism.dev
           QQ_ROUTES: /,/sponsor,/download
-          DOWNLOAD_LIVE_ONLY: '1'
+          DOWNLOAD_LIVE_ONLY: "1"
         run: |
           set -euo pipefail
           node scripts/verify-vercel-stage.mjs https://turboism.dev
@@ -215,7 +215,7 @@ jobs:
         env:
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/violet-qa/node_modules/playwright
           SITE_ORIGIN: https://turboism.dev
-          COUNTS_LIVE_ONLY: '1'
+          COUNTS_LIVE_ONLY: "1"
           AUTH_SESSION_SECRET: ${{ secrets.AUTH_SESSION_SECRET }}
           DOWNLOAD_COUNTS_OWNER_LOGIN: ${{ vars.DOWNLOAD_COUNTS_OWNER_LOGIN }}
         run: |

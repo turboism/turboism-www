@@ -1,36 +1,39 @@
-import { validateCompatibility } from './client.mjs';
-import { optionalReleaseNotes, selectReleaseNotes } from './release-details.mjs';
+import { validateCompatibility } from "./client.mjs";
+import { optionalReleaseNotes, selectReleaseNotes } from "./release-details.mjs";
 
-export const GITHUB_REPO_URL = 'https://github.com/turboism/Turboism';
-export const GITHUB_RELEASES_API_URL = 'https://api.github.com/repos/turboism/Turboism/releases';
+export const GITHUB_REPO_URL = "https://github.com/turboism/Turboism";
+export const GITHUB_RELEASES_API_URL = "https://api.github.com/repos/turboism/Turboism/releases";
 export const GITHUB_RELEASES_PAGE_URL = `${GITHUB_REPO_URL}/releases`;
 
 const REQUEST_TIMEOUT_MS = 10000;
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
-const SEMVER_TAG_RE = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
+const SEMVER_TAG_RE =
+  /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 
 /**
  * Classifies a non-draft GitHub release tag into stable, beta, or nightly.
  * Returns null for drafts or non-semver tags.
  */
 export function classifyReleaseChannel(raw) {
-  if (!raw || typeof raw !== 'object' || raw.draft === true) return null;
-  const tag = typeof raw.tag_name === 'string' ? raw.tag_name.trim() : '';
+  if (!raw || typeof raw !== "object" || raw.draft === true) return null;
+  const tag = typeof raw.tag_name === "string" ? raw.tag_name.trim() : "";
   const match = SEMVER_TAG_RE.exec(tag);
   if (!match) return null;
-  const prereleasePart = match[4] ?? '';
-  if (prereleasePart && prereleasePart.split('.').some(part => /^0\d+$/.test(part))) {
+  const prereleasePart = match[4] ?? "";
+  if (prereleasePart && prereleasePart.split(".").some((part) => /^0\d+$/.test(part))) {
     return null;
   }
   if (prereleasePart) {
-    return prereleasePart.split('.').includes('nightly') ? 'nightly' : 'beta';
+    return prereleasePart.split(".").includes("nightly") ? "nightly" : "beta";
   }
-  return raw.prerelease === true ? 'beta' : 'stable';
+  return raw.prerelease === true ? "beta" : "stable";
 }
 
 function parseEmbeddedMetadata(body) {
-  const rawBody = typeof body === 'string' ? body : '';
-  let notes = rawBody.replace(/<!-- turboism-(?:build|notes|compatibility)-v1 [\s\S]*? -->/g, '').trim();
+  const rawBody = typeof body === "string" ? body : "";
+  let notes = rawBody
+    .replace(/<!-- turboism-(?:build|notes|compatibility)-v1 [\s\S]*? -->/g, "")
+    .trim();
   let rawNotesByLanguage = undefined;
   let buildNumber = null;
   let sourceRevision = null;
@@ -40,13 +43,16 @@ function parseEmbeddedMetadata(body) {
   if (notesMatch) {
     try {
       const parsed = JSON.parse(notesMatch[1]);
-      if (parsed?.locales && typeof parsed.locales === 'object' && !Array.isArray(parsed.locales)) {
+      if (parsed?.locales && typeof parsed.locales === "object" && !Array.isArray(parsed.locales)) {
         rawNotesByLanguage = parsed.locales;
-        if (typeof parsed.locales.en === 'string' && parsed.locales.en.trim().length > 0) {
+        if (typeof parsed.locales.en === "string" && parsed.locales.en.trim().length > 0) {
           notes = parsed.locales.en;
         }
       }
-      if (typeof parsed?.sourceRevision === 'string' && /^[a-f0-9]{40}$/.test(parsed.sourceRevision)) {
+      if (
+        typeof parsed?.sourceRevision === "string" &&
+        /^[a-f0-9]{40}$/.test(parsed.sourceRevision)
+      ) {
         sourceRevision = parsed.sourceRevision;
       }
     } catch {}
@@ -66,7 +72,10 @@ function parseEmbeddedMetadata(body) {
       if (Number.isSafeInteger(parsed?.buildNumber) && parsed.buildNumber > 0) {
         buildNumber = parsed.buildNumber;
       }
-      if (typeof parsed?.sourceRevision === 'string' && /^[a-f0-9]{40}$/.test(parsed.sourceRevision)) {
+      if (
+        typeof parsed?.sourceRevision === "string" &&
+        /^[a-f0-9]{40}$/.test(parsed.sourceRevision)
+      ) {
         sourceRevision = parsed.sourceRevision;
       }
     } catch {}
@@ -74,11 +83,11 @@ function parseEmbeddedMetadata(body) {
 
   const optional = optionalReleaseNotes({
     notesByLanguage: rawNotesByLanguage,
-    sourceRevision: sourceRevision ?? '',
+    sourceRevision: sourceRevision ?? "",
   });
 
   return {
-    notes: optional.notesByLanguage?.en ? '' : notes.slice(0, 24000),
+    notes: optional.notesByLanguage?.en ? "" : notes.slice(0, 24000),
     ...(optional.notesByLanguage ? { notesByLanguage: optional.notesByLanguage } : {}),
     buildNumber,
     sourceRevision,
@@ -87,21 +96,30 @@ function parseEmbeddedMetadata(body) {
 }
 
 function findCanonicalAsset(assets, root, expectedName) {
-  const asset = assets.find(item => item && typeof item === 'object' && item.name === expectedName);
+  const asset = assets.find(
+    (item) => item && typeof item === "object" && item.name === expectedName,
+  );
   if (!asset) return null;
   const canonicalUrl = root + expectedName;
-  if (typeof asset.browser_download_url === 'string' && asset.browser_download_url !== canonicalUrl) {
+  if (
+    typeof asset.browser_download_url === "string" &&
+    asset.browser_download_url !== canonicalUrl
+  ) {
     return null;
   }
-  const size = Number.isSafeInteger(asset.size) && asset.size > 0 && asset.size <= 2 ** 31 ? asset.size : null;
+  const size =
+    Number.isSafeInteger(asset.size) && asset.size > 0 && asset.size <= 2 ** 31 ? asset.size : null;
   if (size === null) return null;
 
-  const checksumName = expectedName + '.sha256';
+  const checksumName = expectedName + ".sha256";
   const checksumCanonicalUrl = root + checksumName;
-  const checksumAsset = assets.find(item => item && typeof item === 'object' && item.name === checksumName);
+  const checksumAsset = assets.find(
+    (item) => item && typeof item === "object" && item.name === checksumName,
+  );
   const checksumUrl =
     checksumAsset &&
-    (typeof checksumAsset.browser_download_url !== 'string' || checksumAsset.browser_download_url === checksumCanonicalUrl)
+    (typeof checksumAsset.browser_download_url !== "string" ||
+      checksumAsset.browser_download_url === checksumCanonicalUrl)
       ? checksumCanonicalUrl
       : null;
 
@@ -124,9 +142,9 @@ export function parseGitHubReleaseHistoryItem(raw) {
   const tag = raw.tag_name.trim();
   const version = tag.slice(1);
   const publishedAt =
-    typeof raw.published_at === 'string' && Number.isFinite(Date.parse(raw.published_at))
+    typeof raw.published_at === "string" && Number.isFinite(Date.parse(raw.published_at))
       ? raw.published_at
-      : typeof raw.created_at === 'string' && Number.isFinite(Date.parse(raw.created_at))
+      : typeof raw.created_at === "string" && Number.isFinite(Date.parse(raw.created_at))
         ? raw.created_at
         : null;
   if (!publishedAt) return null;
@@ -141,7 +159,7 @@ export function parseGitHubReleaseHistoryItem(raw) {
     version,
     tag,
     channel,
-    name: typeof raw.name === 'string' && raw.name.trim().length > 0 ? raw.name.trim() : tag,
+    name: typeof raw.name === "string" && raw.name.trim().length > 0 ? raw.name.trim() : tag,
     publishedAt,
     buildNumber: metadata.buildNumber,
     sourceRevision: metadata.sourceRevision,
@@ -176,15 +194,15 @@ export function parseGitHubReleasesHistory(list) {
  */
 export function filterPreviousReleases(releases, channel, currentVersion = null) {
   if (!Array.isArray(releases)) return [];
-  return releases.filter(item => item.channel === channel && item.version !== currentVersion);
+  return releases.filter((item) => item.channel === channel && item.version !== currentVersion);
 }
 
 /**
  * Strips inactive locales from a release history result for server-to-client serialization
  * while preserving the resolved locale's notes or English fallback text and fallback flag.
  */
-export function compactReleaseHistoryForLocale(history, language = 'en') {
-  if (!history || history.status !== 'ready' || !Array.isArray(history.releases)) {
+export function compactReleaseHistoryForLocale(history, language = "en") {
+  if (!history || history.status !== "ready" || !Array.isArray(history.releases)) {
     return history;
   }
   const releases = history.releases.map((entry) => {
@@ -198,12 +216,12 @@ export function compactReleaseHistoryForLocale(history, language = 'en') {
       buildNumber: entry.buildNumber,
       sourceRevision: entry.sourceRevision,
       githubReleaseUrl: entry.githubReleaseUrl,
-      notes: '',
+      notes: "",
       compatibility: entry.compatibility,
       installer: entry.installer,
       portable: entry.portable,
     };
-    if (language !== 'en' && !selected.fallback && selected.text) {
+    if (language !== "en" && !selected.fallback && selected.text) {
       compacted.notesByLanguage = { [language]: selected.text };
     } else {
       compacted.notes = selected.text;
@@ -215,7 +233,7 @@ export function compactReleaseHistoryForLocale(history, language = 'en') {
 
 async function readLimitedJson(response, maxBytes) {
   if (!response.body) {
-    throw new Error('Empty response body');
+    throw new Error("Empty response body");
   }
   const reader = response.body.getReader();
   let size = 0;
@@ -227,7 +245,7 @@ async function readLimitedJson(response, maxBytes) {
       size += value.length;
       if (size > maxBytes) {
         await reader.cancel();
-        throw new Error('Oversized GitHub releases response');
+        throw new Error("Oversized GitHub releases response");
       }
       chunks.push(value);
     }
@@ -240,7 +258,7 @@ async function readLimitedJson(response, maxBytes) {
     bytes.set(chunk, offset);
     offset += chunk.length;
   }
-  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
 }
 
 /**
@@ -261,28 +279,28 @@ export async function loadReleaseHistory({
     const combinedSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
     const response = await fetcher(`${GITHUB_RELEASES_API_URL}?per_page=${clampedPerPage}`, {
       headers: {
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'Turboism-Release-History',
+        Accept: "application/vnd.github+json",
+        "User-Agent": "Turboism-Release-History",
       },
-      cache: 'no-store',
+      cache: "no-store",
       signal: combinedSignal,
     });
     if (!response.ok) {
       console.warn(`[releases] GitHub release history HTTP ${response.status}`);
-      return { status: 'unavailable', releases: [], fetchedAt };
+      return { status: "unavailable", releases: [], fetchedAt };
     }
     const payload = await readLimitedJson(response, maxBytes);
     if (!Array.isArray(payload)) {
-      console.warn('[releases] GitHub release history returned non-array payload');
-      return { status: 'unavailable', releases: [], fetchedAt };
+      console.warn("[releases] GitHub release history returned non-array payload");
+      return { status: "unavailable", releases: [], fetchedAt };
     }
     return {
-      status: 'ready',
+      status: "ready",
       releases: parseGitHubReleasesHistory(payload),
       fetchedAt,
     };
   } catch (error) {
     console.warn(`[releases] GitHub release history failed: ${error?.message ?? error}`);
-    return { status: 'unavailable', releases: [], fetchedAt };
+    return { status: "unavailable", releases: [], fetchedAt };
   }
 }

@@ -11,11 +11,13 @@
     "preview:cloudflare": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy:cloudflare": "opennextjs-cloudflare deploy",
     "start": "next start",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "tsx --test tests/**/*.test.ts",
     "test:brand": "node --test src/brand/brand.test.mjs src/brand/qq.test.mjs src/brand/qq-explicit.test.mjs src/brand/qq-rerender.test.mjs src/brand/retirement.test.mjs",
     "lint": "eslint",
     "typecheck": "tsc --noEmit && tsc --noEmit open-next.config.ts --module esnext --moduleResolution bundler --target es2022 --skipLibCheck",
-    "release:check": "node --test tests/language-preference.test.mjs tests/downloads/*.test.mjs src/lib/releases/client.test.mjs && npm run test:brand && npm test && npm run typecheck && npm run lint",
+    "release:check": "node --test tests/language-preference.test.mjs tests/downloads/*.test.mjs src/lib/releases/client.test.mjs && npm run test:brand && npm test && npm run typecheck && npm run lint && npm run format:check",
     "release:build": "npm run build:cloudflare",
     "verify:deployment": "node scripts/verify-production.mjs",
     "verify:production": "SITE_ORIGIN=https://turboism.dev UPDATES_ORIGIN=https://updates.turboism.dev npm run verify:deployment"
@@ -45,6 +47,8 @@
     "tailwindcss": "^4",
     "tsx": "4.23.12",
     "typescript": "^5",
-    "wrangler": "4.127.0"
+    "wrangler": "4.127.0",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3.10.3"
   }
 }

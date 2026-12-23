@@ -1,1 +1,1 @@
-export { VioletHero as Hero } from './violet-hero';
+export { VioletHero as Hero } from "./violet-hero";

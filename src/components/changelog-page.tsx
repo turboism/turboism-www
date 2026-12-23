@@ -1,34 +1,34 @@
-'use client';
+"use client";
 
-import { useMemo, useState } from 'react';
-import Link from 'next/link';
-import { m } from 'motion/react';
-import { useLocale } from '@/components/locale-provider';
-import { ChannelTransition, Reveal } from '@/components/motion/reveal';
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { m } from "motion/react";
+import { useLocale } from "@/components/locale-provider";
+import { ChannelTransition, Reveal } from "@/components/motion/reveal";
 import {
   DURATION_BASE_SEC,
   REVEAL_OFFSET_PX,
   SPRING_SNAPPY,
   VIOLET_EASE,
-} from '@/components/motion/tokens';
-import { SiteHeader } from '@/components/site-header';
-import { SiteFooter } from '@/components/site-footer';
-import { ReleaseNotes } from '@/components/release-notes';
-import { toHtmlLang } from '@/lib/i18n';
-import { formatArtifactSize, type ReleaseChannel } from '@/lib/releases/client.mjs';
-import { GITHUB_RELEASES_PAGE_URL, type ReleaseHistoryResult } from '@/lib/releases/history.mjs';
-import { selectReleaseCompatibility, selectReleaseNotes } from '@/lib/releases/release-details.mjs';
-import { CHANGELOG_PAGE_SIZE, changelogCopy } from './changelog-copy';
-import styles from './changelog-page.module.css';
+} from "@/components/motion/tokens";
+import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
+import { ReleaseNotes } from "@/components/release-notes";
+import { toHtmlLang } from "@/lib/i18n";
+import { formatArtifactSize, type ReleaseChannel } from "@/lib/releases/client.mjs";
+import { GITHUB_RELEASES_PAGE_URL, type ReleaseHistoryResult } from "@/lib/releases/history.mjs";
+import { selectReleaseCompatibility, selectReleaseNotes } from "@/lib/releases/release-details.mjs";
+import { CHANGELOG_PAGE_SIZE, changelogCopy } from "./changelog-copy";
+import styles from "./changelog-page.module.css";
 
-export type ChangelogFilter = 'all' | ReleaseChannel;
+export type ChangelogFilter = "all" | ReleaseChannel;
 export { CHANGELOG_PAGE_SIZE };
 
-const FILTERS: readonly ChangelogFilter[] = ['all', 'stable', 'beta', 'nightly'];
+const FILTERS: readonly ChangelogFilter[] = ["all", "stable", "beta", "nightly"];
 
 export function ChangelogPageView({
   initialHistory,
-  initialChannel = 'all',
+  initialChannel = "all",
 }: {
   initialHistory: ReleaseHistoryResult;
   initialChannel?: ChangelogFilter;
@@ -36,20 +36,20 @@ export function ChangelogPageView({
   const { lang, setLang } = useLocale();
   const [filter, setFilter] = useState<ChangelogFilter>(initialChannel);
   const [visibleCount, setVisibleCount] = useState<number>(CHANGELOG_PAGE_SIZE);
-  const [switchDirection, setSwitchDirection] = useState<'forward' | 'backward' | null>(null);
+  const [switchDirection, setSwitchDirection] = useState<"forward" | "backward" | null>(null);
   const text = changelogCopy[lang];
   const dateFormatter = useMemo(
     () =>
       new Intl.DateTimeFormat(toHtmlLang(lang), {
-        dateStyle: 'medium',
-        timeZone: 'UTC',
+        dateStyle: "medium",
+        timeZone: "UTC",
       }),
     [lang],
   );
 
   const filteredReleases = useMemo(
     () =>
-      filter === 'all'
+      filter === "all"
         ? initialHistory.releases
         : initialHistory.releases.filter((item) => item.channel === filter),
     [initialHistory.releases, filter],
@@ -66,13 +66,13 @@ export function ChangelogPageView({
     const currentIndex = FILTERS.indexOf(filter);
     const nextIndex = FILTERS.indexOf(next);
     setSwitchDirection(
-      nextIndex === currentIndex ? null : nextIndex > currentIndex ? 'forward' : 'backward',
+      nextIndex === currentIndex ? null : nextIndex > currentIndex ? "forward" : "backward",
     );
     setFilter(next);
     setVisibleCount(CHANGELOG_PAGE_SIZE);
-    if (typeof window !== 'undefined') {
-      const target = next === 'all' ? '/changelog' : `/changelog?channel=${next}`;
-      window.history.replaceState(null, '', target);
+    if (typeof window !== "undefined") {
+      const target = next === "all" ? "/changelog" : `/changelog?channel=${next}`;
+      window.history.replaceState(null, "", target);
     }
   }
 
@@ -125,8 +125,11 @@ export function ChangelogPageView({
           </div>
         </div>
 
-        <ChannelTransition transitionKey={`${initialHistory.status}-${filter}`} direction={switchDirection}>
-          {initialHistory.status === 'unavailable' ? (
+        <ChannelTransition
+          transitionKey={`${initialHistory.status}-${filter}`}
+          direction={switchDirection}
+        >
+          {initialHistory.status === "unavailable" ? (
             <section className={styles.state} data-changelog-status="unavailable">
               <h2>{text.unavailable}</h2>
               <p>{text.unavailableText}</p>
@@ -142,8 +145,8 @@ export function ChangelogPageView({
               <h2>{text.empty}</h2>
               <p>{text.emptyText}</p>
               <div className={styles.stateActions}>
-                {filter !== 'all' && (
-                  <button type="button" onClick={() => selectFilter('all')}>
+                {filter !== "all" && (
+                  <button type="button" onClick={() => selectFilter("all")}>
                     {text.all}
                   </button>
                 )}
@@ -157,7 +160,8 @@ export function ChangelogPageView({
               {visibleReleases.map((entry, index) => {
                 const notes = selectReleaseNotes(entry, lang);
                 const compatibility = selectReleaseCompatibility(entry, lang);
-                const checksumUrl = entry.installer?.checksumUrl ?? entry.portable?.checksumUrl ?? null;
+                const checksumUrl =
+                  entry.installer?.checksumUrl ?? entry.portable?.checksumUrl ?? null;
 
                 return (
                   <Reveal key={entry.tag} index={index}>
@@ -195,7 +199,9 @@ export function ChangelogPageView({
                               rel="noopener noreferrer"
                             >
                               <span>{text.windows}</span>
-                              <span className={styles.size}>{formatArtifactSize(entry.installer.size)}</span>
+                              <span className={styles.size}>
+                                {formatArtifactSize(entry.installer.size)}
+                              </span>
                             </a>
                           )}
                           {entry.portable && (
@@ -206,7 +212,9 @@ export function ChangelogPageView({
                               rel="noopener noreferrer"
                             >
                               <span>{text.portable}</span>
-                              <span className={styles.size}>{formatArtifactSize(entry.portable.size)}</span>
+                              <span className={styles.size}>
+                                {formatArtifactSize(entry.portable.size)}
+                              </span>
                             </a>
                           )}
                           {checksumUrl && (

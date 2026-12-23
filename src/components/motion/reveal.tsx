@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import type { ReactNode } from 'react';
-import { AnimatePresence, m, useReducedMotion } from 'motion/react';
+import type { ReactNode } from "react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import {
   CHANNEL_SHIFT_PX,
   DURATION_BASE_SEC,
@@ -10,7 +10,7 @@ import {
   VIEWPORT_ONCE,
   VIOLET_EASE,
   computeStaggerDelay,
-} from './tokens';
+} from "./tokens";
 
 interface RevealProps {
   children: ReactNode;
@@ -20,12 +20,7 @@ interface RevealProps {
 }
 
 /** Fades and translates content upward once when entering the viewport. */
-export function Reveal({
-  children,
-  index = 0,
-  delaySec,
-  className,
-}: RevealProps) {
+export function Reveal({ children, index = 0, delaySec, className }: RevealProps) {
   const prefersReducedMotion = useReducedMotion();
   const resolvedDelay = delaySec ?? computeStaggerDelay(index);
 
@@ -52,7 +47,7 @@ export function Reveal({
 
 interface ChannelTransitionProps {
   transitionKey: string;
-  direction: 'forward' | 'backward' | null;
+  direction: "forward" | "backward" | null;
   children: ReactNode;
   className?: string;
 }
@@ -71,11 +66,7 @@ export function ChannelTransition({
   }
 
   const offset =
-    direction === 'forward'
-      ? CHANNEL_SHIFT_PX
-      : direction === 'backward'
-        ? -CHANNEL_SHIFT_PX
-        : 0;
+    direction === "forward" ? CHANNEL_SHIFT_PX : direction === "backward" ? -CHANNEL_SHIFT_PX : 0;
 
   return (
     <AnimatePresence mode="wait" initial={false}>

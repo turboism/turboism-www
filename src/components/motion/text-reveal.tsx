@@ -1,13 +1,8 @@
-'use client';
+"use client";
 
-import type { ReactNode } from 'react';
-import { m, useReducedMotion } from 'motion/react';
-import {
-  DURATION_REVEAL_SEC,
-  REVEAL_OFFSET_PX,
-  STAGGER_STEP_SEC,
-  VIOLET_EASE,
-} from './tokens';
+import type { ReactNode } from "react";
+import { m, useReducedMotion } from "motion/react";
+import { DURATION_REVEAL_SEC, REVEAL_OFFSET_PX, STAGGER_STEP_SEC, VIOLET_EASE } from "./tokens";
 
 interface TextRevealProps {
   segments: readonly ReactNode[];
@@ -40,7 +35,7 @@ export function TextReveal({
       {segments.map((segment, index) => (
         <m.span
           key={index}
-          style={{ display: 'inline-block' }}
+          style={{ display: "inline-block" }}
           initial={{ opacity: 0, y: REVEAL_OFFSET_PX }}
           animate={{ opacity: 1, y: 0 }}
           transition={{
