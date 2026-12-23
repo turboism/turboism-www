@@ -36,8 +36,8 @@ export function TextReveal({
         <m.span
           key={index}
           style={{ display: "inline-block" }}
-          initial={{ opacity: 0, y: REVEAL_OFFSET_PX }}
-          animate={{ opacity: 1, y: 0 }}
+          initial={{ y: REVEAL_OFFSET_PX }}
+          animate={{ y: 0 }}
           transition={{
             duration: DURATION_REVEAL_SEC,
             delay: baseDelaySec + index * staggerSec,

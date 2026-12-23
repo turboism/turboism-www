@@ -183,8 +183,8 @@ export function VioletHero({ lang }: { lang: BrandLocale }) {
     <div className="vh-copy">
       <m.p
         className="vh-eyebrow"
-        initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.5 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={{ y: REVEAL_OFFSET_PX * 0.5 }}
+        animate={{ y: 0 }}
         transition={{ duration: DURATION_BASE_SEC, delay: HERO_EYEBROW_DELAY_SEC, ease: VIOLET_EASE }}
       >
         LESS ROUTINE, MORE CREATION
@@ -194,16 +194,16 @@ export function VioletHero({ lang }: { lang: BrandLocale }) {
       </h1>
       <m.p
         className="vh-description"
-        initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.6 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={{ y: REVEAL_OFFSET_PX * 0.6 }}
+        animate={{ y: 0 }}
         transition={{ duration: DURATION_BASE_SEC, delay: HERO_DESCRIPTION_DELAY_SEC, ease: VIOLET_EASE }}
       >
         {text.description}
       </m.p>
       <m.div
         className="vh-actions"
-        initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.7 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={{ y: REVEAL_OFFSET_PX * 0.7 }}
+        animate={{ y: 0 }}
         transition={{ duration: DURATION_BASE_SEC, delay: HERO_ACTIONS_DELAY_SEC, ease: VIOLET_EASE }}
       >
         <Link
@@ -235,8 +235,8 @@ export function VioletHero({ lang }: { lang: BrandLocale }) {
       </m.div>
       <m.p
         className="vh-compat"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
+        initial={{ y: REVEAL_OFFSET_PX * 0.4 }}
+        animate={{ y: 0 }}
         transition={{ duration: DURATION_BASE_SEC, delay: HERO_COMPAT_DELAY_SEC, ease: VIOLET_EASE }}
       >
         {text.supportBefore}<span className="vh-support">Cubism Editor</span>{text.supportAfter} · <a href="https://turboism.dev/docs/use/compatibility">{text.compatibility}</a>

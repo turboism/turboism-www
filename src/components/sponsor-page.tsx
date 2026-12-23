@@ -161,8 +161,8 @@ export function SponsorPage() {
             <m.section
               className={styles.more}
               aria-labelledby="other-support"
-              initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.6 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ y: REVEAL_OFFSET_PX * 0.6 }}
+              animate={{ y: 0 }}
               transition={{ duration: DURATION_BASE_SEC, delay: SPONSOR_MORE_DELAY_SEC, ease: VIOLET_EASE }}
             >
               <h2 id="other-support">{text.other}</h2>
@@ -191,8 +191,8 @@ export function SponsorPage() {
                     key={platform.id}
                     className={styles.platformItem}
                     style={itemStyle}
-                    initial={{ opacity: 0, x: SPONSOR_CARD_SHIFT_PX }}
-                    animate={{ opacity: 1, x: 0 }}
+                    initial={{ x: SPONSOR_CARD_SHIFT_PX }}
+                    animate={{ x: 0 }}
                     transition={{
                       duration: DURATION_BASE_SEC,
                       delay: SPONSOR_CARD_BASE_DELAY_SEC + idx * SPONSOR_CARD_STEP_SEC,

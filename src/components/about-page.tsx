@@ -241,8 +241,8 @@ export function AboutPage() {
         <section className={styles.hero} aria-labelledby="about-title">
           <m.p
             className={styles.eyebrow}
-            initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.5 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ y: REVEAL_OFFSET_PX * 0.5 }}
+            animate={{ y: 0 }}
             transition={{ duration: DURATION_BASE_SEC, ease: VIOLET_EASE }}
           >
             {text.eyebrow}
@@ -257,8 +257,8 @@ export function AboutPage() {
           </h1>
           <m.p
             className={styles.lead}
-            initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.6 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ y: REVEAL_OFFSET_PX * 0.6 }}
+            animate={{ y: 0 }}
             transition={{
               duration: DURATION_BASE_SEC,
               delay: ABOUT_LEAD_DELAY_SEC,

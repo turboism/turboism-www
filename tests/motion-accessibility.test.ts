@@ -78,10 +78,22 @@ test("SponsorPage removes infinite sponsorFloat animation and keeps reduced-moti
   );
 });
 
-test('MotionProvider enforces global reducedMotion="user" with LazyMotion and bounded BorderBeam', () => {
+test('MotionProvider enforces global reducedMotion="user" with async LazyMotion and bounded BorderBeam', () => {
   const rootLayout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
   const motionProvider = readFileSync(
     new URL("../src/components/motion/motion-provider.tsx", import.meta.url),
+    "utf8",
+  );
+  const layoutMotionProvider = readFileSync(
+    new URL("../src/components/motion/layout-motion-provider.tsx", import.meta.url),
+    "utf8",
+  );
+  const downloadSource = readFileSync(
+    new URL("../src/components/download-page.tsx", import.meta.url),
+    "utf8",
+  );
+  const changelogSource = readFileSync(
+    new URL("../src/components/changelog-page.tsx", import.meta.url),
     "utf8",
   );
   const borderBeamCss = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
@@ -91,11 +103,48 @@ test('MotionProvider enforces global reducedMotion="user" with LazyMotion and bo
   );
 
   assert.match(rootLayout, /<MotionProvider>/);
+  assert.doesNotMatch(rootLayout, /LayoutMotionProvider|domMax/);
   assert.match(motionProvider, /<MotionConfig\s+reducedMotion="user">/);
-  assert.match(motionProvider, /<LazyMotion\s+features=\{domMax\}\s+strict>/);
+  assert.doesNotMatch(motionProvider, /\bdomMax\b/);
+  assert.match(motionProvider, /const\s+loadDomAnimation\s*=\s*\(\)\s*=>\s*import\(/);
+  assert.match(motionProvider, /<LazyMotion\s+features=\{loadDomAnimation\}\s+strict>/);
+  assert.match(layoutMotionProvider, /const\s+loadDomMax\s*=\s*\(\)\s*=>\s*import\(/);
+  assert.match(layoutMotionProvider, /<LazyMotion\s+features=\{loadDomMax\}\s+strict>/);
+  assert.match(downloadSource, /<LayoutMotionProvider>/);
+  assert.match(changelogSource, /<LayoutMotionProvider>/);
   assert.doesNotMatch(borderBeamCss, /\binfinite\b/);
   assert.match(borderBeamCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
   assert.match(dialogSource, /motion-reduce:transition-none/);
+});
+
+test("SSR heroes and TextReveal render visible on initial paint without opacity: 0", () => {
+  const textRevealSource = readFileSync(
+    new URL("../src/components/motion/text-reveal.tsx", import.meta.url),
+    "utf8",
+  );
+  const aboutSource = readFileSync(
+    new URL("../src/components/about-page.tsx", import.meta.url),
+    "utf8",
+  );
+  const sponsorSource = readFileSync(
+    new URL("../src/components/sponsor-page.tsx", import.meta.url),
+    "utf8",
+  );
+  const featuresSource = readFileSync(
+    new URL("../src/components/features-page.tsx", import.meta.url),
+    "utf8",
+  );
+  const changelogSource = readFileSync(
+    new URL("../src/components/changelog-page.tsx", import.meta.url),
+    "utf8",
+  );
+
+  assert.doesNotMatch(textRevealSource, /opacity:\s*0/);
+  assert.doesNotMatch(violetHeroSource, /initial=\{\{[^}]*opacity:\s*0/);
+  assert.doesNotMatch(aboutSource, /initial=\{\{[^}]*opacity:\s*0/);
+  assert.doesNotMatch(sponsorSource, /initial=\{\{[^}]*opacity:\s*0/);
+  assert.doesNotMatch(featuresSource, /initial=\{\{[^}]*opacity:\s*0/);
+  assert.doesNotMatch(changelogSource, /initial=\{\{[^}]*opacity:\s*0/);
 });
 
 test("Phase 2 pages use shared Violet motion primitives with reduced-motion guards and Violet filter pills", () => {

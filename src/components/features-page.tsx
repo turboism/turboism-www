@@ -200,8 +200,8 @@ export function FeaturesPage() {
         <m.section
           className={styles.hero}
           aria-labelledby="features-title"
-          initial={{ opacity: 0, y: REVEAL_OFFSET_PX * 0.7 }}
-          animate={{ opacity: 1, y: 0 }}
+          initial={{ y: REVEAL_OFFSET_PX * 0.7 }}
+          animate={{ y: 0 }}
           transition={{ duration: DURATION_BASE_SEC, ease: VIOLET_EASE }}
         >
           <p className={styles.eyebrow}>{text.eyebrow}</p>

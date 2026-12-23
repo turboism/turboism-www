@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { AnimatePresence, m } from 'motion/react';
 import { useLocale } from '@/components/locale-provider';
 import { BorderBeam } from '@/components/motion/border-beam';
+import { LayoutMotionProvider } from '@/components/motion/layout-motion-provider';
 import { ChannelTransition } from '@/components/motion/reveal';
 import { SlidingNumber } from '@/components/motion/sliding-number';
 import {
@@ -183,7 +184,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
   const previousReleases = filterPreviousReleases(initialHistory.releases, channel, release?.version ?? null).slice(0, 10);
   const dateFormatter = new Intl.DateTimeFormat(toHtmlLang(lang), { dateStyle: 'medium', timeZone: 'UTC' });
 
-  return <div className={styles.site}><SiteHeader lang={lang} setLang={setLang}/><main className={styles.main}>
+  return <LayoutMotionProvider><div className={styles.site}><SiteHeader lang={lang} setLang={setLang}/><main className={styles.main}>
     <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{renderHeroTitle(text.title, showDownloadCounts?cumulative:null)}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
     <div className={styles.controls}>
       <div className={styles.channels} data-active-channel={channel} role="group" aria-label={text.channel}>
@@ -440,7 +441,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
       </div>
     </section>
     <section className={styles.guide}><h2>{text.install}</h2><p>{compatibility.summary ?? text.compatibility}</p><div className={styles.guideLinks}><a href={guide}>{text.guide} →</a><a href={compatibility.matrixUrl ?? DEFAULT_COMPATIBILITY_URL}>{text.compatibilityDetails} →</a></div></section>
-  </main><SiteFooter lang={lang}/></div>;
+  </main><SiteFooter lang={lang}/></div></LayoutMotionProvider>;
 }
 
 function renderHeroTitle(title: string, count: number | null) {
