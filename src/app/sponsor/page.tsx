@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MotionProvider } from "@/components/motion/motion-provider";
 import { SponsorPage } from "@/components/sponsor-page";
 import { buildPageMetadata } from "@/lib/seo";
 
@@ -9,5 +10,9 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default function Page() {
-  return <SponsorPage />;
+  return (
+    <MotionProvider>
+      <SponsorPage />
+    </MotionProvider>
+  );
 }

@@ -5,6 +5,7 @@ import { loadUpdateDocumentResilient } from '@/lib/releases/resilient.mjs';
 import { loadReleaseHistory } from '@/lib/releases/history.mjs';
 import { hasOwnerAccess } from '@/lib/auth/owner-session.mjs';
 import { DownloadPageView } from '@/components/download-page';
+import { LayoutMotionProvider } from '@/components/motion/layout-motion-provider';
 import { buildPageMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = buildPageMetadata({
@@ -61,5 +62,9 @@ export default async function DownloadPage({searchParams}:{searchParams:Promise<
     getCachedRelease(channel),
     getCachedReleaseHistory(),
   ]);
-  return <DownloadPageView initial={release} initialHistory={history} initialCumulative={null} showDownloadCounts={showDownloadCounts}/>;
+  return (
+    <LayoutMotionProvider>
+      <DownloadPageView initial={release} initialHistory={history} initialCumulative={null} showDownloadCounts={showDownloadCounts}/>
+    </LayoutMotionProvider>
+  );
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { FeaturesPage } from "@/components/features-page";
+import { MotionProvider } from "@/components/motion/motion-provider";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -9,5 +10,9 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default function Page() {
-  return <FeaturesPage />;
+  return (
+    <MotionProvider>
+      <FeaturesPage />
+    </MotionProvider>
+  );
 }

@@ -7,7 +7,6 @@ import "./violet-home.css";
 import "./violet-typography.css";
 import { AnnouncementBanner } from "@/components/announcement-banner";
 import { LocaleProvider } from "@/components/locale-provider";
-import { MotionProvider } from "@/components/motion/motion-provider";
 import { siteConfig } from "@/data/site";
 import { DEFAULT_LANGUAGE, LOCALE_SYNC_SCRIPT, toHtmlLang } from "@/lib/i18n";
 import {
@@ -65,10 +64,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="relative flex min-h-full flex-col">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: siteJsonLd }} />
         <LocaleProvider>
-          <MotionProvider>
-            <AnnouncementBanner />
-            {children}
-          </MotionProvider>
+          <AnnouncementBanner />
+          {children}
         </LocaleProvider>
       </body>
     </html>
