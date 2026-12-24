@@ -287,8 +287,15 @@ export function VioletHero({ lang }: { lang: BrandLocale }) {
               <h3 className="vh-card-title">{sections.ecosystem.mcpTitle}</h3>
               <p className="vh-card-body">{sections.ecosystem.mcpBody}</p>
               <div className="vh-code-box">
-                <p className="vh-code-caption">{sections.ecosystem.mcpCodeCaption}</p>
-                <pre className="vh-code-pre">
+                <p id="vh-mcp-code-caption" className="vh-code-caption">
+                  {sections.ecosystem.mcpCodeCaption}
+                </p>
+                <pre
+                  className="vh-code-pre"
+                  tabIndex={0}
+                  role="region"
+                  aria-labelledby="vh-mcp-code-caption"
+                >
                   <code>{sections.ecosystem.mcpSnippet.join('\n')}</code>
                 </pre>
               </div>

@@ -1025,6 +1025,11 @@
   overflow-x: auto;
 }
 
+.vh-code-pre:focus-visible {
+  outline: 2px solid var(--tb-violet);
+  outline-offset: -2px;
+}
+
 .vh-link-row {
   margin-top: auto;
   padding-top: 8px;
