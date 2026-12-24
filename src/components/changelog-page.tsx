@@ -163,8 +163,6 @@ export function ChangelogPageView({
               {visibleReleases.map((entry, index) => {
                 const notes = selectReleaseNotes(entry, lang);
                 const compatibility = selectReleaseCompatibility(entry, lang);
-                const checksumUrl =
-                  entry.installer?.checksumUrl ?? entry.portable?.checksumUrl ?? null;
 
                 return (
                   <Reveal key={entry.tag} index={index}>
@@ -207,6 +205,16 @@ export function ChangelogPageView({
                               </span>
                             </a>
                           )}
+                          {entry.installer?.checksumUrl && (
+                            <a
+                              className={styles.secondaryLink}
+                              href={entry.installer.checksumUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {text.installerChecksum}
+                            </a>
+                          )}
                           {entry.portable && (
                             <a
                               className={styles.secondaryLink}
@@ -220,14 +228,14 @@ export function ChangelogPageView({
                               </span>
                             </a>
                           )}
-                          {checksumUrl && (
+                          {entry.portable?.checksumUrl && (
                             <a
                               className={styles.secondaryLink}
-                              href={checksumUrl}
+                              href={entry.portable.checksumUrl}
                               target="_blank"
                               rel="noopener noreferrer"
                             >
-                              {text.checksum}
+                              {text.portableChecksum}
                             </a>
                           )}
                           <a

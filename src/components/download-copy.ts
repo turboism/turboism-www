@@ -85,6 +85,8 @@ const en = {
     "Could not load older versions right now. Browse all archived releases on GitHub.",
   viewChangelog: "Full changelog",
   githubRelease: "Release",
+  installerChecksum: "Installer SHA-256",
+  portableChecksum: "ZIP SHA-256",
 };
 
 export type DownloadCopy = typeof en;
@@ -186,6 +188,8 @@ export const downloadCopy: Record<Language, DownloadCopy> = {
       "지금은 이전 버전 목록을 불러올 수 없습니다. GitHub에서 전체 릴리스 기록을 확인해 주세요.",
     viewChangelog: "전체 변경 기록",
     githubRelease: "릴리스",
+    installerChecksum: "설치 프로그램 SHA-256",
+    portableChecksum: "포터블 ZIP SHA-256",
   },
   zh: {
     eyebrow: "A LITTLE MORE POSSIBILITY",
@@ -265,6 +269,8 @@ export const downloadCopy: Record<Language, DownloadCopy> = {
       "暂时无法加载历史版本列表，请前往 GitHub Releases 查看全部历史发行版。",
     viewChangelog: "完整更新日志",
     githubRelease: "发行页",
+    installerChecksum: "安装器 SHA-256",
+    portableChecksum: "便携包 SHA-256",
   },
   ja: {
     eyebrow: "A LITTLE MORE POSSIBILITY",
@@ -350,5 +356,7 @@ export const downloadCopy: Record<Language, DownloadCopy> = {
       "現在、過去のバージョン一覧を読み込めません。GitHub Releases からすべての履歴を確認してください。",
     viewChangelog: "すべての変更履歴",
     githubRelease: "リリース",
+    installerChecksum: "インストーラー SHA-256",
+    portableChecksum: "ポータブル ZIP SHA-256",
   },
 };
