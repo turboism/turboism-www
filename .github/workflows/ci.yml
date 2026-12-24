@@ -125,31 +125,8 @@ jobs:
           name: next-build-${{ github.sha }}
           path: .next
 
-      - name: Cache isolated browser runtime
-        id: cache-pw
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cache/ci-playwright
-            ~/.cache/ms-playwright
-          key: ${{ runner.os }}-ci-pw-1.61.1
-
-      - name: Install isolated browser runtime
-        env:
-          PW_CACHE_HIT: ${{ steps.cache-pw.outputs.cache-hit }}
-        run: |
-          set -euo pipefail
-          qa_dir="$HOME/.cache/ci-playwright"
-          if [ ! -d "$qa_dir/node_modules/playwright" ]; then
-            mkdir -p "$qa_dir"
-            npm install --no-audit --no-fund --prefix "$qa_dir" playwright@1.61.1
-          fi
-          echo "PLAYWRIGHT_MODULE=$qa_dir/node_modules/playwright" >> "$GITHUB_ENV"
-          if [ "$PW_CACHE_HIT" != "true" ]; then
-            "$qa_dir/node_modules/.bin/playwright" install --with-deps chromium
-          else
-            "$qa_dir/node_modules/.bin/playwright" install-deps chromium
-          fi
+      - name: Setup isolated browser runtime
+        uses: ./.github/actions/setup-playwright
 
       - name: Run browser verification against production build
         env:

@@ -178,9 +178,16 @@ def collect_workflow_files(workflows_dir: Path) -> list[Path]:
     return sorted(set(files))
 
 
+def collect_action_files(actions_dir: Path) -> list[Path]:
+    if not actions_dir.is_dir():
+        return []
+    files = list(actions_dir.glob("*/action.yml")) + list(actions_dir.glob("*/action.yaml"))
+    return sorted(set(files))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Audit GitHub Actions workflows for unpinned runners, non-SHA tags, and blocked Node 20 SHAs."
+        description="Audit GitHub Actions workflows and composite actions for unpinned runners, non-SHA tags, and blocked Node 20 SHAs."
     )
     parser.add_argument(
         "--workflows-dir",
@@ -192,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
         "paths",
         nargs="*",
         type=Path,
-        help="Optional explicit workflow files or directories to audit.",
+        help="Optional explicit workflow or action files or directories to audit.",
     )
     args = parser.parse_args(argv)
 
@@ -202,6 +209,7 @@ def main(argv: list[str] | None = None) -> int:
         for path in args.paths:
             if path.is_dir():
                 files.extend(collect_workflow_files(path))
+                files.extend(collect_action_files(path))
             elif path.is_file():
                 files.append(path)
             else:
@@ -211,6 +219,9 @@ def main(argv: list[str] | None = None) -> int:
     else:
         workflows_dir = args.workflows_dir or (repo_root / ".github" / "workflows")
         files = collect_workflow_files(workflows_dir)
+        if args.workflows_dir is None:
+            actions_dir = repo_root / ".github" / "actions"
+            files = sorted(set(files + collect_action_files(actions_dir)))
 
     if not files:
         print("ERROR: no workflow files found to audit.", file=sys.stderr)
