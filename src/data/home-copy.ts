@@ -6,11 +6,6 @@ export function docsPath(locale: BrandLocale, subpath = ""): string {
   return clean ? `/docs/${locale}/${clean}` : `/docs/${locale}`;
 }
 
-/** Build a locale-preserving apex-relative path into mounted `/learn`. */
-export function learnPath(locale: BrandLocale): string {
-  return `/learn?lang=${locale}`;
-}
-
 export type PreviewTabId = "workflow" | "performance" | "mcp";
 
 export interface HomeSectionCopy {
@@ -79,7 +74,6 @@ export interface HomeSectionCopy {
     mcpCodeCaption: string;
     mcpSnippet: readonly string[];
     mcpDocsLink: string;
-    learnLink: string;
   };
   closing: {
     eyebrow: string;
@@ -234,7 +228,6 @@ export const homeSectionCopy: Record<BrandLocale, HomeSectionCopy> = {
         "✓ 14 parameters updated · atlas verified",
       ],
       mcpDocsLink: "MCP & agent docs",
-      learnLink: "Interactive tutorials",
     },
     closing: {
       eyebrow: "COMPATIBILITY & DOWNLOAD",
@@ -379,7 +372,6 @@ export const homeSectionCopy: Record<BrandLocale, HomeSectionCopy> = {
         "✓ 已更新 14 组参数 · 纹理集校验通过",
       ],
       mcpDocsLink: "了解 MCP 与智能体",
-      learnLink: "交互式教程",
     },
     closing: {
       eyebrow: "兼容性与下载",
@@ -533,7 +525,6 @@ export const homeSectionCopy: Record<BrandLocale, HomeSectionCopy> = {
         "✓ 14 パラメータを更新 · アトラス検証完了",
       ],
       mcpDocsLink: "MCP・エージェントガイド",
-      learnLink: "チュートリアル",
     },
     closing: {
       eyebrow: "互換性とダウンロード",
@@ -687,7 +678,6 @@ export const homeSectionCopy: Record<BrandLocale, HomeSectionCopy> = {
         "✓ 파라미터 14개 업데이트 · 아틀라스 검증 완료",
       ],
       mcpDocsLink: "MCP 및 에이전트 문서",
-      learnLink: "인터랙티브 튜토리얼",
     },
     closing: {
       eyebrow: "호환성 및 다운로드",

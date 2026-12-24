@@ -20,17 +20,10 @@ export const GATEWAY_SITEMAPS = [
   `${SITE_URL}/sitemap.xml`,
   `${SITE_URL}/docs/sitemap.xml`,
   `${SITE_URL}/plugins/sitemap.xml`,
-  `${SITE_URL}/learn/sitemap.xml`,
   `${SITE_URL}/thanks/sitemap.xml`,
 ] as const;
 
-export const ROBOTS_DISALLOW_PATHS = [
-  "/api/",
-  "/plugins/dashboard",
-  "/plugins/api/",
-  "/learn/admin",
-  "/learn/api/",
-] as const;
+export const ROBOTS_DISALLOW_PATHS = ["/api/", "/plugins/dashboard", "/plugins/api/"] as const;
 
 export interface SitemapRouteDefinition {
   path: string;

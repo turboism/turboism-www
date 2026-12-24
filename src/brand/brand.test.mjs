@@ -23,18 +23,7 @@ test("approved palette, shared fonts, and identical site navigation", () => {
   assert.ok(css.includes("prefers-reduced-motion"));
   assert.deepEqual(
     nav.links.map(([key]) => key),
-    [
-      "home",
-      "features",
-      "docs",
-      "sdk",
-      "plugins",
-      "learn",
-      "sponsor",
-      "thanks",
-      "download",
-      "about",
-    ],
+    ["home", "features", "docs", "sdk", "plugins", "sponsor", "thanks", "download", "about"],
   );
   for (const locale of ["en", "zh", "ja", "ko"])
     for (const [key] of nav.links) assert.ok(nav.labels[locale][key]);

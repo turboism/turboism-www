@@ -28,14 +28,6 @@ test("apex routes proxy to matching paths on independent services", async () => 
       destination: "https://plugin.turboism.dev/plugins/:path*?__turboism_gateway=1",
     },
     {
-      source: "/learn",
-      destination: "https://learn.turboism.dev/learn?__turboism_gateway=1",
-    },
-    {
-      source: "/learn/:path+",
-      destination: "https://learn.turboism.dev/learn/:path*?__turboism_gateway=1",
-    },
-    {
       source: "/thanks",
       destination: "https://thanks.turboism.dev/thanks",
     },
@@ -63,5 +55,4 @@ test("legacy SDK URLs redirect to the canonical SDK mount", async () => {
 test("homepage navigation uses apex-relative mounted routes", () => {
   assert.equal(siteConfig.links.docs, "/docs");
   assert.equal(siteConfig.links.plugins, "/plugins");
-  assert.equal(siteConfig.links.learn, "/learn");
 });
