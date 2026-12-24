@@ -6,7 +6,6 @@ export const siteConfig = {
     github: "https://github.com/turboism",
     docs: "/docs",
     plugins: "/plugins",
-    learn: "/learn",
     sponsor: "/sponsor",
     about: "/about",
   },

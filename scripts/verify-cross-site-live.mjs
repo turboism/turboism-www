@@ -8,7 +8,6 @@ const routes = [
   "/",
   "/docs",
   "/sdk/index.html",
-  "/learn",
   "/plugins",
   "/thanks",
   "/download",
@@ -178,7 +177,7 @@ try {
         console.log("PUBLIC_LANGUAGE_PASS", JSON.stringify(report.at(-1)));
         await page.screenshot({
           path: `artifacts/cross-site-language/${width}-${index}.png`,
-          fullPage: path !== "/learn",
+          fullPage: true,
         });
       }
     } catch (error) {

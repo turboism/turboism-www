@@ -29,7 +29,7 @@ async function verifyPublicSite() {
   requireIncludes(home.text, "Turboism", "home page");
   requireIncludes(home.text, "/download", "home page download link");
   rejectIncludes(home.text, "Full site coming soon", "retired placeholder");
-  for (const href of ["/docs", "/sdk/index.html", "/plugins", "/learn"]) {
+  for (const href of ["/docs", "/sdk/index.html", "/plugins"]) {
     if (
       !home.text.includes(`href="${href}"`) &&
       !home.text.includes(`href="https://turboism.dev${href}"`)
@@ -42,7 +42,6 @@ async function verifyPublicSite() {
     { path: "/docs", marker: "Turboism Docs" },
     { path: "/sdk", marker: "dev.turboism.sdk" },
     { path: "/plugins", marker: "Turboism Plugin Directory" },
-    { path: "/learn", marker: "Turboism Learning" },
   ];
   for (const site of mountedSites) {
     const mounted = await fetchText(`${SITE_ORIGIN}${site.path}`);

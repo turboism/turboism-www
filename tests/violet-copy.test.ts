@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { capabilities } from "../src/components/violet-hero";
-import { docsPath, homeSectionCopy, learnPath } from "../src/data/home-copy";
+import { docsPath, homeSectionCopy } from "../src/data/home-copy";
 
 // Inspect the literal localization data without mocking or booting Next.js.
 const source = readFileSync(new URL("../src/components/violet-hero.tsx", import.meta.url), "utf8");
@@ -160,7 +160,6 @@ test("hero compatibility line states the supported Cubism Editor range and links
     assert.match(copy[locale].supportAfter, /5\.0\.00 – 5\.3\.05/);
     assert.equal(docsPath(locale, "use/compatibility"), `/docs/${locale}/use/compatibility`);
     assert.equal(docsPath(locale), `/docs/${locale}`);
-    assert.equal(learnPath(locale), `/learn?lang=${locale}`);
   }
   assert.match(source, /docsPath\(lang,\s*['"]use\/compatibility['"]\)/);
   assert.match(source, /href="\/download"/);

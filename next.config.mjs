@@ -25,14 +25,6 @@ const nextConfig = {
         destination: "https://plugin.turboism.dev/plugins/:path*?__turboism_gateway=1",
       },
       {
-        source: "/learn",
-        destination: "https://learn.turboism.dev/learn?__turboism_gateway=1",
-      },
-      {
-        source: "/learn/:path+",
-        destination: "https://learn.turboism.dev/learn/:path*?__turboism_gateway=1",
-      },
-      {
         source: "/thanks",
         destination: "https://thanks.turboism.dev/thanks",
       },

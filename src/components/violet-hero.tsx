@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type { BrandLocale } from '@/brand/shell';
 import { BorderBeam } from '@/components/motion/border-beam';
 import { WorkspacePreview } from '@/components/workspace-preview';
-import { docsPath, homeSectionCopy, learnPath } from '@/data/home-copy';
+import { docsPath, homeSectionCopy } from '@/data/home-copy';
 import {
   ACTION_BUTTON_MAX_TILT_DEG,
   applyTiltVariables,
@@ -159,7 +159,6 @@ export function VioletHero({ lang }: { lang: BrandLocale }) {
   const htmlLang = lang === 'zh' ? 'zh-CN' : lang;
   const compatibilityHref = docsPath(lang, 'use/compatibility');
   const docsHref = docsPath(lang);
-  const learnHref = learnPath(lang);
 
   return (
     <div className="violet-home" lang={htmlLang}>
@@ -296,10 +295,6 @@ export function VioletHero({ lang }: { lang: BrandLocale }) {
               <div className="vh-link-row">
                 <a className="vh-text-link" href={docsHref}>
                   {sections.ecosystem.mcpDocsLink}
-                  <span aria-hidden="true">→</span>
-                </a>
-                <a className="vh-text-link" href={learnHref}>
-                  {sections.ecosystem.learnLink}
                   <span aria-hidden="true">→</span>
                 </a>
               </div>
