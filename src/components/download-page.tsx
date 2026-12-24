@@ -392,9 +392,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
           </div>
         ) : (
           <ul className={styles.archiveList} data-previous-versions-status="ready">
-            {previousReleases.map((item, index) => {
-              const checksumUrl = item.installer?.checksumUrl ?? item.portable?.checksumUrl ?? null;
-              return (
+            {previousReleases.map((item, index) => (
                 <m.li
                   key={featuresReady ? item.tag : `pending-${item.tag}`}
                   className={styles.archiveItem}
@@ -419,15 +417,20 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
                         <span className={styles.archiveSize}>{formatArtifactSize(item.installer.size)}</span>
                       </a>
                     )}
+                    {item.installer?.checksumUrl && (
+                      <a className={styles.archiveLink} href={item.installer.checksumUrl} target="_blank" rel="noopener noreferrer">
+                        {text.installerChecksum}
+                      </a>
+                    )}
                     {item.portable && (
                       <a className={styles.archiveLink} href={item.portable.url} target="_blank" rel="noopener noreferrer">
                         <span>{text.portable}</span>
                         <span className={styles.archiveSize}>{formatArtifactSize(item.portable.size)}</span>
                       </a>
                     )}
-                    {checksumUrl && (
-                      <a className={styles.archiveLink} href={checksumUrl} target="_blank" rel="noopener noreferrer">
-                        SHA-256
+                    {item.portable?.checksumUrl && (
+                      <a className={styles.archiveLink} href={item.portable.checksumUrl} target="_blank" rel="noopener noreferrer">
+                        {text.portableChecksum}
                       </a>
                     )}
                     <a className={styles.archiveLink} href={item.githubReleaseUrl} target="_blank" rel="noopener noreferrer">
@@ -435,8 +438,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
                     </a>
                   </div>
                 </m.li>
-              );
-            })}
+              ))}
           </ul>
         )}
       </div>
