@@ -28,7 +28,7 @@ import styles from './download-page.module.css';
 import { ReleaseNotes } from './release-notes';
 import { DownloadCount } from './download-counts';
 import { useDownloadCounts } from './use-download-counts';
-import { DEFAULT_COMPATIBILITY_URL, selectReleaseCompatibility, selectReleaseNotes } from '@/lib/releases/release-details.mjs';
+import { defaultCompatibilityUrl, selectReleaseCompatibility, selectReleaseNotes } from '@/lib/releases/release-details.mjs';
 import { applyTiltVariables, resetTiltVariables } from '@/lib/tilt-3d';
 
 const DOWNLOAD_CARD_MAX_TILT_DEG = 3;
@@ -179,7 +179,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
     const timer=setTimeout(runProbe,350);
     return ()=>{clearTimeout(timer);controller.abort();};
   },[sampleAsset,channel,probeKey]);
-  const guide=`/docs/${lang}/use/overview`;
+  const guide = channel === 'beta' ? `/docs/${lang}/beta/use/overview` : `/docs/${lang}/use/overview`;
   const archiveHeadingId = useId();
   const archiveBodyId = useId();
   const previousReleases = filterPreviousReleases(initialHistory.releases, channel, release?.version ?? null).slice(0, 10);
@@ -443,7 +443,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
         )}
       </div>
     </section>
-    <section className={styles.guide}><h2>{text.install}</h2><p>{compatibility.summary ?? text.compatibility}</p><div className={styles.guideLinks}><a href={guide}>{text.guide} →</a><a href={compatibility.matrixUrl ?? DEFAULT_COMPATIBILITY_URL}>{text.compatibilityDetails} →</a></div></section>
+    <section className={styles.guide}><h2>{text.install}</h2><p>{compatibility.summary ?? text.compatibility}</p><div className={styles.guideLinks}><a href={guide}>{text.guide} →</a><a href={compatibility.matrixUrl ?? defaultCompatibilityUrl(lang)}>{text.compatibilityDetails} →</a></div></section>
   </main><SiteFooter lang={lang}/></div>;
 }
 

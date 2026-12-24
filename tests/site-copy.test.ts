@@ -63,3 +63,42 @@ test("about page merges the maintainer section into one pricing question and kee
   assert.match(about, /href="\/sponsor"/);
   assert.match(about, /https:\/\/www\.raintrap341\.com\//);
 });
+
+test("SEO metadata, update API docs, download/about links, and roadmap stay aligned with shipped releases", () => {
+  const seo = readFileSync("src/lib/seo.ts", "utf8");
+  const updateApi = readFileSync("public/download/update-api.md", "utf8");
+  const downloadPage = readFileSync("src/components/download-page.tsx", "utf8");
+  const roadmapSource = readFileSync("src/data/roadmap.ts", "utf8");
+
+  assert.match(seo, /operatingSystem:\s*"Windows"/);
+  assert.doesNotMatch(seo, /operatingSystem:\s*"Windows,\s*macOS"/);
+
+  assert.match(updateApi, /0\.70\.16.*Stable.*offline GraalJS/);
+  assert.match(updateApi, /0\.70\.17\+.*Beta and nightly.*out-of-process Python SDK runtime/);
+
+  assert.match(
+    downloadPage,
+    /channel === 'beta' \? `\/docs\/\$\{lang\}\/beta\/use\/overview` : `\/docs\/\$\{lang\}\/use\/overview`/,
+  );
+  assert.match(downloadPage, /defaultCompatibilityUrl\(lang\)/);
+  assert.doesNotMatch(downloadPage, /DEFAULT_COMPATIBILITY_URL/);
+
+  assert.match(about, /docsPath\(lang\)/);
+  assert.match(about, /docsPath\(lang,\s*href\)/);
+  assert.match(about, /"build-a-plugin\/overview"/);
+  assert.doesNotMatch(about, /https:\/\/turboism\.dev\/docs/);
+  assert.doesNotMatch(about, /currently a placeholder|目前仅作为占位|プレースホルダー|자리 표시자/);
+
+  for (const shipped of [
+    "Plugin SDK",
+    "Plugin Directory",
+    "MCP integration",
+    "AI-assisted Cubism operation",
+  ]) {
+    assert.doesNotMatch(
+      roadmapSource,
+      new RegExp(`"${shipped}"`),
+      `roadmap.ts must not list shipped "${shipped}" as future work`,
+    );
+  }
+});

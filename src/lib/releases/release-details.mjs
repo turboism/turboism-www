@@ -43,7 +43,12 @@ export function countForAsset(counts, asset) {
     ) ?? null
   );
 }
+const SUPPORTED_COMPATIBILITY_LANGUAGES = ["en", "zh", "ja", "ko"];
 export const DEFAULT_COMPATIBILITY_URL = "https://turboism.dev/docs/use/compatibility";
+export function defaultCompatibilityUrl(language = "en") {
+  const locale = SUPPORTED_COMPATIBILITY_LANGUAGES.includes(language) ? language : "en";
+  return `/docs/${locale}/use/compatibility`;
+}
 const PLATFORM_LABELS = {
   "windows-x64": "Windows x64",
   "windows-arm64": "Windows ARM64",
@@ -69,7 +74,7 @@ export function selectReleaseCompatibility(release, language = "en") {
   const compatibility = release?.compatibility ?? null;
   return {
     summary: formatCompatibilityLine(compatibility, language),
-    matrixUrl: compatibility?.matrixUrl ?? DEFAULT_COMPATIBILITY_URL,
+    matrixUrl: compatibility?.matrixUrl ?? defaultCompatibilityUrl(language),
     hasDetails: Boolean(compatibility),
   };
 }

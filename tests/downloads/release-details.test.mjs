@@ -163,7 +163,39 @@ test("compatibility summary formats single ranges, multiple ranges and null fall
   });
   assert.deepEqual(selectReleaseCompatibility({ compatibility: null }, "zh"), {
     summary: null,
-    matrixUrl: DEFAULT_COMPATIBILITY_URL,
+    matrixUrl: "/docs/zh/use/compatibility",
     hasDetails: false,
   });
+});
+
+test("compatibility fallback URL localizes supported languages, defaults unknown locales to en, and preserves explicit matrixUrl", async () => {
+  const { defaultCompatibilityUrl, selectReleaseCompatibility } = await helpers();
+  for (const locale of ["en", "zh", "ja", "ko"]) {
+    assert.equal(defaultCompatibilityUrl(locale), `/docs/${locale}/use/compatibility`);
+    assert.deepEqual(selectReleaseCompatibility({ compatibility: null }, locale), {
+      summary: null,
+      matrixUrl: `/docs/${locale}/use/compatibility`,
+      hasDetails: false,
+    });
+  }
+  assert.equal(defaultCompatibilityUrl("fr"), "/docs/en/use/compatibility");
+  assert.equal(defaultCompatibilityUrl(undefined), "/docs/en/use/compatibility");
+  assert.equal(
+    selectReleaseCompatibility({ compatibility: null }, "fr").matrixUrl,
+    "/docs/en/use/compatibility",
+  );
+  const customUrl = "https://turboism.dev/docs/ja/use/compatibility#custom";
+  assert.equal(
+    selectReleaseCompatibility(
+      {
+        compatibility: {
+          cubismEditor: { versions: ["5.3.05"], ranges: [{ from: "5.3.05", to: "5.3.05" }] },
+          platforms: ["windows-x64"],
+          matrixUrl: customUrl,
+        },
+      },
+      "zh",
+    ).matrixUrl,
+    customUrl,
+  );
 });

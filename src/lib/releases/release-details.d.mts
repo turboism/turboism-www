@@ -1,6 +1,7 @@
 import type { Release, ReleaseCompatibility, Artifact } from "./client.mjs";
 import type { DownloadCounts, FileDownloadCount } from "./download-counts.mjs";
 export const DEFAULT_COMPATIBILITY_URL: string;
+export function defaultCompatibilityUrl(language?: string): string;
 export function optionalReleaseNotes(
   release: Record<string, unknown>,
 ): Pick<Release, "notesByLanguage" | "notesCompareUrl">;
