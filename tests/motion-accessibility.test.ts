@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const bannerSource = readFileSync(
@@ -71,7 +71,7 @@ test("SponsorPage removes infinite sponsorFloat animation and keeps reduced-moti
   );
 });
 
-test('MotionProvider enforces global reducedMotion="user" with async LazyMotion and bounded BorderBeam', () => {
+test('Split Motion providers enforce reducedMotion="user", scope to motion routes, and avoid nesting', () => {
   const rootLayout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
   const motionProvider = readFileSync(
     new URL("../src/components/motion/motion-provider.tsx", import.meta.url),
@@ -79,6 +79,14 @@ test('MotionProvider enforces global reducedMotion="user" with async LazyMotion 
   );
   const layoutMotionProvider = readFileSync(
     new URL("../src/components/motion/layout-motion-provider.tsx", import.meta.url),
+    "utf8",
+  );
+  const domAnimationModule = readFileSync(
+    new URL("../src/components/motion/dom-animation.ts", import.meta.url),
+    "utf8",
+  );
+  const domMaxModule = readFileSync(
+    new URL("../src/components/motion/dom-max.ts", import.meta.url),
     "utf8",
   );
   const downloadSource = readFileSync(
@@ -95,21 +103,130 @@ test('MotionProvider enforces global reducedMotion="user" with async LazyMotion 
     "utf8",
   );
 
-  assert.match(rootLayout, /<MotionProvider>/);
+  // RootLayout must not wrap the site in a global Motion provider or import domMax.
+  assert.doesNotMatch(rootLayout, /MotionProvider/);
+  assert.doesNotMatch(rootLayout, /LayoutMotionProvider/);
+  assert.doesNotMatch(rootLayout, /\bdomMax\b/);
+
+  // Feature bundles are split into dom-animation.ts and dom-max.ts; legacy motion-features.ts is removed.
+  assert.equal(
+    existsSync(new URL("../src/components/motion/motion-features.ts", import.meta.url)),
+    false,
+    "Legacy shared motion-features.ts must be removed",
+  );
+  assert.match(
+    domAnimationModule,
+    /import\s*\{\s*domAnimation\s*\}\s*from\s*["']motion\/react["']/,
+  );
+  assert.match(domAnimationModule, /export\s+default\s+domAnimation/);
+  assert.match(domMaxModule, /import\s*\{\s*domMax\s*\}\s*from\s*["']motion\/react["']/);
+  assert.match(domMaxModule, /export\s+default\s+domMax/);
+
+  // MotionProvider loads ./dom-animation with reducedMotion="user" and fallback.
   assert.match(motionProvider, /<MotionConfig\s+reducedMotion="user">/);
   assert.doesNotMatch(
     motionProvider,
     /import\s*\{[^}]*\bdomMax\b[^}]*\}\s*from\s*["']motion\/react["']/,
     "MotionProvider must not synchronously import domMax on first paint",
   );
-  assert.match(motionProvider, /import\(["']\.\/motion-features["']\)/);
+  assert.doesNotMatch(motionProvider, /\.\/dom-max|\.\/motion-features/);
+  assert.match(motionProvider, /import\(["']\.\/dom-animation["']\)/);
   assert.match(motionProvider, /\.catch\(\(\) => UNAVAILABLE_FEATURES\)/);
   assert.match(motionProvider, /<LazyMotion\s+features=\{loadFeatures\}\s+strict>/);
-  assert.match(layoutMotionProvider, /import\(["']\.\/motion-features["']\)/);
+
+  // LayoutMotionProvider is standalone: loads ./dom-max with reducedMotion="user" and fallback.
+  assert.match(layoutMotionProvider, /<MotionConfig\s+reducedMotion="user">/);
+  assert.doesNotMatch(
+    layoutMotionProvider,
+    /import\s*\{[^}]*\bdomMax\b[^}]*\}\s*from\s*["']motion\/react["']/,
+    "LayoutMotionProvider must not synchronously import domMax on first paint",
+  );
+  assert.doesNotMatch(layoutMotionProvider, /\.\/dom-animation|\.\/motion-features/);
+  assert.match(layoutMotionProvider, /import\(["']\.\/dom-max["']\)/);
   assert.match(layoutMotionProvider, /\.catch\(\(\) => UNAVAILABLE_FEATURES\)/);
   assert.match(layoutMotionProvider, /<LazyMotion\s+features=\{loadFeatures\}\s+strict>/);
-  assert.match(downloadSource, /<LayoutMotionProvider>/);
-  assert.match(changelogSource, /<LayoutMotionProvider>/);
+
+  // Route entrypoints mount a single provider matching their feature needs.
+  const basicMotionRoutes = [
+    ["../src/app/about/page.tsx", "../src/components/about-page.tsx"],
+    ["../src/app/features/page.tsx", "../src/components/features-page.tsx"],
+    ["../src/app/sponsor/page.tsx", "../src/components/sponsor-page.tsx"],
+  ] as const;
+
+  for (const [routePath, componentPath] of basicMotionRoutes) {
+    const routeSource = readFileSync(new URL(routePath, import.meta.url), "utf8");
+    const componentSource = readFileSync(new URL(componentPath, import.meta.url), "utf8");
+    assert.match(
+      componentSource,
+      /from\s+["']motion\/react["']/,
+      `${componentPath} is expected to use motion/react`,
+    );
+    assert.equal(
+      routeSource.match(/<MotionProvider>/g)?.length ?? 0,
+      1,
+      `${routePath} must mount exactly one MotionProvider`,
+    );
+    assert.doesNotMatch(
+      routeSource,
+      /<LayoutMotionProvider>/,
+      `${routePath} must not mount LayoutMotionProvider`,
+    );
+    assert.doesNotMatch(
+      componentSource,
+      /<(?:Layout)?MotionProvider>/,
+      `${componentPath} must not nest a Motion provider`,
+    );
+  }
+
+  const layoutMotionRoutes = [
+    ["../src/app/changelog/page.tsx", "../src/components/changelog-page.tsx"],
+    ["../src/app/download/page.tsx", "../src/components/download-page.tsx"],
+  ] as const;
+
+  for (const [routePath, componentPath] of layoutMotionRoutes) {
+    const routeSource = readFileSync(new URL(routePath, import.meta.url), "utf8");
+    const componentSource = readFileSync(new URL(componentPath, import.meta.url), "utf8");
+    assert.match(
+      componentSource,
+      /from\s+["']motion\/react["']/,
+      `${componentPath} is expected to use motion/react`,
+    );
+    assert.equal(
+      routeSource.match(/<LayoutMotionProvider>/g)?.length ?? 0,
+      1,
+      `${routePath} must mount exactly one LayoutMotionProvider`,
+    );
+    assert.doesNotMatch(
+      routeSource,
+      /<MotionProvider>/,
+      `${routePath} must not nest MotionProvider with LayoutMotionProvider`,
+    );
+    assert.doesNotMatch(
+      componentSource,
+      /<(?:Layout)?MotionProvider>/,
+      `${componentPath} must not mount an inner Motion provider`,
+    );
+  }
+
+  // Static routes must not import motion/react or mount any Motion provider.
+  const staticRoutes = [
+    "../src/app/page.tsx",
+    "../src/app/privacy/page.tsx",
+    "../src/app/terms/page.tsx",
+    "../src/app/roadmap/page.tsx",
+  ] as const;
+
+  for (const routePath of staticRoutes) {
+    const routeSource = readFileSync(new URL(routePath, import.meta.url), "utf8");
+    assert.doesNotMatch(
+      routeSource,
+      /motion\/react|MotionProvider|LayoutMotionProvider/,
+      `${routePath} must stay free of Motion runtime imports and providers`,
+    );
+  }
+
+  assert.doesNotMatch(downloadSource, /<LayoutMotionProvider>/);
+  assert.doesNotMatch(changelogSource, /<LayoutMotionProvider>/);
   assert.doesNotMatch(borderBeamCss, /\binfinite\b/);
   assert.match(borderBeamCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
   assert.match(dialogSource, /motion-reduce:transition-none/);

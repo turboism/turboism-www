@@ -3,6 +3,7 @@ import { unstable_cache } from "next/cache";
 import { compactReleaseHistoryForLocale, loadReleaseHistory } from "@/lib/releases/history.mjs";
 import { resolveRequestLocale } from "@/lib/request-locale";
 import { ChangelogPageView, type ChangelogFilter } from "@/components/changelog-page";
+import { LayoutMotionProvider } from "@/components/motion/layout-motion-provider";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -37,5 +38,9 @@ export default async function ChangelogPage({
   ]);
   const initialChannel = parseChannelFilter(requested);
   const localizedHistory = compactReleaseHistoryForLocale(history, locale);
-  return <ChangelogPageView initialHistory={localizedHistory} initialChannel={initialChannel} />;
+  return (
+    <LayoutMotionProvider>
+      <ChangelogPageView initialHistory={localizedHistory} initialChannel={initialChannel} />
+    </LayoutMotionProvider>
+  );
 }
