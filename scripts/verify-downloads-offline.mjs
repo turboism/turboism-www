@@ -492,9 +492,13 @@ const ready = true;
       "fallback",
     );
     assert.equal(
-      await page.locator('a[href="/docs/ko/use/overview"]').count(),
+      await page.locator("[data-compatibility-link]").getAttribute("href"),
+      "/docs/ko/use/compatibility",
+    );
+    assert.equal(
+      await page.locator('a[href="/docs/ko/beta/use/overview"]').count(),
       1,
-      "Korean UI must link to an existing documentation locale",
+      "Korean Beta UI must link to the localized Beta overview documentation",
     );
     report.checks.push({ test: "legacy-notes-and-fallback", width, passed: true });
 

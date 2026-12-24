@@ -9,6 +9,7 @@ import { TextReveal } from "@/components/motion/text-reveal";
 import { DURATION_BASE_SEC, REVEAL_OFFSET_PX, VIOLET_EASE } from "@/components/motion/tokens";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { docsPath } from "@/data/home-copy";
 import { toHtmlLang, type Language } from "@/lib/i18n";
 import styles from "./about-page.module.css";
 
@@ -62,7 +63,7 @@ const copy: Record<Language, Copy> = {
     wantTitle: "Want a feature that isn't there?",
     want: "If Turboism doesn't do something you need, you can write your own plugin or script with the plugin SDK and template. If you would rather have it built in, you can request a first-party plugin.",
     wantLinks: [
-      ["Plugin development docs", "/docs"],
+      ["Plugin development docs", "build-a-plugin/overview"],
       [
         "Request a plugin",
         "https://github.com/turboism/turboism-plugin-directory/issues/new?template=plugin-request.md",
@@ -102,7 +103,7 @@ const copy: Record<Language, Copy> = {
     wantTitle: "有想要的功能？",
     want: "如果 Turboism 还没有你需要的功能，你可以用插件 SDK 与模板自己编写插件或脚本；如果希望官方内置，也可以请求第一方插件。",
     wantLinks: [
-      ["插件开发文档", "/docs"],
+      ["插件开发文档", "build-a-plugin/overview"],
       [
         "请求插件",
         "https://github.com/turboism/turboism-plugin-directory/issues/new?template=plugin-request.md",
@@ -150,7 +151,7 @@ const copy: Record<Language, Copy> = {
     wantTitle: "欲しい機能がない？",
     want: "Turboism にほしい機能がない場合は、プラグイン SDK とテンプレートを使って、自分でプラグインやスクリプトを作れます。標準で入れてほしい場合は、公式プラグインをリクエストすることもできます。",
     wantLinks: [
-      ["プラグイン開発ドキュメント", "/docs"],
+      ["プラグイン開発ドキュメント", "build-a-plugin/overview"],
       [
         "プラグインをリクエスト",
         "https://github.com/turboism/turboism-plugin-directory/issues/new?template=plugin-request.md",
@@ -194,7 +195,7 @@ const copy: Record<Language, Copy> = {
     wantTitle: "원하는 기능이 없나요?",
     want: "필요한 기능이 Turboism에 없다면 플러그인 SDK와 템플릿으로 직접 플러그인이나 스크립트를 만들 수 있습니다. 기본 기능으로 넣고 싶다면 퍼스트파티 플러그인을 요청할 수도 있습니다.",
     wantLinks: [
-      ["플러그인 개발 문서", "/docs"],
+      ["플러그인 개발 문서", "build-a-plugin/overview"],
       [
         "플러그인 요청",
         "https://github.com/turboism/turboism-plugin-directory/issues/new?template=plugin-request.md",
@@ -271,14 +272,14 @@ export function AboutPage() {
             <h2>{text.doTitle}</h2>
             <p>{text.doBody}</p>
             <ul className={styles.list}>
-              {text.parts.map(([name, href, desc]) => (
-                <li key={href}>
-                  <a href={href.startsWith("http") ? href : `https://turboism.dev${href}`}>
-                    {name}
-                  </a>{" "}
-                  — {desc}
-                </li>
-              ))}
+              {text.parts.map(([name, href, desc]) => {
+                const resolvedHref = href === "/docs" ? docsPath(lang) : href;
+                return (
+                  <li key={href}>
+                    <a href={resolvedHref}>{name}</a> — {desc}
+                  </li>
+                );
+              })}
             </ul>
           </section>
         </Reveal>
@@ -287,13 +288,14 @@ export function AboutPage() {
             <h2>{text.wantTitle}</h2>
             <p>{text.want}</p>
             <ul className={styles.list}>
-              {text.wantLinks.map(([name, href]) => (
-                <li key={href}>
-                  <a href={href.startsWith("http") ? href : `https://turboism.dev${href}`}>
-                    {name}
-                  </a>
-                </li>
-              ))}
+              {text.wantLinks.map(([name, href]) => {
+                const resolvedHref = href.startsWith("http") ? href : docsPath(lang, href);
+                return (
+                  <li key={href}>
+                    <a href={resolvedHref}>{name}</a>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         </Reveal>
@@ -327,7 +329,7 @@ export function AboutPage() {
             {text.download}
             <span aria-hidden="true">↓</span>
           </Link>
-          <a href="https://turboism.dev/docs">
+          <a href={docsPath(lang)}>
             {text.docs}
             <span aria-hidden="true">→</span>
           </a>

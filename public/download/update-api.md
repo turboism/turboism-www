@@ -13,7 +13,7 @@ Successful JSON responses support ETag/If-None-Match, HTTP 304, HEAD, and public
 
 ## Responses
 
-HTTP 200 with `status: ready` contains `release.version`, `release.channel`, `release.buildNumber`, `release.sourceRevision`, `release.publishedAt`, exact release notes, and exactly two binary assets: `TurboismInstaller-<version>.exe` and `turboism-<version>.zip`. Both include the bundled first-party plugins and offline GraalJS. Retired Full/Thin, Lite and Java-installer formats are not supported. Each asset includes `size`, `sha256`, `kind`, `sources` and a matching checksum sidecar.
+HTTP 200 with `status: ready` contains `release.version`, `release.channel`, `release.buildNumber`, `release.sourceRevision`, `release.publishedAt`, exact release notes, and exactly two binary assets: `TurboismInstaller-<version>.exe` and `turboism-<version>.zip`. Both include the bundled first-party plugins; `0.70.16` Stable packages bundle offline GraalJS, while `0.70.17+` Beta and nightly packages replace GraalJS with out-of-process Python SDK runtime support. Retired Full/Thin, Lite and Java-installer formats are not supported. Each asset includes `size`, `sha256`, `kind`, `sources` and a matching checksum sidecar.
 
 `buildNumber: null` explicitly means historical build identity is unknown. Never derive it from Release IDs, timestamps, synchronization order or the legacy site's numbering.
 

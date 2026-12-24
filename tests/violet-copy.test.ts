@@ -182,3 +182,21 @@ test("Direction B long-page sections have complete en/zh/ja/ko localization pari
   assert.match(homeSectionCopy.ja.highlights.heading, /[\u3040-\u30ff\u4e00-\u9fff]/);
   assert.match(homeSectionCopy.ko.highlights.heading, /[가-힣]/);
 });
+
+test("homepage platform labels state Windows x64 and link MCP docs deeply", () => {
+  for (const locale of ["en", "zh", "ja", "ko"] as const) {
+    const sections = homeSectionCopy[locale];
+    assert.match(
+      sections.closing.platformValue,
+      /Windows x64/,
+      `${locale} closing.platformValue must specify Windows x64`,
+    );
+    assert.doesNotMatch(
+      sections.closing.platformValue,
+      /^Windows\s*[&/]\s*macOS$/,
+      `${locale} closing.platformValue must not claim unqualified macOS support`,
+    );
+    assert.equal(docsPath(locale, "build-a-plugin/mcp"), `/docs/${locale}/build-a-plugin/mcp`);
+  }
+  assert.match(source, /docsPath\(lang,\s*['"]build-a-plugin\/mcp['"]\)/);
+});

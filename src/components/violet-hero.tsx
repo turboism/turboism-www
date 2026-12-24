@@ -300,7 +300,7 @@ export function VioletHero({ lang }: { lang: BrandLocale }) {
                 </pre>
               </div>
               <div className="vh-link-row">
-                <a className="vh-text-link" href={docsHref}>
+                <a className="vh-text-link" href={docsPath(lang, 'build-a-plugin/mcp')}>
                   {sections.ecosystem.mcpDocsLink}
                   <span aria-hidden="true">→</span>
                 </a>

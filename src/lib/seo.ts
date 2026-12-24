@@ -118,7 +118,7 @@ export function buildSiteJsonLd() {
         name: SITE_NAME,
         description: DEFAULT_DESCRIPTION,
         applicationCategory: "DeveloperApplication",
-        operatingSystem: "Windows, macOS",
+        operatingSystem: "Windows",
         url: SITE_URL,
         downloadUrl: `${SITE_URL}/download`,
         publisher: { "@id": `${SITE_URL}/#organization` },
