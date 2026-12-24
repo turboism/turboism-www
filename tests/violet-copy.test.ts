@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
-import { capabilities } from "../src/components/violet-hero";
+import { capabilities } from "../src/data/capabilities";
 import { docsPath, homeSectionCopy } from "../src/data/home-copy";
 
 // Inspect the literal localization data without mocking or booting Next.js.
