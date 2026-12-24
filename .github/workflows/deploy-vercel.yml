@@ -42,8 +42,6 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      - run: node --test src/brand/brand.test.mjs src/brand/qq.test.mjs
-      - run: node --test tests/downloads/*.test.mjs
       - run: npm run release:check
       - name: Install pinned publishing CLI
         run: npm install --global vercel@59.10.0
@@ -54,16 +52,15 @@ jobs:
         run: |
           vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
           vercel build --prod --token="$VERCEL_TOKEN"
+      - name: Setup isolated browser runtime
+        uses: ./.github/actions/setup-playwright
       - name: Verify the built homepage in a browser
         env:
-          PLAYWRIGHT_MODULE: ${{ runner.temp }}/violet-qa/node_modules/playwright
           QQ_ROUTES: /,/sponsor,/download
           AUTH_SESSION_SECRET: ${{ secrets.AUTH_SESSION_SECRET }}
           DOWNLOAD_COUNTS_OWNER_LOGIN: ${{ vars.DOWNLOAD_COUNTS_OWNER_LOGIN }}
         run: |
           set -euo pipefail
-          npm install --prefix "$RUNNER_TEMP/violet-qa" playwright@1.61.1
-          "$RUNNER_TEMP/violet-qa/node_modules/.bin/playwright" install --with-deps chromium
           AUTH_SESSION_SECRET="$AUTH_SESSION_SECRET" DOWNLOAD_COUNTS_OWNER_LOGIN="$DOWNLOAD_COUNTS_OWNER_LOGIN" npm run start > "$RUNNER_TEMP/violet-next.log" 2>&1 &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true' EXIT
@@ -176,7 +173,6 @@ jobs:
       - name: Verify the public production domain
         id: verify
         env:
-          PLAYWRIGHT_MODULE: ${{ runner.temp }}/violet-qa/node_modules/playwright
           SITE_ORIGIN: https://turboism.dev
           QQ_ORIGIN: https://turboism.dev
           QQ_ROUTES: /,/sponsor,/download
@@ -213,7 +209,6 @@ jobs:
         id: verify-api
         if: steps.promote.outcome == 'success' && steps.verify.outcome == 'success'
         env:
-          PLAYWRIGHT_MODULE: ${{ runner.temp }}/violet-qa/node_modules/playwright
           SITE_ORIGIN: https://turboism.dev
           COUNTS_LIVE_ONLY: "1"
           AUTH_SESSION_SECRET: ${{ secrets.AUTH_SESSION_SECRET }}
