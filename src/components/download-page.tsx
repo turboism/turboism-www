@@ -193,6 +193,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
   const guide = channel === 'beta' ? `/docs/${lang}/beta/use/overview` : `/docs/${lang}/use/overview`;
   const archiveHeadingId = useId();
   const archiveBodyId = useId();
+  const notesBodyId = useId();
   const previousReleases = filterPreviousReleases(initialHistory.releases, channel, release?.version ?? null).slice(0, 10);
   const dateFormatter = new Intl.DateTimeFormat(toHtmlLang(lang), { dateStyle: 'medium', timeZone: 'UTC' });
 
@@ -224,7 +225,11 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
           <div className={styles.metaRow} data-switch-dir={switchDirection ?? undefined}>
             <div className={styles.releaseMeta}>
               <strong>{text.version} {release.version}</strong>
-              {release.buildNumber !== null && <span>Build {release.buildNumber}</span>}
+              {release.buildNumber !== null && (
+                <span>
+                  {text.build} {release.buildNumber}
+                </span>
+              )}
               <span>{new Intl.DateTimeFormat(toHtmlLang(lang), {dateStyle: 'medium', timeZone: 'UTC'}).format(new Date(release.publishedAt))} UTC</span>
               <a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">
                 {text.revision} <code>{release.sourceRevision.slice(0, 8)}</code> ↗
@@ -308,7 +313,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
                   </div>
                 )}
               </div>
-              <div ref={notesContentRef} className={styles.notesBody}>
+              <div id={notesBodyId} ref={notesContentRef} className={styles.notesBody}>
                 {notes?.fallback && (
                   <p data-notes-fallback>{lang==='zh'?'此版本暂无中文说明，显示英文原文':lang==='ko'?'이 버전의 한국어 변경 사항이 아직 없어 영어 원문을 표시합니다.':'このバージョンの日本語訳は未提供のため、英語の原文を表示しています'}</p>
                 )}
@@ -319,33 +324,33 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
                 )}
               </div>
 
-              {isTooLong && !isExpanded && (
-                <div className={styles.notesFade}>
-                  <button
-                    type="button"
-                    className={styles.notesToggleButton}
-                    onClick={() => setIsExpanded(true)}
-                    aria-expanded="false"
-                  >
-                    <span>{text.expandNotes}</span>
-                    <span aria-hidden="true" className={styles.toggleArrow}>↓</span>
-                  </button>
-                </div>
-              )}
-
-              {isTooLong && isExpanded && (
-                <div className={styles.notesCollapseRow}>
+              {isTooLong && (
+                <div className={isExpanded ? styles.notesCollapseRow : styles.notesFade}>
                   <button
                     type="button"
                     className={styles.notesToggleButton}
                     onClick={() => {
-                      setIsExpanded(false);
-                      notesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                      if (isExpanded) {
+                        setIsExpanded(false);
+                        const prefersReducedMotion =
+                          typeof window !== 'undefined' &&
+                          typeof window.matchMedia === 'function' &&
+                          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                        notesRef.current?.scrollIntoView({
+                          behavior: prefersReducedMotion ? 'auto' : 'smooth',
+                          block: 'nearest',
+                        });
+                      } else {
+                        setIsExpanded(true);
+                      }
                     }}
-                    aria-expanded="true"
+                    aria-expanded={isExpanded}
+                    aria-controls={notesBodyId}
                   >
-                    <span>{text.collapseNotes}</span>
-                    <span aria-hidden="true" className={styles.toggleArrow}>↑</span>
+                    <span>{isExpanded ? text.collapseNotes : text.expandNotes}</span>
+                    <span aria-hidden="true" className={styles.toggleArrow}>
+                      {isExpanded ? '↑' : '↓'}
+                    </span>
                   </button>
                 </div>
               )}

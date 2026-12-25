@@ -7,7 +7,10 @@ import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { validateUpdateDocument } from "../src/lib/releases/client.mjs";
-import { selectReleaseNotes } from "../src/lib/releases/release-details.mjs";
+import {
+  selectReleaseCompatibility,
+  selectReleaseNotes,
+} from "../src/lib/releases/release-details.mjs";
 
 let playwrightModule = process.env.PLAYWRIGHT_MODULE || "playwright";
 try {
@@ -277,7 +280,7 @@ try {
         );
         assert.equal(
           await page.locator("[data-compatibility-link]").getAttribute("href"),
-          stable.release.compatibility?.matrixUrl ?? "https://turboism.dev/docs/use/compatibility",
+          selectReleaseCompatibility(stable.release, locale).matrixUrl,
         );
       }
       assert.equal(

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
-import { capabilities } from "../src/components/violet-hero";
+import { capabilities } from "../src/data/capabilities";
 import { docsPath, homeSectionCopy } from "../src/data/home-copy";
 
 // Inspect the literal localization data without mocking or booting Next.js.
@@ -149,6 +149,18 @@ test("headline drops the terminal full stop in every locale", () => {
   assert.equal(copy.ko.title.join(""), "창작에 집중");
   for (const locale of ["en", "zh", "ja", "ko"] as const)
     assert.doesNotMatch(copy[locale].title.join(""), /[.。]$/);
+});
+
+test("hero eyebrow is localized across all four locales without hardcoded English leakage", () => {
+  assert.equal(copy.en.eyebrow, "LESS ROUTINE, MORE CREATION");
+  assert.match(copy.zh.eyebrow, /[\u4e00-\u9fff]/);
+  assert.match(copy.ja.eyebrow, /[\u3040-\u30ff\u4e00-\u9fff]/);
+  assert.match(copy.ko.eyebrow, /[가-힣]/);
+  for (const locale of ["zh", "ja", "ko"] as const) {
+    assert.notEqual(copy[locale].eyebrow, copy.en.eyebrow);
+  }
+  assert.match(source, /<p className="vh-eyebrow">\{text\.eyebrow\}<\/p>/);
+  assert.doesNotMatch(source, /<p className="vh-eyebrow">LESS ROUTINE, MORE CREATION<\/p>/);
 });
 
 test("hero compatibility line states the supported Cubism Editor range and links to the locale-preserving compatibility page", () => {

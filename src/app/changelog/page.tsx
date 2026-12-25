@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { unstable_cache } from "next/cache";
-import { compactReleaseHistoryForLocale, loadReleaseHistory } from "@/lib/releases/history.mjs";
+import { compactReleaseHistoryForLocale } from "@/lib/releases/history.mjs";
+import { getSharedReleaseHistory } from "@/lib/releases/cached-history";
 import { resolveRequestLocale } from "@/lib/request-locale";
 import { ChangelogPageView, type ChangelogFilter } from "@/components/changelog-page";
 import { LayoutMotionProvider } from "@/components/motion/layout-motion-provider";
@@ -12,12 +12,6 @@ export const metadata: Metadata = buildPageMetadata({
     "Live release history and localized release notes for Turboism Stable, Beta, and Nightly builds.",
   path: "/changelog",
 });
-
-const getCachedChangelogHistory = unstable_cache(
-  async () => loadReleaseHistory(),
-  ["turboism-changelog-history-v1"],
-  { revalidate: 60 },
-);
 
 function parseChannelFilter(value?: string): ChangelogFilter {
   if (value === "stable" || value === "beta" || value === "nightly") {
@@ -34,13 +28,17 @@ export default async function ChangelogPage({
   const [{ channel: requested }, locale, history] = await Promise.all([
     searchParams,
     resolveRequestLocale(),
-    getCachedChangelogHistory(),
+    getSharedReleaseHistory(),
   ]);
   const initialChannel = parseChannelFilter(requested);
   const localizedHistory = compactReleaseHistoryForLocale(history, locale);
   return (
     <LayoutMotionProvider>
-      <ChangelogPageView initialHistory={localizedHistory} initialChannel={initialChannel} />
+      <ChangelogPageView
+        initialHistory={localizedHistory}
+        initialChannel={initialChannel}
+        initialHistoryLocale={locale}
+      />
     </LayoutMotionProvider>
   );
 }

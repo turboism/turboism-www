@@ -36,6 +36,22 @@ export function selectReleaseNotes(release, language) {
     fallback: !available && language !== "en",
   };
 }
+export function selectReleaseNotesForLoadedLocale(release, language, loadedLanguage) {
+  const direct = selectReleaseNotes(release, language);
+  if (direct.text) return direct;
+  if (loadedLanguage && loadedLanguage !== language) {
+    const loaded = selectReleaseNotes(release, loadedLanguage);
+    if (loaded.text) return loaded;
+  }
+  const locales = release.notesByLanguage;
+  if (locales && typeof locales === "object") {
+    for (const candidate of Object.keys(locales)) {
+      const candidateNotes = selectReleaseNotes(release, candidate);
+      if (candidateNotes.text) return candidateNotes;
+    }
+  }
+  return direct;
+}
 export function countForAsset(counts, asset) {
   return (
     counts?.assets?.find(
@@ -70,11 +86,23 @@ export function formatCompatibilityLine(compatibility, language = "en") {
   if (language === "ko") return `Cubism Editor ${ranges} 지원 · ${platforms}`;
   return `Supports Cubism Editor ${ranges} · ${platforms}`;
 }
+function resolveCompatibilityUrl(matrixUrl, language) {
+  if (
+    !matrixUrl ||
+    matrixUrl === DEFAULT_COMPATIBILITY_URL ||
+    matrixUrl === `${DEFAULT_COMPATIBILITY_URL}/` ||
+    matrixUrl === "/docs/use/compatibility" ||
+    matrixUrl === "/docs/use/compatibility/"
+  ) {
+    return defaultCompatibilityUrl(language);
+  }
+  return matrixUrl;
+}
 export function selectReleaseCompatibility(release, language = "en") {
   const compatibility = release?.compatibility ?? null;
   return {
     summary: formatCompatibilityLine(compatibility, language),
-    matrixUrl: compatibility?.matrixUrl ?? defaultCompatibilityUrl(language),
+    matrixUrl: resolveCompatibilityUrl(compatibility?.matrixUrl, language),
     hasDetails: Boolean(compatibility),
   };
 }
