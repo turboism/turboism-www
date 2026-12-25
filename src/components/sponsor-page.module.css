@@ -1,34 +1,15 @@
-:global(html:has(.tb-sponsor-page)),
-:global(body:has(.tb-sponsor-page)) {
-  height: 100%;
-  overflow: hidden;
-  overscroll-behavior: none;
-}
-
-.site {
-  height: calc(100dvh - var(--tb-announcement-height, 0px));
-  min-height: 0;
-  max-height: calc(100dvh - var(--tb-announcement-height, 0px));
-  overflow: clip;
-  display: flex;
-  flex-direction: column;
-  background: var(--tb-paper);
-  box-sizing: border-box;
-}
-
 .main {
-  flex: 1;
-  min-height: 0;
-  display: flex;
   align-items: center;
   justify-content: center;
-  padding: calc(var(--tb-header-height) + clamp(12px, 2vh, 28px)) 32px clamp(12px, 2vh, 28px);
+  padding-inline: 32px;
+  padding-bottom: clamp(12px, 2vh, 28px);
   color: var(--tb-ink);
   box-sizing: border-box;
 }
 
 .stage {
   width: min(1040px, 100%);
+  padding-top: clamp(12px, 2vh, 28px);
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: clamp(28px, 4.5vw, 72px);
@@ -69,7 +50,7 @@
 }
 
 .hero em::before {
-  content: '';
+  content: "";
   position: absolute;
   z-index: -1;
   left: -0.02em;
@@ -85,6 +66,17 @@
   font-style: italic;
 }
 
+@keyframes sponsorBodyIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .body {
   font-size: clamp(13px, 1.3vw, 15px);
   line-height: 1.75;
@@ -92,6 +84,7 @@
   margin: 0;
   max-width: 440px;
   text-wrap: balance;
+  animation: sponsorBodyIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.14s 1 both;
 }
 
 .more {
@@ -117,6 +110,8 @@
 }
 
 .starButton {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -133,7 +128,10 @@
   font-weight: 500;
   text-decoration: none !important;
   box-sizing: border-box;
-  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .starButton:hover {
@@ -157,30 +155,16 @@
   gap: 16px;
 }
 
-@keyframes sponsorSettle {
-  0% {
-    transform: translateY(6px);
-    opacity: 0.92;
-  }
-  100% {
-    transform: translateY(0px);
-    opacity: 1;
-  }
-}
-
 .platformItem {
   perspective: 1000px;
-  animation: sponsorSettle 0.6s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--float-index, 0) * 0.12s) 1 both;
-  filter:
-    drop-shadow(0 1px 2px rgba(48, 41, 75, 0.1))
+  filter: drop-shadow(0 1px 2px rgba(48, 41, 75, 0.1))
     drop-shadow(0 10px 18px rgba(48, 41, 75, 0.12));
   transition: filter 0.24s ease;
 }
 
 .platformItem:hover,
 .platformItem:focus-within {
-  filter:
-    drop-shadow(0 3px 6px rgba(106, 90, 205, 0.16))
+  filter: drop-shadow(0 3px 6px rgba(106, 90, 205, 0.16))
     drop-shadow(0 18px 28px rgba(48, 41, 75, 0.18));
 }
 
@@ -191,7 +175,7 @@
   --my: 50%;
   --stub-width: 88px;
   --notch-r: 7px;
-  --art-image: url('/sponsor/ticket-art.webp');
+  --art-image: url("/sponsor/ticket-art.webp");
   --art-pos: center center;
   --art-size: cover;
   --edge-color: #d8ba98;
@@ -212,15 +196,27 @@
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='10' viewBox='0 0 6 10'%3E%3Cpolygon points='6,0 0,5 6,10' fill='%23000'/%3E%3C/svg%3E"),
     linear-gradient(#000, #000),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='10' viewBox='0 0 6 10'%3E%3Cpolygon points='0,0 6,5 0,10' fill='%23000'/%3E%3C/svg%3E");
-  -webkit-mask-position: left top, center top, right top;
-  -webkit-mask-size: 6px 10px, calc(100% - 11px) 100%, 6px 10px;
+  -webkit-mask-position:
+    left top,
+    center top,
+    right top;
+  -webkit-mask-size:
+    6px 10px,
+    calc(100% - 11px) 100%,
+    6px 10px;
   -webkit-mask-repeat: repeat-y, no-repeat, repeat-y;
   mask-image:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='10' viewBox='0 0 6 10'%3E%3Cpolygon points='6,0 0,5 6,10' fill='%23000'/%3E%3C/svg%3E"),
     linear-gradient(#000, #000),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='10' viewBox='0 0 6 10'%3E%3Cpolygon points='0,0 6,5 0,10' fill='%23000'/%3E%3C/svg%3E");
-  mask-position: left top, center top, right top;
-  mask-size: 6px 10px, calc(100% - 11px) 100%, 6px 10px;
+  mask-position:
+    left top,
+    center top,
+    right top;
+  mask-size:
+    6px 10px,
+    calc(100% - 11px) 100%,
+    6px 10px;
   mask-repeat: repeat-y, no-repeat, repeat-y;
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
@@ -243,18 +239,34 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     inset 0 -1px 0 rgba(106, 90, 205, 0.12);
   -webkit-mask-image:
-    radial-gradient(circle var(--notch-r) at var(--stub-width) 0, transparent var(--notch-r), #000 calc(var(--notch-r) + 0.5px)),
-    radial-gradient(circle var(--notch-r) at var(--stub-width) 100%, transparent var(--notch-r), #000 calc(var(--notch-r) + 0.5px));
+    radial-gradient(
+      circle var(--notch-r) at var(--stub-width) 0,
+      transparent var(--notch-r),
+      #000 calc(var(--notch-r) + 0.5px)
+    ),
+    radial-gradient(
+      circle var(--notch-r) at var(--stub-width) 100%,
+      transparent var(--notch-r),
+      #000 calc(var(--notch-r) + 0.5px)
+    );
   -webkit-mask-composite: source-in;
   mask-image:
-    radial-gradient(circle var(--notch-r) at var(--stub-width) 0, transparent var(--notch-r), #000 calc(var(--notch-r) + 0.5px)),
-    radial-gradient(circle var(--notch-r) at var(--stub-width) 100%, transparent var(--notch-r), #000 calc(var(--notch-r) + 0.5px));
+    radial-gradient(
+      circle var(--notch-r) at var(--stub-width) 0,
+      transparent var(--notch-r),
+      #000 calc(var(--notch-r) + 0.5px)
+    ),
+    radial-gradient(
+      circle var(--notch-r) at var(--stub-width) 100%,
+      transparent var(--notch-r),
+      #000 calc(var(--notch-r) + 0.5px)
+    );
   mask-composite: intersect;
   transition: border-color 0.22s ease;
 }
 
-.card[data-platform='afdian'] {
-  --art-image: url('/sponsor/ticket-art.webp');
+.card[data-platform="afdian"] {
+  --art-image: url("/sponsor/ticket-art.webp");
   --art-pos: center center;
   --art-size: cover;
   --edge-color: #d8ba98;
@@ -262,15 +274,15 @@
   --edition-accent: #6a5acd;
 }
 
-.card[data-platform='kofi'] {
-  --art-image: url('/sponsor/ticket-art-kofi.webp');
+.card[data-platform="kofi"] {
+  --art-image: url("/sponsor/ticket-art-kofi.webp");
   --edge-color: #2c3748;
   --foil-tint: rgba(232, 186, 92, 0.28);
   --edition-accent: #d4883a;
 }
 
-.card[data-platform='unifans'] {
-  --art-image: url('/sponsor/ticket-art-unifans.webp');
+.card[data-platform="unifans"] {
+  --art-image: url("/sponsor/ticket-art-unifans.webp");
   --edge-color: #9ba3af;
   --foil-tint: rgba(110, 148, 224, 0.26);
   --edition-accent: #526fd4;
@@ -379,11 +391,7 @@
       rgba(252, 251, 247, 0.18) 76%,
       rgba(252, 251, 247, 0.04) 100%
     ),
-    radial-gradient(
-      120% 100% at 0% 50%,
-      rgba(241, 238, 249, 0.42) 0%,
-      transparent 62%
-    );
+    radial-gradient(120% 100% at 0% 50%, rgba(241, 238, 249, 0.42) 0%, transparent 62%);
   transition: opacity 0.28s ease;
 }
 
@@ -417,9 +425,15 @@
       rgba(146, 130, 238, 0.32) 86%,
       var(--foil-tint) 100%
     );
-  background-size: 100% 100%, 240% 240%;
-  background-position: 0 0, var(--mx) var(--my);
-  transition: opacity 0.26s ease, background-position 0.12s linear;
+  background-size:
+    100% 100%,
+    240% 240%;
+  background-position:
+    0 0,
+    var(--mx) var(--my);
+  transition:
+    opacity 0.26s ease,
+    background-position 0.12s linear;
 }
 
 .card:hover .cardHolo {
@@ -473,9 +487,15 @@
       rgba(106, 90, 205, 0.14) 64%,
       transparent 82%
     );
-  background-size: 220% 220%, 100% 100%;
-  background-position: var(--mx) var(--my), 0 0;
-  transition: opacity 0.24s ease, background-position 0.14s linear;
+  background-size:
+    220% 220%,
+    100% 100%;
+  background-position:
+    var(--mx) var(--my),
+    0 0;
+  transition:
+    opacity 0.24s ease,
+    background-position 0.14s linear;
 }
 
 .card:hover .cardSheen {
@@ -559,11 +579,7 @@
   gap: 5px;
   padding: 12px 8px 12px 14px;
   box-sizing: border-box;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.56) 0%,
-    rgba(241, 238, 249, 0.44) 100%
-  );
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(241, 238, 249, 0.44) 100%);
   transform: translateZ(10px);
 }
 
@@ -578,7 +594,9 @@
   background-clip: text;
   color: transparent;
   user-select: none;
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.24s ease;
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.24s ease;
 }
 
 .card:hover .cardIndex {
@@ -625,19 +643,21 @@
   margin: calc(var(--notch-r) + 3px) 0;
   background:
     repeating-linear-gradient(
-      180deg,
-      rgba(106, 90, 205, 0.38) 0px,
-      rgba(106, 90, 205, 0.38) 4px,
-      transparent 4px,
-      transparent 7px
-    ) left / 1px 100% no-repeat,
+        180deg,
+        rgba(106, 90, 205, 0.38) 0px,
+        rgba(106, 90, 205, 0.38) 4px,
+        transparent 4px,
+        transparent 7px
+      )
+      left / 1px 100% no-repeat,
     repeating-linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.8) 0px,
-      rgba(255, 255, 255, 0.8) 4px,
-      transparent 4px,
-      transparent 7px
-    ) right / 1px 100% no-repeat;
+        180deg,
+        rgba(255, 255, 255, 0.8) 0px,
+        rgba(255, 255, 255, 0.8) 4px,
+        transparent 4px,
+        transparent 7px
+      )
+      right / 1px 100% no-repeat;
   transition: opacity 0.22s ease;
 }
 
@@ -673,7 +693,9 @@
   pointer-events: none;
   user-select: none;
   white-space: nowrap;
-  transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    opacity 0.28s ease,
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .card:hover .cardWatermark {
@@ -711,7 +733,9 @@
     transparent 4px
   );
   opacity: 0.85;
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease;
 }
 
 .card:hover .cardSlashMark {
@@ -727,7 +751,9 @@
   color: var(--tb-ink);
   line-height: 1.15;
   text-shadow: 0 1px 12px rgba(252, 251, 247, 0.95);
-  transition: color 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    color 0.22s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .card:hover .cardTitle {
@@ -744,18 +770,18 @@
   text-shadow: 0 1px 8px rgba(252, 251, 247, 0.96);
 }
 
-.site :global(.tb-footer) {
-  flex-shrink: 0;
-  margin-top: auto;
+:global(.tb-sponsor-page .tb-footer) {
   padding: clamp(10px, 1.8vh, 18px) 32px;
 }
 
 @media (max-width: 860px) {
   .main {
-    padding: calc(var(--tb-header-height) + clamp(8px, 1.4vh, 16px)) 20px clamp(8px, 1.4vh, 16px);
+    padding-inline: 20px;
+    padding-bottom: clamp(8px, 1.4vh, 16px);
   }
 
   .stage {
+    padding-top: clamp(8px, 1.4vh, 16px);
     grid-template-columns: 1fr;
     gap: clamp(14px, 2.2vh, 22px);
     max-width: 520px;
@@ -797,7 +823,16 @@
 
 @media (max-width: 700px) {
   .main {
-    padding: calc(var(--tb-header-height) + clamp(6px, 1.2vh, 12px)) 16px clamp(6px, 1.2vh, 12px);
+    padding-inline: 16px;
+    padding-bottom: clamp(6px, 1.2vh, 12px);
+  }
+
+  .stage {
+    padding-top: clamp(6px, 1.2vh, 12px);
+  }
+
+  :global(.tb-sponsor-page .tb-footer) {
+    padding: 17px 20px;
   }
 
   .hero h1 {
@@ -934,22 +969,17 @@
 }
 
 @media (max-height: 540px) {
-  :root:has(.tb-sponsor-page) {
-    --tb-header-height: 56px;
-  }
-
   .hero h1 {
     font-size: 26px;
-  }
-
-  .cardHint,
-  .more p {
-    display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .platformItem {
+    animation: none;
+  }
+
+  .body {
     animation: none;
   }
 

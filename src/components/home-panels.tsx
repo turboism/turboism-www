@@ -1,31 +1,32 @@
-'use client';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import Link from 'next/link';
-import type { KeyboardEvent } from 'react';
-import type { BrandLocale } from '@/brand/shell';
-import { AcpDemo } from './acp-demo';
-import { highlightCode } from './code-highlight';
-import { optimizedShare, PERF_AXIS_MAX, PERF_AXIS_TICKS } from './perf-chart';
-import { panelsCopy, type PanelsTabKey } from './home-panels-copy';
+"use client";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import type { KeyboardEvent } from "react";
+import type { BrandLocale } from "@/brand/shell";
+import { AcpDemo } from "./acp-demo";
+import { highlightCode } from "./code-highlight";
+import { optimizedShare, PERF_AXIS_MAX, PERF_AXIS_TICKS } from "./perf-chart";
+import type { PanelsCopy, PanelsTabKey } from "./home-panels-copy";
+import type { AcpCopy } from "./acp-demo-copy";
 
-const TABS: PanelsTabKey[] = ['acp', 'perf', 'features', 'sdk'];
+const TABS: PanelsTabKey[] = ["acp", "perf", "features", "sdk"];
 
 /** Dwell time per tab; the CSS underline uses the same duration through --vh-tab-rotate. */
 const ROTATE_MS = 6000;
 
 function subscribeMotion(onChange: () => void) {
-  const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-  query.addEventListener('change', onChange);
-  return () => query.removeEventListener('change', onChange);
+  const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
 }
 
 function readMotion() {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 function subscribeVisibility(onChange: () => void) {
-  document.addEventListener('visibilitychange', onChange);
-  return () => document.removeEventListener('visibilitychange', onChange);
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
 }
 
 function readHidden() {
@@ -38,11 +39,10 @@ function readFalse() {
 
 /** The play/pause control must not count as reading: pressing it has to resume the rotation. */
 function onRotateControl(target: EventTarget | null) {
-  return target instanceof Element && Boolean(target.closest('.vh-acp-rotate'));
+  return target instanceof Element && Boolean(target.closest(".vh-acp-rotate"));
 }
 
-function PerfPanel({ lang }: { lang: BrandLocale }) {
-  const copy = panelsCopy[lang].perf;
+function PerfPanel({ copy }: { copy: PanelsCopy["perf"] }) {
   const columns = `repeat(${copy.rows.length}, minmax(0, 172px))`;
   return (
     <div className="vh-panel-frame">
@@ -51,8 +51,14 @@ function PerfPanel({ lang }: { lang: BrandLocale }) {
           <h3>{copy.title}</h3>
           <span className="vh-panel-chip">{copy.demo}</span>
           <span className="vh-perf-legend">
-            <span><i className="vh-perf-swatch" />{copy.columns.before}</span>
-            <span><i className="vh-perf-swatch vh-perf-swatch-after" />{copy.columns.after}</span>
+            <span>
+              <i className="vh-perf-swatch" />
+              {copy.columns.before}
+            </span>
+            <span>
+              <i className="vh-perf-swatch vh-perf-swatch-after" />
+              {copy.columns.after}
+            </span>
           </span>
         </header>
         <p className="vh-panel-sub">{copy.scope}</p>
@@ -60,7 +66,9 @@ function PerfPanel({ lang }: { lang: BrandLocale }) {
           <figcaption className="vh-sr-only">{`${copy.title} — ${copy.scope}`}</figcaption>
           <div className="vh-perf-yaxis" aria-hidden="true">
             {PERF_AXIS_TICKS.map((tick) => (
-              <span key={tick} style={{ bottom: `${(tick / PERF_AXIS_MAX) * 100}%` }}>{tick}%</span>
+              <span key={tick} style={{ bottom: `${(tick / PERF_AXIS_MAX) * 100}%` }}>
+                {tick}%
+              </span>
             ))}
           </div>
           <div className="vh-perf-plot" aria-hidden="true">
@@ -68,24 +76,34 @@ function PerfPanel({ lang }: { lang: BrandLocale }) {
               <span
                 className="vh-perf-gridline"
                 key={tick}
-                data-base={tick === PERF_AXIS_MAX ? 'true' : undefined}
+                data-base={tick === PERF_AXIS_MAX ? "true" : undefined}
                 style={{ bottom: `${(tick / PERF_AXIS_MAX) * 100}%` }}
               />
             ))}
-            <div className="vh-perf-groups" style={{ gridTemplateColumns: columns, justifyContent: 'center' }}>
+            <div
+              className="vh-perf-groups"
+              style={{ gridTemplateColumns: columns, justifyContent: "center" }}
+            >
               {copy.rows.map((row) => (
                 <div className="vh-perf-group" key={row.label}>
                   <span className="vh-perf-bar vh-perf-bar-before">
                     <i className="vh-perf-bar-value vh-perf-bar-value-before">{row.before}</i>
                   </span>
-                  <span className="vh-perf-bar vh-perf-bar-after" style={{ height: `${optimizedShare(row.before, row.after)}%` }}>
+                  <span
+                    className="vh-perf-bar vh-perf-bar-after"
+                    style={{ height: `${optimizedShare(row.before, row.after)}%` }}
+                  >
                     <i className="vh-perf-bar-value">{row.after}</i>
                   </span>
                 </div>
               ))}
             </div>
           </div>
-          <div className="vh-perf-xaxis" aria-hidden="true" style={{ gridTemplateColumns: columns, justifyContent: 'center' }}>
+          <div
+            className="vh-perf-xaxis"
+            aria-hidden="true"
+            style={{ gridTemplateColumns: columns, justifyContent: "center" }}
+          >
             {copy.rows.map((row) => (
               <span className="vh-perf-xlabel" key={row.label}>
                 <b>{row.label}</b>
@@ -119,20 +137,22 @@ function PerfPanel({ lang }: { lang: BrandLocale }) {
   );
 }
 
-function FeaturesPanel({ lang }: { lang: BrandLocale }) {
-  const copy = panelsCopy[lang].features;
+function FeaturesPanel({ copy }: { copy: PanelsCopy["features"] }) {
   return (
     <div className="vh-panel-frame">
       <div className="vh-panel-paper">
         <header className="vh-panel-head">
           <h3>{copy.title}</h3>
-          <Link className="vh-panel-link" href="/features">{copy.more}<span aria-hidden="true"> →</span></Link>
+          <Link className="vh-panel-link" href="/features">
+            {copy.more}
+            <span aria-hidden="true"> →</span>
+          </Link>
         </header>
         <p className="vh-feat-sub">{copy.subtitle}</p>
         <ul className="vh-feat-grid">
           {copy.items.map((item, index) => (
             <li className="vh-feat-card" key={item.title}>
-              <span className="vh-feat-index">{String(index + 1).padStart(2, '0')}</span>
+              <span className="vh-feat-index">{String(index + 1).padStart(2, "0")}</span>
               <span className="vh-feat-title">{item.title}</span>
               <span className="vh-feat-detail">{item.detail}</span>
             </li>
@@ -143,8 +163,7 @@ function FeaturesPanel({ lang }: { lang: BrandLocale }) {
   );
 }
 
-function DocPanel({ lang }: { lang: BrandLocale }) {
-  const copy = panelsCopy[lang].sdk;
+function DocPanel({ copy }: { copy: PanelsCopy["sdk"] }) {
   const [sample, setSample] = useState(copy.code.langs[0].key);
   const active = copy.code.langs.find((item) => item.key === sample) ?? copy.code.langs[0];
   return (
@@ -152,7 +171,10 @@ function DocPanel({ lang }: { lang: BrandLocale }) {
       <div className="vh-panel-paper">
         <header className="vh-panel-head">
           <h3>{copy.title}</h3>
-          <a className="vh-panel-link" href={copy.href}>{copy.more}<span aria-hidden="true"> →</span></a>
+          <a className="vh-panel-link" href={copy.href}>
+            {copy.more}
+            <span aria-hidden="true"> →</span>
+          </a>
         </header>
         <p className="vh-panel-sub">{copy.subtitle}</p>
         <ul className="vh-doc-rows">
@@ -165,7 +187,9 @@ function DocPanel({ lang }: { lang: BrandLocale }) {
         </ul>
         <div className="vh-code">
           <div className="vh-code-head">
-            <span className="vh-code-file">{active.caption}</span>
+            <span className="vh-code-file" id="vh-sdk-code-caption">
+              {active.caption}
+            </span>
             <span className="vh-code-langs" role="group" aria-label={copy.code.label}>
               {copy.code.langs.map((item) => (
                 <button
@@ -180,15 +204,24 @@ function DocPanel({ lang }: { lang: BrandLocale }) {
               ))}
             </span>
           </div>
-          <pre>
+          <pre
+            className="vh-code-pre"
+            tabIndex={0}
+            role="region"
+            aria-labelledby="vh-sdk-code-caption"
+          >
             {active.lines.map((line, lineIndex) => (
               <span className="vh-code-line" key={lineIndex}>
                 {highlightCode(line, active.key).map((token, tokenIndex) =>
-                  token.kind === 'plain'
-                    ? token.text
-                    : <span className={`vh-code-${token.kind}`} key={tokenIndex}>{token.text}</span>,
+                  token.kind === "plain" ? (
+                    token.text
+                  ) : (
+                    <span className={`vh-code-${token.kind}`} key={tokenIndex}>
+                      {token.text}
+                    </span>
+                  ),
                 )}
-                {lineIndex < active.lines.length - 1 ? '\n' : null}
+                {lineIndex < active.lines.length - 1 ? "\n" : null}
               </span>
             ))}
           </pre>
@@ -198,37 +231,57 @@ function DocPanel({ lang }: { lang: BrandLocale }) {
   );
 }
 
-export function HomePanels({ lang }: { lang: BrandLocale }) {
-  const copy = panelsCopy[lang];
-  const [tab, setTab] = useState<PanelsTabKey>('acp');
-  const [intent, setIntent] = useState<'auto' | 'playing' | 'paused'>('auto');
+export function HomePanels({
+  lang,
+  panels,
+  acp,
+}: {
+  lang: BrandLocale;
+  panels: PanelsCopy;
+  acp: AcpCopy;
+}) {
+  const copy = panels;
+  const [tab, setTab] = useState<PanelsTabKey>("acp");
+  const [intent, setIntent] = useState<"auto" | "playing" | "paused">("auto");
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [offscreen, setOffscreen] = useState(false);
   const reducedMotion = useSyncExternalStore(subscribeMotion, readMotion, readFalse);
   const hidden = useSyncExternalStore(subscribeVisibility, readHidden, readFalse);
   const section = useRef<HTMLElement>(null);
-  const rotating = intent === 'paused' ? false : intent === 'playing' ? true : !reducedMotion;
+  const rotating = intent === "paused" ? false : intent === "playing" ? true : !reducedMotion;
   const held = hovered || focused || hidden || offscreen;
 
   function select(next: PanelsTabKey) {
-    setIntent('paused');
+    setIntent("paused");
     setTab(next);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
+    if (!keys.includes(event.key)) return;
     event.preventDefault();
     const index = TABS.indexOf(tab);
-    const next = event.key === 'ArrowRight' ? (index + 1) % TABS.length : (index - 1 + TABS.length) % TABS.length;
-    select(TABS[next]);
-    window.requestAnimationFrame(() => document.getElementById(`vh-tab-${TABS[next]}`)?.focus());
+    const next =
+      event.key === "Home"
+        ? TABS[0]
+        : event.key === "End"
+          ? TABS[TABS.length - 1]
+          : TABS[
+              event.key === "ArrowRight"
+                ? (index + 1) % TABS.length
+                : (index - 1 + TABS.length) % TABS.length
+            ];
+    select(next);
+    window.requestAnimationFrame(() => document.getElementById(`vh-tab-${next}`)?.focus());
   }
 
   useEffect(() => {
     const node = section.current;
-    if (!node || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(([entry]) => setOffscreen(!entry.isIntersecting), { threshold: 0.25 });
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setOffscreen(!entry.isIntersecting), {
+      threshold: 0.25,
+    });
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
@@ -244,15 +297,23 @@ export function HomePanels({ lang }: { lang: BrandLocale }) {
   return (
     <section
       className="vh-acp"
-      lang={lang === 'zh' ? 'zh-CN' : lang}
+      lang={lang === "zh" ? "zh-CN" : lang}
       aria-label={copy.region}
       ref={section}
       onKeyDown={onKeyDown}
-      onFocus={(event) => { if (!onRotateControl(event.target)) setFocused(true); }}
+      onFocus={(event) => {
+        if (!onRotateControl(event.target)) setFocused(true);
+      }}
       onBlur={() => setFocused(false)}
-      onPointerEnter={(event) => { if (event.pointerType === 'mouse') setHovered(true); }}
-      onPointerMove={(event) => { if (event.pointerType === 'mouse' && onRotateControl(event.target)) setHovered(false); }}
-      onPointerLeave={(event) => { if (event.pointerType === 'mouse') setHovered(false); }}
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse") setHovered(true);
+      }}
+      onPointerMove={(event) => {
+        if (event.pointerType === "mouse" && onRotateControl(event.target)) setHovered(false);
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse") setHovered(false);
+      }}
     >
       <div className="vh-acp-tabbar">
         <div className="vh-acp-tabs" role="tablist" aria-label={copy.tabsLabel}>
@@ -265,7 +326,7 @@ export function HomePanels({ lang }: { lang: BrandLocale }) {
               className="vh-acp-tab"
               aria-selected={tab === key}
               aria-controls={`vh-panel-${key}`}
-              data-progress={tab === key && rotating && !held ? 'true' : undefined}
+              data-progress={tab === key && rotating && !held ? "true" : undefined}
               tabIndex={tab === key ? 0 : -1}
               onClick={() => select(key)}
             >
@@ -277,24 +338,55 @@ export function HomePanels({ lang }: { lang: BrandLocale }) {
           type="button"
           className="vh-acp-rotate"
           aria-label={rotating ? copy.rotate.pause : copy.rotate.resume}
-          onClick={() => setIntent(rotating ? 'paused' : 'playing')}
+          onClick={() => setIntent(rotating ? "paused" : "playing")}
         >
-          <span className="vh-acp-rotate-glyph" data-state={rotating ? 'pause' : 'play'} aria-hidden="true" />
+          <span
+            className="vh-acp-rotate-glyph"
+            data-state={rotating ? "pause" : "play"}
+            aria-hidden="true"
+          />
         </button>
       </div>
-      <div className="vh-acp-panel" role="tabpanel" id="vh-panel-acp" aria-labelledby="vh-tab-acp" hidden={tab !== 'acp'}>
-        <AcpDemo lang={lang} />
+      <div
+        className="vh-acp-panel"
+        role="tabpanel"
+        id="vh-panel-acp"
+        aria-labelledby="vh-tab-acp"
+        hidden={tab !== "acp"}
+      >
+        <AcpDemo lang={lang} copy={acp} />
       </div>
-      <div className="vh-acp-panel" role="tabpanel" id="vh-panel-perf" aria-labelledby="vh-tab-perf" hidden={tab !== 'perf'}>
-        <PerfPanel lang={lang} />
+      <div
+        className="vh-acp-panel"
+        role="tabpanel"
+        id="vh-panel-perf"
+        aria-labelledby="vh-tab-perf"
+        hidden={tab !== "perf"}
+      >
+        <PerfPanel copy={copy.perf} />
       </div>
-      <div className="vh-acp-panel" role="tabpanel" id="vh-panel-features" aria-labelledby="vh-tab-features" hidden={tab !== 'features'}>
-        <FeaturesPanel lang={lang} />
+      <div
+        className="vh-acp-panel"
+        role="tabpanel"
+        id="vh-panel-features"
+        aria-labelledby="vh-tab-features"
+        hidden={tab !== "features"}
+      >
+        <FeaturesPanel copy={copy.features} />
       </div>
-      <div className="vh-acp-panel" role="tabpanel" id="vh-panel-sdk" aria-labelledby="vh-tab-sdk" hidden={tab !== 'sdk'}>
-        <DocPanel lang={lang} />
+      <div
+        className="vh-acp-panel"
+        role="tabpanel"
+        id="vh-panel-sdk"
+        aria-labelledby="vh-tab-sdk"
+        hidden={tab !== "sdk"}
+      >
+        <DocPanel copy={copy.sdk} />
       </div>
-      <p className="vh-acp-caption"><span className="vh-acp-caption-mark" aria-hidden="true" />{copy.caption[tab]}</p>
+      <p className="vh-acp-caption">
+        <span className="vh-acp-caption-mark" aria-hidden="true" />
+        {copy.caption[tab]}
+      </p>
     </section>
   );
 }

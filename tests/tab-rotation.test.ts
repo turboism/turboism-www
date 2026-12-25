@@ -1,46 +1,82 @@
-import assert from 'node:assert/strict';
-import test from 'node:test';
-import { readFileSync } from 'node:fs';
-import { panelsCopy } from '../src/components/home-panels-copy';
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { panelsCopy } from "../src/components/home-panels-copy";
 
-const panelsSource = readFileSync(new URL('../src/components/home-panels.tsx', import.meta.url), 'utf8');
-const homeCss = readFileSync(new URL('../src/app/violet-home.css', import.meta.url), 'utf8');
+const panelsSource = readFileSync(
+  new URL("../src/components/home-panels.tsx", import.meta.url),
+  "utf8",
+);
+const homeCss = readFileSync(new URL("../src/app/violet-home.css", import.meta.url), "utf8");
 
 const dwell = /const ROTATE_MS = (\d+);/.exec(panelsSource)?.[1];
 
-test('the preview tabs advance on their own after a fixed dwell time', () => {
-  assert.equal(dwell, '6000');
-  assert.match(panelsSource, /setTab\(\(current\) => TABS\[\(TABS\.indexOf\(current\) \+ 1\) % TABS\.length\]\)/);
+test("the preview tabs advance on their own after a fixed dwell time", () => {
+  assert.equal(dwell, "6000");
+  assert.match(
+    panelsSource,
+    /setTab\(\(current\) => TABS\[\(TABS\.indexOf\(current\) \+ 1\) % TABS\.length\]\)/,
+  );
   assert.match(homeCss, /\.vh-acp \{[^}]*--vh-tab-rotate: 6000ms/);
-  assert.match(homeCss, /\.vh-acp-tab\[aria-selected='true'\]\[data-progress='true'\]::after \{[^}]*animation: vh-tab-progress var\(--vh-tab-rotate\)/);
+  assert.match(
+    homeCss,
+    /\.vh-acp-tab\[aria-selected='true'\]\[data-progress='true'\]::after \{[^}]*animation: vh-tab-progress var\(--vh-tab-rotate\)/,
+  );
   assert.match(homeCss, /@keyframes vh-tab-progress \{/);
-  assert.match(panelsSource, /data-progress=\{tab === key && rotating && !held \? 'true' : undefined\}/);
+  assert.match(
+    panelsSource,
+    /data-progress=\{tab === key && rotating && !held \? ["']true["'] : undefined\}/,
+  );
 });
 
-test('reading holds the rotation: hover, focus, background tab and scrolled away', () => {
+test("reading holds the rotation: hover, focus, background tab and scrolled away", () => {
   assert.match(panelsSource, /const held = hovered \|\| focused \|\| hidden \|\| offscreen;/);
-  assert.match(panelsSource, /if \(event\.pointerType === 'mouse'\) setHovered\(true\);/);
-  assert.match(panelsSource, /onFocus=\{\(event\) => \{ if \(!onRotateControl\(event\.target\)\) setFocused\(true\); \}\}/);
-  assert.match(panelsSource, /document\.addEventListener\('visibilitychange', onChange\)/);
-  assert.match(panelsSource, /new IntersectionObserver\(\(\[entry\]\) => setOffscreen\(!entry\.isIntersecting\)/);
+  assert.match(panelsSource, /if \(event\.pointerType === ["']mouse["']\) setHovered\(true\);/);
+  assert.match(
+    panelsSource,
+    /onFocus=\{\(event\) => \{\s*if \(!onRotateControl\(event\.target\)\) setFocused\(true\);/,
+  );
+  assert.match(panelsSource, /document\.addEventListener\(["']visibilitychange["'], onChange\)/);
+  assert.match(
+    panelsSource,
+    /new IntersectionObserver\(\(\[entry\]\) => setOffscreen\(!entry\.isIntersecting\)/,
+  );
   assert.match(panelsSource, /if \(!rotating \|\| held\) return;/);
 });
 
-test('picking a tab or pressing an arrow key stops the rotation, and the button can restart it', () => {
-  assert.match(panelsSource, /function select\(next: PanelsTabKey\) \{\s+setIntent\('paused'\);/);
-  assert.match(panelsSource, /className="vh-acp-rotate"\s+aria-label=\{rotating \? copy\.rotate\.pause : copy\.rotate\.resume\}/);
-  assert.match(panelsSource, /onClick=\{\(\) => setIntent\(rotating \? 'paused' : 'playing'\)\}/);
+test("picking a tab or pressing an arrow key stops the rotation, and the button can restart it", () => {
+  assert.match(
+    panelsSource,
+    /function select\(next: PanelsTabKey\) \{\s+setIntent\(["']paused["']\);/,
+  );
+  assert.match(
+    panelsSource,
+    /className="vh-acp-rotate"\s+aria-label=\{rotating \? copy\.rotate\.pause : copy\.rotate\.resume\}/,
+  );
+  assert.match(
+    panelsSource,
+    /onClick=\{\(\) => setIntent\(rotating \? ["']paused["'] : ["']playing["']\)\}/,
+  );
   assert.match(homeCss, /\.vh-acp-rotate:focus-visible \{ outline: 2px solid/);
 });
 
-test('reduced motion keeps the tabs still until the play button is pressed', () => {
-  assert.match(panelsSource, /window\.matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches/);
-  assert.match(panelsSource, /const rotating = intent === 'paused' \? false : intent === 'playing' \? true : !reducedMotion;/);
-  assert.match(homeCss, /@media\(prefers-reduced-motion:reduce\)\{[\s\S]{0,200}?\.vh-acp,\.vh-acp \*\{animation:none!important/);
+test("reduced motion keeps the tabs still until the play button is pressed", () => {
+  assert.match(
+    panelsSource,
+    /window\.matchMedia\(["']\(prefers-reduced-motion: reduce\)["']\)\.matches/,
+  );
+  assert.match(
+    panelsSource,
+    /const rotating =\s*intent === ["']paused["']\s*\?\s*false\s*:\s*intent === ["']playing["']\s*\?\s*true\s*:\s*!reducedMotion;/,
+  );
+  assert.match(
+    homeCss,
+    /@media\(prefers-reduced-motion:reduce\)\{[\s\S]{0,200}?\.vh-acp,\.vh-acp \*\{animation:none!important/,
+  );
 });
 
-test('the rotation control is labelled in every locale', () => {
-  for (const locale of ['en', 'zh', 'ja', 'ko'] as const) {
+test("the rotation control is labelled in every locale", () => {
+  for (const locale of ["en", "zh", "ja", "ko"] as const) {
     const { pause, resume } = panelsCopy[locale].rotate;
     assert.ok(pause.length > 0 && resume.length > 0, `${locale} rotate labels`);
     assert.notEqual(pause, resume, `${locale} pause and resume must differ`);

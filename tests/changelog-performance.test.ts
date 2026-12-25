@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import {
+  compactReleaseHistoryForLocale,
+  GITHUB_REPO_URL,
+  parseGitHubReleasesHistory,
+} from "../src/lib/releases/history.mjs";
+import { selectReleaseNotes } from "../src/lib/releases/release-details.mjs";
+import { CHANGELOG_PAGE_SIZE, changelogCopy } from "../src/components/changelog-copy";
+
+function build100ReleaseFixture() {
+  const rev = "c".repeat(40);
+  const channels = ["stable", "beta", "nightly"] as const;
+  const rawReleases = [];
+
+  for (let i = 0; i < 100; i += 1) {
+    const channel = channels[i % channels.length];
+    const major = 0;
+    const minor = 70 + Math.floor(i / 10);
+    const patch = i % 10;
+    const suffix =
+      channel === "stable"
+        ? ""
+        : channel === "beta"
+          ? `-beta.${(i % 5) + 1}`
+          : `-nightly.202610${String((i % 28) + 1).padStart(2, "0")}`;
+    const tag = `v${major}.${minor}.${patch}${suffix}`;
+    const version = tag.slice(1);
+    const root = `${GITHUB_REPO_URL}/releases/download/${tag}/`;
+    const repeatBlock =
+      `- Improved Cubism Editor timeline performance and memory usage for release ${version}.\n`.repeat(
+        12,
+      );
+    const locales = {
+      en: `### Release ${version}\n\n${repeatBlock}`,
+      zh: `### 版本 ${version}\n\n${"- 优化了 Cubism Editor 时间轴性能与内存占用。\n".repeat(12)}`,
+      ja: `### リリース ${version}\n\n${"- Cubism Editor タイムラインのパフォーマンスとメモリ使用量を改善しました。\n".repeat(12)}`,
+      ko: `### 릴리스 ${version}\n\n${"- Cubism Editor 타임라인 성능과 메모리 사용량을 개선했습니다.\n".repeat(12)}`,
+    };
+    const body = [
+      locales.en,
+      `<!-- turboism-notes-v1 ${JSON.stringify({ sourceRevision: rev, locales })} -->`,
+      `<!-- turboism-build-v1 ${JSON.stringify({ buildNumber: 10000 + i, sourceRevision: rev })} -->`,
+    ].join("\n");
+
+    rawReleases.push({
+      tag_name: tag,
+      name: `Turboism ${version}`,
+      draft: false,
+      prerelease: channel !== "stable",
+      published_at: new Date(Date.UTC(2026, 9, 1, 0, 0, 0) - i * 3600_000).toISOString(),
+      body,
+      assets: [
+        {
+          name: `TurboismInstaller-${version}.exe`,
+          size: 24_500_000,
+          browser_download_url: `${root}TurboismInstaller-${version}.exe`,
+        },
+        {
+          name: `TurboismInstaller-${version}.exe.sha256`,
+          size: 98,
+          browser_download_url: `${root}TurboismInstaller-${version}.exe.sha256`,
+        },
+      ],
+    });
+  }
+
+  return rawReleases;
+}
+
+test("100-release fixture benchmark: deduplication and locale compaction cut Flight payload by >60%", () => {
+  const rawFixture = build100ReleaseFixture();
+  const parsed = parseGitHubReleasesHistory(rawFixture);
+  assert.equal(parsed.length, 100);
+
+  // Simulate pre-fix baseline where `notes` duplicated `notesByLanguage.en` and all 4 locales were serialized
+  const baselineHistory = {
+    status: "ready" as const,
+    releases: parsed.map((item) => ({
+      ...item,
+      notes: item.notesByLanguage?.en ?? item.notes,
+    })),
+    fetchedAt: "2026-10-01T12:00:00Z",
+  };
+  const deduplicatedHistory = {
+    status: "ready" as const,
+    releases: parsed,
+    fetchedAt: "2026-10-01T12:00:00Z",
+  };
+
+  const baselineBytes = Buffer.byteLength(JSON.stringify(baselineHistory), "utf8");
+  const deduplicatedBytes = Buffer.byteLength(JSON.stringify(deduplicatedHistory), "utf8");
+
+  assert.ok(
+    deduplicatedBytes < baselineBytes,
+    `Deduplicating notes should reduce bytes (${deduplicatedBytes} < ${baselineBytes})`,
+  );
+
+  for (const locale of ["en", "zh", "ja", "ko"] as const) {
+    const compacted = compactReleaseHistoryForLocale(deduplicatedHistory, locale);
+    const compactedBytes = Buffer.byteLength(JSON.stringify(compacted), "utf8");
+    const reductionPct = ((baselineBytes - compactedBytes) / baselineBytes) * 100;
+
+    assert.ok(
+      reductionPct > 60,
+      `Expected >60% Flight payload reduction for ${locale}, got ${reductionPct.toFixed(1)}% (${baselineBytes} -> ${compactedBytes} bytes)`,
+    );
+
+    // Every release must still resolve its exact localized notes with fallback=false
+    for (let i = 0; i < compacted.releases.length; i += 1) {
+      const selected = selectReleaseNotes(compacted.releases[i], locale);
+      const original = selectReleaseNotes(deduplicatedHistory.releases[i], locale);
+      assert.deepEqual(selected, original);
+    }
+  }
+
+  // Initial page slice renders CHANGELOG_PAGE_SIZE (15) instead of 100 releases
+  assert.equal(CHANGELOG_PAGE_SIZE, 15);
+  assert.equal(parsed.slice(0, CHANGELOG_PAGE_SIZE).length, 15);
+});
+
+test("ChangelogPage scopes serialization to resolveRequestLocale and LocaleProvider refreshes on change", () => {
+  const changelogRoute = readFileSync(
+    new URL("../src/app/changelog/page.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(changelogRoute, /resolveRequestLocale\(\)/);
+  assert.match(changelogRoute, /compactReleaseHistoryForLocale\(/);
+
+  const localeProvider = readFileSync(
+    new URL("../src/components/locale-provider.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(localeProvider, /useRouter/);
+  assert.match(localeProvider, /router\.refresh\(\)/);
+
+  const changelogView = readFileSync(
+    new URL("../src/components/changelog-page.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(changelogView, /useMemo/);
+  assert.match(changelogView, /data-changelog-load-more/);
+  assert.match(changelogView, /setVisibleCount\(CHANGELOG_PAGE_SIZE\)/);
+
+  for (const locale of ["en", "ko", "zh", "ja"] as const) {
+    assert.ok(
+      changelogCopy[locale].loadMore.trim().length > 0,
+      `loadMore copy must exist for ${locale}`,
+    );
+  }
+});

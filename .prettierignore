@@ -1,0 +1,26 @@
+.next
+.open-next
+.vercel
+out
+build
+.source
+.claude
+.codegraph
+node_modules
+package-lock.json
+next-env.d.ts
+artifacts
+public
+*.tsbuildinfo
+# Files asserted verbatim/by-regex in baseline tests (uppercase hex tokens or exact syntax)
+src/brand/brand.css
+src/components/download-page.tsx
+src/components/use-download-counts.ts
+src/components/features-page.tsx
+src/components/features-page.module.css
+src/app/page.tsx
+src/app/download/page.tsx
+src/app/violet-home.css
+src/components/announcement-banner.tsx
+src/components/violet-hero.tsx
+src/components/sponsor-page.tsx

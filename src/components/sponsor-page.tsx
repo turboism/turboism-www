@@ -1,16 +1,28 @@
 "use client";
 
-import { useSyncExternalStore, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import { Star } from 'lucide-react';
-import { SiteHeader } from '@/components/site-header';
-import { SiteFooter } from '@/components/site-footer';
-import { DEFAULT_LANGUAGE, type Language, persistLanguage, readStoredLanguage } from '@/lib/i18n';
+import { m } from 'motion/react';
+import { useLocale } from '@/components/locale-provider';
+import { MarketingViewportShell } from '@/components/marketing-viewport-shell';
+import { BorderBeam } from '@/components/motion/border-beam';
+import { useMotionFeaturesReady } from '@/components/motion/features-ready';
+import { TextReveal } from '@/components/motion/text-reveal';
+import {
+  DURATION_BASE_SEC,
+  REVEAL_OFFSET_PX,
+  VIOLET_EASE,
+} from '@/components/motion/tokens';
+import type { Language } from '@/lib/i18n';
 import { applyTiltVariables, resetTiltVariables } from '@/lib/tilt-3d';
 import styles from './sponsor-page.module.css';
 
-const LANGUAGE_CHANGE_EVENT = 'turboism:language';
 const EXTERNAL_LINK_TARGET = '_blank';
 const EXTERNAL_LINK_REL = 'noopener noreferrer';
+const SPONSOR_MORE_DELAY_SEC = 0.24;
+const SPONSOR_CARD_BASE_DELAY_SEC = 0.12;
+const SPONSOR_CARD_STEP_SEC = 0.08;
+const SPONSOR_CARD_SHIFT_PX = 18;
 
 const SPONSOR_URLS = {
   afdian: 'https://ifdian.net/a/raintrap341',
@@ -105,23 +117,6 @@ const copy = {
   },
 };
 
-function subscribeLanguage(callback: () => void) {
-  window.addEventListener(LANGUAGE_CHANGE_EVENT, callback);
-  window.addEventListener('storage', callback);
-  return () => {
-    window.removeEventListener(LANGUAGE_CHANGE_EVENT, callback);
-    window.removeEventListener('storage', callback);
-  };
-}
-
-function getLanguageSnapshot(): Language {
-  return readStoredLanguage() ?? DEFAULT_LANGUAGE;
-}
-
-function getServerLanguageSnapshot(): Language {
-  return DEFAULT_LANGUAGE;
-}
-
 function getPlatformAriaLabel(
   platformId: PlatformId,
   text: (typeof copy)[Language]
@@ -140,35 +135,39 @@ function getPlatformAriaLabel(
  * layout and holographic 3D ticket-stub sponsorship cards.
  */
 export function SponsorPage() {
-  const lang = useSyncExternalStore(
-    subscribeLanguage,
-    getLanguageSnapshot,
-    getServerLanguageSnapshot
-  );
+  const { lang, setLang } = useLocale();
   const text = copy[lang];
-
-  function handleLanguageChange(next: Language) {
-    persistLanguage(next);
-    window.dispatchEvent(new Event(LANGUAGE_CHANGE_EVENT));
-  }
+  const featuresReady = useMotionFeaturesReady();
+  const headlineSegments = [
+    text.first,
+    <em key="mark">{text.mark}</em>,
+    text.end,
+  ].filter((segment) => segment !== '');
 
   return (
-    <div className={`${styles.site} tb-sponsor-page`}>
-      <SiteHeader lang={lang} setLang={handleLanguageChange} />
-
-      <main className={styles.main}>
-        <div className={styles.stage}>
+    <MarketingViewportShell
+      lang={lang}
+      onLanguageChange={setLang}
+      className="tb-sponsor-page"
+      mainClassName={styles.main}
+    >
+      <div className={styles.stage}>
           <div className={styles.intro}>
             <section className={styles.hero} aria-labelledby="sponsor-title">
               <h1 id="sponsor-title">
-                {text.first}
-                <em>{text.mark}</em>
-                {text.end}
+                <TextReveal segments={headlineSegments} />
               </h1>
               <p className={styles.body}>{text.body}</p>
             </section>
 
-            <section className={styles.more} aria-labelledby="other-support">
+            <m.section
+              key={featuresReady ? 'more' : 'more-pending'}
+              className={styles.more}
+              aria-labelledby="other-support"
+              initial={featuresReady ? { y: REVEAL_OFFSET_PX * 0.6 } : false}
+              animate={{ y: 0 }}
+              transition={{ duration: DURATION_BASE_SEC, delay: SPONSOR_MORE_DELAY_SEC, ease: VIOLET_EASE }}
+            >
               <h2 id="other-support">{text.other}</h2>
               <p>{text.contribute}</p>
               <a
@@ -177,10 +176,11 @@ export function SponsorPage() {
                 target={EXTERNAL_LINK_TARGET}
                 rel={EXTERNAL_LINK_REL}
               >
+                <BorderBeam variant="warm" />
                 <Star size={15} strokeWidth={1.85} aria-hidden="true" />
                 <span>{text.githubStar}</span>
               </a>
-            </section>
+            </m.section>
           </div>
 
           <div className={styles.deck}>
@@ -190,7 +190,18 @@ export function SponsorPage() {
                 const itemStyle = { '--float-index': idx } as CSSProperties;
                 const descriptionId = `sponsor-platform-desc-${platform.id}`;
                 return (
-                  <li key={platform.id} className={styles.platformItem} style={itemStyle}>
+                  <m.li
+                    key={featuresReady ? platform.id : `pending-${platform.id}`}
+                    className={styles.platformItem}
+                    style={itemStyle}
+                    initial={featuresReady ? { x: SPONSOR_CARD_SHIFT_PX } : false}
+                    animate={{ x: 0 }}
+                    transition={{
+                      duration: DURATION_BASE_SEC,
+                      delay: SPONSOR_CARD_BASE_DELAY_SEC + idx * SPONSOR_CARD_STEP_SEC,
+                      ease: VIOLET_EASE,
+                    }}
+                  >
                     <a
                       className={styles.card}
                       data-platform={platform.id}
@@ -234,15 +245,12 @@ export function SponsorPage() {
                     <span id={descriptionId} className="sr-only">
                       {getPlatformAriaLabel(platform.id, text)}
                     </span>
-                  </li>
+                  </m.li>
                 );
               })}
             </ul>
           </div>
-        </div>
-      </main>
-
-      <SiteFooter lang={lang} />
-    </div>
+      </div>
+    </MarketingViewportShell>
   );
 }

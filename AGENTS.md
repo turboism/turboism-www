@@ -16,21 +16,43 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Local Verification
 
-Run these checks locally before pushing so agent runs match CI:
+Run these checks locally before pushing so agent runs match `.github/workflows/ci.yml`:
 
-- Unit tests, typecheck, and lint:
+- Workflow pinning audit (checks `.github/workflows/` for `*-latest` runners, non-SHA tags, and blocked Node 20 action SHAs):
   ```bash
-  node --test src/brand/brand.test.mjs src/brand/qq.test.mjs src/brand/qq-explicit.test.mjs
-  npx --no-install tsx --test tests/site-copy.test.ts
+  python3 scripts/check-workflows.py
+  ```
+- Formatting, lint, typecheck, brand tests, unit tests, and full release check (`release:check` runs `test:brand`, unit tests, `typecheck`, `lint`, and `format:check`):
+  ```bash
+  npm run format:check
+  npm run lint
+  npm run typecheck
   npm run release:check
   ```
-- Production build and browser verification (all 12 viewport/locale combinations for homepage, sponsor, and explicit QQ interactions):
+- Auto-format files with Prettier:
+  ```bash
+  npm run format
+  ```
+- Production Next.js build and browser verification:
   ```bash
   npm run build
   npm run start > /tmp/turboism-next.log 2>&1 &
   SERVER_PID=$!
   trap 'kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true' EXIT
+  SITE_NAME=www node scripts/verify-site-language.mjs
+  node scripts/verify-violet-browser.mjs
+  node scripts/verify-violet-typography.mjs
   node scripts/verify-qq-explicit.mjs
   node scripts/verify-mobile-home.mjs
   ```
   If Playwright is installed in an isolated directory or using a system Chromium binary, set `PLAYWRIGHT_MODULE` and `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` accordingly.
+
+## Commit Attribution and Git Hooks
+
+- Do not add AI coding agent `Co-authored-by` trailers (such as Claude, Copilot, Codex, Cursor, Devin, DeepSeek, Gemini, Aider, GLM, OpenHands, or Sisyphus) to commit messages.
+- Human `Co-authored-by` trailers and accepted workspace bots (`google-labs-stitch[bot]`, `github-actions[bot]`, `turboism-plugin-directory[bot]`, `turboism[bot]`, and `turboism-agent`) remain permitted.
+- `npm install` automatically configures `core.hooksPath` to `.githooks` via the `prepare` script in local Git checkouts. The versioned `.githooks/pre-commit` hook runs Prettier and ESLint checks, and `.githooks/commit-msg` enforces this trailer policy. To activate them manually, run:
+  ```bash
+  git config core.hooksPath .githooks
+  ```
+- Note: setting `core.hooksPath` overrides `.git/hooks/`.

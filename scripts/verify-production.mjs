@@ -1,4 +1,4 @@
-import {loadUpdateDocument} from '../src/lib/releases/client.mjs';
+import { loadUpdateDocument } from "../src/lib/releases/client.mjs";
 const SITE_ORIGIN = requireOrigin("SITE_ORIGIN");
 const TIMEOUT_MS = 20_000;
 const RETRY_ATTEMPTS = 18;
@@ -29,8 +29,11 @@ async function verifyPublicSite() {
   requireIncludes(home.text, "Turboism", "home page");
   requireIncludes(home.text, "/download", "home page download link");
   rejectIncludes(home.text, "Full site coming soon", "retired placeholder");
-  for (const href of ["/docs", "/sdk/index.html", "/plugins", "/learn"]) {
-    if (!home.text.includes(`href="${href}"`) && !home.text.includes(`href="https://turboism.dev${href}"`)) {
+  for (const href of ["/docs", "/sdk/index.html", "/plugins"]) {
+    if (
+      !home.text.includes(`href="${href}"`) &&
+      !home.text.includes(`href="https://turboism.dev${href}"`)
+    ) {
       throw new Error(`Missing canonical home navigation link ${href}`);
     }
   }
@@ -39,7 +42,6 @@ async function verifyPublicSite() {
     { path: "/docs", marker: "Turboism Docs" },
     { path: "/sdk", marker: "dev.turboism.sdk" },
     { path: "/plugins", marker: "Turboism Plugin Directory" },
-    { path: "/learn", marker: "Turboism Learning" },
   ];
   for (const site of mountedSites) {
     const mounted = await fetchText(`${SITE_ORIGIN}${site.path}`);
@@ -58,14 +60,14 @@ async function verifyPublicSite() {
   const download = await fetchText(`${SITE_ORIGIN}/download`);
   rejectIncludes(download.text, "0.1.0-preview", "retired preview release");
 
-  const data=await loadUpdateDocument('stable');
-  if(data.status!=='ready')throw new Error('Stable release API is not ready');
-  const release=data.release;
-  for(const asset of release.assets){
-    requireIncludes(download.text,asset.name,`release asset ${asset.name}`);
-    requireIncludes(download.text,asset.sha256,`release asset SHA-256 ${asset.name}`);
+  const data = await loadUpdateDocument("stable");
+  if (data.status !== "ready") throw new Error("Stable release API is not ready");
+  const release = data.release;
+  for (const asset of release.assets) {
+    requireIncludes(download.text, asset.name, `release asset ${asset.name}`);
+    requireIncludes(download.text, asset.sha256, `release asset SHA-256 ${asset.name}`);
   }
-  rejectIncludes(download.text,'data-variant-toggle','retired package selector');
+  rejectIncludes(download.text, "data-variant-toggle", "retired package selector");
 }
 
 function requireOrigin(name) {
@@ -106,7 +108,6 @@ async function fetchText(url) {
   }
 }
 
-
 async function fetchResponse(url, signal) {
   return fetch(url, {
     headers: { "Cache-Control": "no-cache", "User-Agent": "turboism-www-production-verifier" },
@@ -115,11 +116,9 @@ async function fetchResponse(url, signal) {
   });
 }
 
-
 async function readText(response) {
   return new TextDecoder("utf-8", { fatal: true }).decode(await readBytes(response));
 }
-
 
 async function readBytes(response) {
   const length = Number(response.headers.get("content-length"));

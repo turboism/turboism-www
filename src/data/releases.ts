@@ -28,20 +28,8 @@ const EXACT_RELEASE_FIELDS = [
   "provenance",
   "assets",
 ] as const;
-const EXACT_PROVENANCE_FIELDS = [
-  "repository",
-  "workflow",
-  "runId",
-  "runAttempt",
-] as const;
-const EXACT_ARTIFACT_FIELDS = [
-  "name",
-  "key",
-  "url",
-  "mediaType",
-  "size",
-  "sha256",
-] as const;
+const EXACT_PROVENANCE_FIELDS = ["repository", "workflow", "runId", "runAttempt"] as const;
+const EXACT_ARTIFACT_FIELDS = ["name", "key", "url", "mediaType", "size", "sha256"] as const;
 const EXACT_COUNTS_FIELDS = ["schemaVersion", "asOf", "counts"] as const;
 const EXACT_COUNT_FIELDS = ["key", "count"] as const;
 
@@ -106,9 +94,7 @@ export interface ReleaseData {
   countsAsOf: string | null;
 }
 
-export type ReleaseDataResult =
-  | { available: true; data: ReleaseData }
-  | { available: false };
+export type ReleaseDataResult = { available: true; data: ReleaseData } | { available: false };
 
 interface FetchJsonOptions {
   revalidate: number;
@@ -227,7 +213,10 @@ export function parseReleaseManifest(value: unknown, manifestUrl: string): Relea
 
   const expectedManifestPath = `${expectedPrefix}release.json`;
   const parsedManifestUrl = requireUpdatesUrl(manifestUrl, "release manifest URL");
-  if (parsedManifestUrl.pathname !== `/${expectedManifestPath}` || parsedManifestUrl.search !== "") {
+  if (
+    parsedManifestUrl.pathname !== `/${expectedManifestPath}` ||
+    parsedManifestUrl.search !== ""
+  ) {
     throw new Error("The release manifest is not at its canonical immutable URL.");
   }
 
@@ -245,7 +234,10 @@ export function parseReleaseManifest(value: unknown, manifestUrl: string): Relea
   };
 }
 
-export function parseDownloadCounts(value: unknown, expectedKeys: readonly string[]): DownloadCounts {
+export function parseDownloadCounts(
+  value: unknown,
+  expectedKeys: readonly string[],
+): DownloadCounts {
   const record = strictRecord(value, "download counts", EXACT_COUNTS_FIELDS);
   requireExact(record.schemaVersion, 1, "download counts.schemaVersion");
   const asOf = requireTimestamp(record.asOf, "download counts.asOf");
@@ -343,11 +335,7 @@ function parseReleaseProvenance(value: unknown): ReleaseProvenance {
 
   const repository = requireString(record.repository, "release provenance.repository");
   const workflow = requireString(record.workflow, "release provenance.workflow");
-  const runId = requireString(
-    record.runId,
-    "release provenance.runId",
-    /^[1-9][0-9]{0,19}$/,
-  );
+  const runId = requireString(record.runId, "release provenance.runId", /^[1-9][0-9]{0,19}$/);
   if (repository !== SOURCE_REPOSITORY || workflow !== SOURCE_WORKFLOW) {
     throw new Error("Release provenance does not match the canonical release workflow.");
   }
@@ -360,10 +348,7 @@ function parseReleaseProvenance(value: unknown): ReleaseProvenance {
   };
 }
 
-function validateCanonicalArtifactSet(
-  assets: readonly ReleaseArtifact[],
-  version: string,
-): void {
+function validateCanonicalArtifactSet(assets: readonly ReleaseArtifact[], version: string): void {
   const expectedNames = [
     `TurboismInstaller-${version}.exe`,
     `TurboismInstaller-${version}.exe.sha256`,
@@ -420,7 +405,9 @@ function releaseManifestUrl(channel: StableChannelManifest): URL {
   const url = requireUpdatesUrl(channel.releaseManifest, "stable channel.releaseManifest");
   const expectedPath = `/turboism/releases/${channel.version}/release.json`;
   if (url.pathname !== expectedPath || url.search !== "") {
-    throw new Error("The stable channel does not reference the canonical immutable release manifest.");
+    throw new Error(
+      "The stable channel does not reference the canonical immutable release manifest.",
+    );
   }
   return url;
 }
@@ -437,7 +424,10 @@ async function loadDownloadCounts(
       revalidate: RELEASE_REVALIDATE_SECONDS,
       tag: "turboism-download-counts",
     });
-    const parsed = parseDownloadCounts(value, artifacts.map((artifact) => artifact.key));
+    const parsed = parseDownloadCounts(
+      value,
+      artifacts.map((artifact) => artifact.key),
+    );
     return {
       counts: Object.fromEntries(parsed.counts.map(({ key, count }) => [key, count])),
       asOf: parsed.asOf,
@@ -476,7 +466,11 @@ async function fetchJsonDocument(
     const declaredLength = response.headers.get("content-length");
     if (declaredLength !== null) {
       const parsedLength = Number(declaredLength);
-      if (!Number.isSafeInteger(parsedLength) || parsedLength < 0 || parsedLength > MAX_JSON_BYTES) {
+      if (
+        !Number.isSafeInteger(parsedLength) ||
+        parsedLength < 0 ||
+        parsedLength > MAX_JSON_BYTES
+      ) {
         throw new Error("Metadata response exceeds its size limit.");
       }
     }
@@ -503,7 +497,9 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const exact = new Uint8Array(bytes.byteLength);
   exact.set(bytes);
   const digest = await crypto.subtle.digest("SHA-256", exact.buffer);
-  return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+  return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join(
+    "",
+  );
 }
 
 async function fetchWithSignal(
@@ -574,10 +570,12 @@ function strictRecord<const Fields extends readonly string[]>(
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object"
-    && value !== null
-    && !Array.isArray(value)
-    && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
+  );
 }
 
 function requireString(value: unknown, label: string, pattern?: RegExp): string {
@@ -593,9 +591,11 @@ function requireString(value: unknown, label: string, pattern?: RegExp): string 
 function requireTimestamp(value: unknown, label: string): string {
   const timestamp = requireString(value, label);
   const parsed = new Date(timestamp);
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(timestamp)
-      || !Number.isFinite(parsed.getTime())
-      || parsed.toISOString() !== timestamp) {
+  if (
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(timestamp) ||
+    !Number.isFinite(parsed.getTime()) ||
+    parsed.toISOString() !== timestamp
+  ) {
     throw new Error(`${label} must be an exact UTC timestamp.`);
   }
   return timestamp;

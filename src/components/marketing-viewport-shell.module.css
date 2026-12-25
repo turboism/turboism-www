@@ -1,0 +1,65 @@
+.shell {
+  min-height: calc(100vh - var(--tb-announcement-height, 0px));
+  min-height: calc(100svh - var(--tb-announcement-height, 0px));
+  min-height: calc(100dvh - var(--tb-announcement-height, 0px));
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+  background: var(--tb-paper);
+  box-sizing: border-box;
+}
+
+.skipLink {
+  position: fixed;
+  top: 12px;
+  left: 16px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 6px;
+  background: var(--tb-violet);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  box-shadow: 0 8px 20px rgba(48, 41, 75, 0.2);
+  transform: translateY(-220%);
+  transition: transform 0.16s ease;
+}
+
+.skipLink:focus,
+.skipLink:focus-visible {
+  transform: translateY(0);
+  outline: 2px solid var(--tb-ink);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skipLink {
+    transition: none;
+  }
+}
+
+.main {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding-top: var(--tb-header-height);
+  box-sizing: border-box;
+}
+
+.main:focus {
+  outline: none;
+}
+
+.shell :global(.tb-footer) {
+  flex-shrink: 0;
+  margin-top: auto;
+}
+
+@media (max-height: 540px) {
+  :global(:root:has(.tb-marketing-shell)) {
+    --tb-header-height: 56px;
+  }
+}

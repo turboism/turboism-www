@@ -8,27 +8,27 @@
 
 Turboism Site 的第一阶段目标是：
 
-* 展示 Turboism 的产品定位与技术能力。
-* 提供安装、使用、开发与插件 API 文档。
-* 提供下载入口、更新日志与路线图。
-* 为未来插件市场 `/market` 预留结构。
-* 支持部署到 Vercel，并通过 Cloudflare 管理 DNS 与安全策略。
+- 展示 Turboism 的产品定位与技术能力。
+- 提供安装、使用、开发与插件 API 文档。
+- 提供下载入口、更新日志与路线图。
+- 为未来插件市场 `/market` 预留结构。
+- 支持部署到 Vercel，并通过 Cloudflare 管理 DNS 与安全策略。
 
 ---
 
 ## 2. 技术栈
 
-| 模块       | 选型           | 用途                    |
-| -------- | ------------ | --------------------- |
+| 模块       | 选型         | 用途                            |
+| ---------- | ------------ | ------------------------------- |
 | Web 框架   | Next.js      | 产品页、路由、SSR/SSG、API 预留 |
-| 路由模式     | App Router   | 使用 `src/app` 目录组织页面   |
-| 语言       | TypeScript   | 类型安全                  |
-| 样式       | Tailwind CSS | 原子化样式                 |
-| UI 组件    | shadcn/ui    | 首页组件、按钮、卡片、导航、FAQ     |
-| 文档系统     | Fumadocs     | `/docs` 文档站与 MDX 内容   |
-| 内容格式     | MDX          | 文档、说明、API 草案          |
-| 部署       | Vercel       | Next.js 项目部署与预览环境     |
-| DNS / 安全 | Cloudflare   | 域名解析、WAF、缓存与访问控制      |
+| 路由模式   | App Router   | 使用 `src/app` 目录组织页面     |
+| 语言       | TypeScript   | 类型安全                        |
+| 样式       | Tailwind CSS | 原子化样式                      |
+| UI 组件    | shadcn/ui    | 首页组件、按钮、卡片、导航、FAQ |
+| 文档系统   | Fumadocs     | `/docs` 文档站与 MDX 内容       |
+| 内容格式   | MDX          | 文档、说明、API 草案            |
+| 部署       | Vercel       | Next.js 项目部署与预览环境      |
+| DNS / 安全 | Cloudflare   | 域名解析、WAF、缓存与访问控制   |
 
 Next.js 官方推荐通过 `create-next-app` 创建项目；shadcn/ui 官方提供 Next.js 安装流程；Fumadocs 支持 Next.js，并推荐使用 `next.config.mjs` 配置 MDX；Vercel 官方支持 Next.js 项目部署与自定义域名绑定。
 
@@ -53,10 +53,10 @@ turboism-site/     # 产品页、文档站、下载页、未来插件市场
 
 理由：
 
-* 官网可以独立部署。
-* 文档更新不影响 Java Agent 构建。
-* 未来插件市场、RAG、下载统计可以单独演进。
-* Vercel 项目配置更清晰。
+- 官网可以独立部署。
+- 文档更新不影响 Java Agent 构建。
+- 未来插件市场、RAG、下载统计可以单独演进。
+- Vercel 项目配置更清晰。
 
 ---
 
@@ -95,16 +95,16 @@ pnpm dlx shadcn@latest add button card badge separator tabs accordion navigation
 
 组件用途：
 
-| 组件                | 用途                             |
-| ----------------- | ------------------------------ |
-| `button`          | 首页 CTA、下载按钮、GitHub 按钮          |
-| `card`            | 功能卡片、下载卡片                      |
+| 组件              | 用途                               |
+| ----------------- | ---------------------------------- |
+| `button`          | 首页 CTA、下载按钮、GitHub 按钮    |
+| `card`            | 功能卡片、下载卡片                 |
 | `badge`           | Alpha、Plugin API、Java Agent 标签 |
-| `tabs`            | 架构层展示                          |
-| `accordion`       | FAQ                            |
-| `navigation-menu` | 桌面端导航                          |
-| `sheet`           | 移动端菜单                          |
-| `dropdown-menu`   | 版本选择、资源菜单                      |
+| `tabs`            | 架构层展示                         |
+| `accordion`       | FAQ                                |
+| `navigation-menu` | 桌面端导航                         |
+| `sheet`           | 移动端菜单                         |
+| `dropdown-menu`   | 版本选择、资源菜单                 |
 
 ---
 
@@ -305,18 +305,18 @@ Turboism 是面向 Live2D Cubism Editor 的 Java Agent 与插件框架。
 
 文档第一阶段必须完成：
 
-| 文档                         | 优先级 | 内容                                              |
-| -------------------------- | --: | ----------------------------------------------- |
-| `index.mdx`                |  P0 | 项目介绍                                            |
-| `quick-start.mdx`          |  P0 | 快速开始                                            |
-| `installation.mdx`         |  P0 | 安装方式                                            |
-| `architecture.mdx`         |  P0 | 四层架构                                            |
-| `mapping-layer.mdx`        |  P1 | 符号映射与反射桥                                        |
-| `plugin-api.mdx`           |  P1 | 插件开发 API                                        |
-| `host-api.mdx`             |  P1 | Selection / Parameter / Coordinate / Object API |
-| `automation.mdx`           |  P2 | 录制重放、MCP、AI 操作                                  |
-| `runtime-optimization.mdx` |  P2 | Runtime 优化方向                                    |
-| `faq.mdx`                  |  P2 | 常见问题                                            |
+| 文档                       | 优先级 | 内容                                            |
+| -------------------------- | -----: | ----------------------------------------------- |
+| `index.mdx`                |     P0 | 项目介绍                                        |
+| `quick-start.mdx`          |     P0 | 快速开始                                        |
+| `installation.mdx`         |     P0 | 安装方式                                        |
+| `architecture.mdx`         |     P0 | 四层架构                                        |
+| `mapping-layer.mdx`        |     P1 | 符号映射与反射桥                                |
+| `plugin-api.mdx`           |     P1 | 插件开发 API                                    |
+| `host-api.mdx`             |     P1 | Selection / Parameter / Coordinate / Object API |
+| `automation.mdx`           |     P2 | 录制重放、MCP、AI 操作                          |
+| `runtime-optimization.mdx` |     P2 | Runtime 优化方向                                |
+| `faq.mdx`                  |     P2 | 常见问题                                        |
 
 ---
 
@@ -372,11 +372,7 @@ export const changelog = [
     version: "0.1.0-preview",
     date: "2026-07-02",
     title: "Initial preview",
-    changes: [
-      "Initial product site",
-      "Documentation structure",
-      "Download page",
-    ],
+    changes: ["Initial product site", "Documentation structure", "Download page"],
   },
 ];
 ```
@@ -404,25 +400,10 @@ Experimental
 
 ```ts
 export const roadmap = {
-  now: [
-    "Java Agent bootstrap",
-    "Mapping-based reflection layer",
-    "Basic Host API",
-  ],
-  next: [
-    "Plugin SDK",
-    "Automation replay",
-    "Runtime inspector",
-  ],
-  later: [
-    "Plugin marketplace",
-    "MCP integration",
-    "AI-assisted Cubism operation",
-  ],
-  experimental: [
-    "Runtime frame optimization",
-    "Model operation tracing",
-  ],
+  now: ["Java Agent bootstrap", "Mapping-based reflection layer", "Basic Host API"],
+  next: ["Plugin SDK", "Automation replay", "Runtime inspector"],
+  later: ["Plugin marketplace", "MCP integration", "AI-assisted Cubism operation"],
+  experimental: ["Runtime frame optimization", "Model operation tracing"],
 };
 ```
 
@@ -465,12 +446,7 @@ export const plugins = [
 插件状态枚举：
 
 ```ts
-export type PluginStatus =
-  | "planned"
-  | "experimental"
-  | "preview"
-  | "stable"
-  | "deprecated";
+export type PluginStatus = "planned" | "experimental" | "preview" | "stable" | "deprecated";
 ```
 
 ---
@@ -481,13 +457,13 @@ export type PluginStatus =
 
 职责：
 
-* Logo
-* 首页链接
-* Docs
-* Download
-* Roadmap
-* GitHub
-* 移动端菜单
+- Logo
+- 首页链接
+- Docs
+- Download
+- Roadmap
+- GitHub
+- 移动端菜单
 
 导航项：
 
@@ -506,10 +482,10 @@ export const navItems = [
 
 职责：
 
-* 产品名
-* 一句话定位
-* CTA 按钮
-* 状态标签
+- 产品名
+- 一句话定位
+- CTA 按钮
+- 状态标签
 
 推荐 CTA：
 
@@ -539,7 +515,8 @@ Live2D Cubism
 export const features = [
   {
     title: "Java Agent Injection",
-    description: "Attach Turboism to Live2D Cubism Editor without modifying the original application package.",
+    description:
+      "Attach Turboism to Live2D Cubism Editor without modifying the original application package.",
   },
   {
     title: "Mapping-based Reflection",
@@ -580,12 +557,12 @@ Live2D Cubism Editor
 
 说明：
 
-| 层级                       | 职责                                      |
-| ------------------------ | --------------------------------------- |
-| Cubism Adaptation Layer  | 版本差异、混淆符号、反射桥、Host 对接                   |
+| 层级                     | 职责                                             |
+| ------------------------ | ------------------------------------------------ |
+| Cubism Adaptation Layer  | 版本差异、混淆符号、反射桥、Host 对接            |
 | Turboism Framework Layer | EventBus、Registry、ContextService、插件生命周期 |
-| Built-in Feature Layer   | 官方内置功能，例如 Runtime Inspector、Automation  |
-| Third-party Mod Layer    | 第三方插件、扩展、实验功能                           |
+| Built-in Feature Layer   | 官方内置功能，例如 Runtime Inspector、Automation |
+| Third-party Mod Layer    | 第三方插件、扩展、实验功能                       |
 
 ---
 
@@ -597,8 +574,7 @@ Live2D Cubism Editor
 export const siteConfig = {
   name: "Turboism",
   domain: "turboism.dev",
-  description:
-    "A Java Agent & Plugin Framework for Live2D Cubism Editor.",
+  description: "A Java Agent & Plugin Framework for Live2D Cubism Editor.",
   links: {
     github: "https://github.com/<owner>/turboism",
     docs: "/docs",
@@ -735,11 +711,11 @@ plugin-api.mdx
 
 只有在需要以下能力时才使用 Client Component：
 
-* 状态管理
-* 事件监听
-* 浏览器 API
-* 动画交互
-* 弹窗、菜单、移动端 Sheet
+- 状态管理
+- 事件监听
+- 浏览器 API
+- 动画交互
+- 弹窗、菜单、移动端 Sheet
 
 Client Component 文件顶部必须写：
 
@@ -858,17 +834,17 @@ CNAME  www    cname.vercel-dns.com
 
 初期建议：
 
-| 类型    | 名称    | 目标               | 代理状态     |
-| ----- | ----- | ---------------- | -------- |
+| 类型  | 名称  | 目标                | 代理状态 |
+| ----- | ----- | ------------------- | -------- |
 | A     | `@`   | Vercel 提供的 IP    | DNS only |
 | CNAME | `www` | Vercel 提供的 CNAME | DNS only |
 
 初期不要直接开橙云代理。
 原因：
 
-* Vercel 证书签发更容易排错。
-* 避免 Cloudflare 与 Vercel 双层代理导致重定向、缓存或证书问题。
-* 等部署稳定后，再评估是否开启 Cloudflare 代理。
+- Vercel 证书签发更容易排错。
+- 避免 Cloudflare 与 Vercel 双层代理导致重定向、缓存或证书问题。
+- 等部署稳定后，再评估是否开启 Cloudflare 代理。
 
 ---
 
@@ -876,40 +852,40 @@ CNAME  www    cname.vercel-dns.com
 
 ### P0：必须完成
 
-* [ ] 初始化 Next.js 项目
-* [ ] 接入 shadcn/ui
-* [ ] 接入 Fumadocs
-* [ ] 完成首页 Hero
-* [ ] 完成功能卡片
-* [ ] 完成架构展示
-* [ ] 完成 `/docs`
-* [ ] 完成 `/download`
-* [ ] 部署到 Vercel
-* [ ] 绑定 `turboism.dev`
+- [ ] 初始化 Next.js 项目
+- [ ] 接入 shadcn/ui
+- [ ] 接入 Fumadocs
+- [ ] 完成首页 Hero
+- [ ] 完成功能卡片
+- [ ] 完成架构展示
+- [ ] 完成 `/docs`
+- [ ] 完成 `/download`
+- [ ] 部署到 Vercel
+- [ ] 绑定 `turboism.dev`
 
 ---
 
 ### P1：增强可信度
 
-* [ ] 增加 GitHub 链接
-* [ ] 增加截图区域
-* [ ] 增加 OpenGraph 图片
-* [ ] 增加 Changelog
-* [ ] 增加 Roadmap
-* [ ] 增加 FAQ
-* [ ] 增加安装警告与兼容性说明
+- [ ] 增加 GitHub 链接
+- [ ] 增加截图区域
+- [ ] 增加 OpenGraph 图片
+- [ ] 增加 Changelog
+- [ ] 增加 Roadmap
+- [ ] 增加 FAQ
+- [ ] 增加安装警告与兼容性说明
 
 ---
 
 ### P2：未来扩展
 
-* [ ] `/market` 静态插件市场
-* [ ] 插件 manifest 规范
-* [ ] GitHub Releases 自动同步
-* [ ] R2 下载镜像
-* [ ] 下载统计
-* [ ] RAG 文档问答
-* [ ] MCP / Agent 操作入口
+- [ ] `/market` 静态插件市场
+- [ ] 插件 manifest 规范
+- [ ] GitHub Releases 自动同步
+- [ ] R2 下载镜像
+- [ ] 下载统计
+- [ ] RAG 文档问答
+- [ ] MCP / Agent 操作入口
 
 ---
 
@@ -977,7 +953,7 @@ Mirror Download
 
 兼容性矩阵：
 
-| Turboism        | Cubism Editor | 状态           |
+| Turboism        | Cubism Editor | 状态         |
 | --------------- | ------------- | ------------ |
 | `0.1.0-preview` | `5.x`         | Experimental |
 | `0.2.0-preview` | `5.x`         | Planned      |
@@ -1010,16 +986,17 @@ It provides mapping-based reflection, Host API, framework services, runtime insp
 ```bash
 pnpm install
 pnpm dev
+```
 ````
 
 ## Routes
 
-* `/` Product landing page
-* `/docs` Documentation
-* `/download` Download page
-* `/changelog` Release notes
-* `/roadmap` Roadmap
-* `/market` Plugin marketplace placeholder
+- `/` Product landing page
+- `/docs` Documentation
+- `/download` Download page
+- `/changelog` Release notes
+- `/roadmap` Roadmap
+- `/market` Plugin marketplace placeholder
 
 ````
 
@@ -1062,14 +1039,14 @@ turboism-agent v0.1.0-preview
 
 每次发布前检查：
 
-* [ ] 首页无占位文案
-* [ ] Docs 可访问
-* [ ] Download 链接有效
-* [ ] GitHub 链接有效
-* [ ] 移动端导航正常
-* [ ] 暗色模式正常
-* [ ] OpenGraph 信息正确
-* [ ] 域名 HTTPS 正常
+- [ ] 首页无占位文案
+- [ ] Docs 可访问
+- [ ] Download 链接有效
+- [ ] GitHub 链接有效
+- [ ] 移动端导航正常
+- [ ] 暗色模式正常
+- [ ] OpenGraph 信息正确
+- [ ] 域名 HTTPS 正常
 
 ---
 

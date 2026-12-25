@@ -2,20 +2,18 @@ export const roadmap = {
   now: [
     "Java Agent bootstrap",
     "Mapping-based reflection layer",
-    "Basic Host API",
+    "Cubism 5.0–5.3 capability & compatibility matrix",
   ],
   next: [
-    "Plugin SDK",
+    "Out-of-process Python SDK runtime stabilization",
+    "Code-signed Windows installers",
     "Automation replay",
     "Runtime inspector",
   ],
   later: [
-    "Plugin Directory",
-    "MCP integration",
-    "AI-assisted Cubism operation",
+    "Verified macOS Cubism host support & launcher",
+    "Expanded Cubism Editor capability coverage",
+    "Community plugin ecosystem tooling",
   ],
-  experimental: [
-    "Runtime frame optimization",
-    "Model operation tracing",
-  ],
+  experimental: ["Runtime frame optimization", "Model operation tracing"],
 };

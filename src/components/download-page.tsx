@@ -1,9 +1,26 @@
 'use client';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import Link from 'next/link';
+import { AnimatePresence, m } from 'motion/react';
+import { useLocale } from '@/components/locale-provider';
+import { BorderBeam } from '@/components/motion/border-beam';
+import { useMotionFeaturesReady } from '@/components/motion/features-ready';
+import { ChannelTransition } from '@/components/motion/reveal';
+import { SlidingNumber } from '@/components/motion/sliding-number';
+import {
+  DURATION_BASE_SEC,
+  DURATION_FAST_SEC,
+  REVEAL_OFFSET_PX,
+  SPRING_SNAPPY,
+  VIEWPORT_ONCE,
+  VIOLET_EASE,
+  computeStaggerDelay,
+} from '@/components/motion/tokens';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
-import { persistLanguage, type Language } from '@/lib/i18n';
+import { toHtmlLang } from '@/lib/i18n';
 import { API_ORIGIN, formatArtifactSize, type ReleaseChannel, type SourceId, type DownloadAsset, type UpdateDocument } from '@/lib/releases/client.mjs';
+import { filterPreviousReleases, GITHUB_RELEASES_PAGE_URL, type ReleaseHistoryResult } from '@/lib/releases/history.mjs';
 import { loadUpdateDocumentResilient } from '@/lib/releases/resilient.mjs';
 import { chooseDownloadRoute, isDownloadRouteInFlight, mirrorCandidates, readCachedDownloadRoute } from '@/lib/releases/automatic-source.mjs';
 import { downloadCopy, unavailableMessage, type DownloadCopy } from './download-copy';
@@ -11,18 +28,23 @@ import styles from './download-page.module.css';
 import { ReleaseNotes } from './release-notes';
 import { DownloadCount } from './download-counts';
 import { useDownloadCounts } from './use-download-counts';
-import { DEFAULT_COMPATIBILITY_URL, selectReleaseCompatibility, selectReleaseNotes } from '@/lib/releases/release-details.mjs';
+import { defaultCompatibilityUrl, selectReleaseCompatibility, selectReleaseNotes } from '@/lib/releases/release-details.mjs';
 import { applyTiltVariables, resetTiltVariables } from '@/lib/tilt-3d';
 
 const DOWNLOAD_CARD_MAX_TILT_DEG = 3;
 
-export function DownloadPageView({ initial, initialLocale, initialCumulative, showDownloadCounts = false }: { initial: UpdateDocument; initialLocale: Language; initialCumulative?: number | null; showDownloadCounts?: boolean }) {
-  const [lang, setLang] = useState(initialLocale), [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
+const EMPTY_HISTORY: ReleaseHistoryResult = { status: 'unavailable', releases: [], fetchedAt: '' };
+
+export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, initialCumulative, showDownloadCounts = false }: { initial: UpdateDocument; initialHistory?: ReleaseHistoryResult; initialCumulative?: number | null; showDownloadCounts?: boolean }) {
+  const { lang, setLang } = useLocale();
+  const featuresReady = useMotionFeaturesReady();
+  const [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
   const [data, setData] = useState<UpdateDocument>(initial), [busy, setBusy] = useState(false);
   const [switchDirection, setSwitchDirection] = useState<'forward' | 'backward' | null>(null);
   const [cumulative, setCumulative] = useState<number | null>(initialCumulative ?? null);
   const [maxCollapsedHeight, setMaxCollapsedHeight] = useState<number | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isArchiveExpanded, setIsArchiveExpanded] = useState(false);
   const [isTooLong, setIsTooLong] = useState(false);
   const downloadColRef = useRef<HTMLDivElement>(null);
   const notesRef = useRef<HTMLElement>(null);
@@ -56,11 +78,10 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
   }, [showDownloadCounts]);
 
   useEffect(() => () => pending.current?.abort(), []);
-  useEffect(() => { document.documentElement.lang=lang==='zh'?'zh-CN':lang; }, [lang]);
-  function changeLanguage(next:Language) { setLang(next); persistLanguage(next); }
   async function choose(next:ReleaseChannel, updateHistory=true) {
     setSwitchDirection(next === channel ? null : next === 'beta' ? 'forward' : 'backward');
     setIsExpanded(false);
+    setIsArchiveExpanded(false);
     pending.current?.abort(); const controller = new AbortController(); pending.current = controller;
     const request = ++sequence.current;
     setChannel(next); setBusy(true);
@@ -158,42 +179,76 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
     const timer=setTimeout(runProbe,350);
     return ()=>{clearTimeout(timer);controller.abort();};
   },[sampleAsset,channel,probeKey]);
-  const guide=`/docs/${lang}/use/overview`;
+  const guide = channel === 'beta' ? `/docs/${lang}/beta/use/overview` : `/docs/${lang}/use/overview`;
+  const archiveHeadingId = useId();
+  const archiveBodyId = useId();
+  const previousReleases = filterPreviousReleases(initialHistory.releases, channel, release?.version ?? null).slice(0, 10);
+  const dateFormatter = new Intl.DateTimeFormat(toHtmlLang(lang), { dateStyle: 'medium', timeZone: 'UTC' });
 
-  return <div className={styles.site}><SiteHeader lang={lang} setLang={changeLanguage}/><main className={styles.main}>
+  return <div className={styles.site}><SiteHeader lang={lang} setLang={setLang}/><main className={styles.main}>
     <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{renderHeroTitle(text.title, showDownloadCounts?cumulative:null)}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
     <div className={styles.controls}>
       <div className={styles.channels} data-active-channel={channel} role="group" aria-label={text.channel}>
-        <span className={styles.channelIndicator} aria-hidden="true" />
         {(['stable','beta'] as const).map(value => (
           <button key={value} type="button" data-channel={value} aria-pressed={channel === value} onClick={() => void choose(value)}>
-            <span>{text[value]}</span>
-            <small>{text[value === 'stable' ? 'stableHint' : 'betaHint']}</small>
+            {channel === value && (
+              <m.span
+                layoutId="download-channel-pill"
+                className={styles.channelIndicator}
+                transition={SPRING_SNAPPY}
+                aria-hidden="true"
+              />
+            )}
+            <span className={styles.channelLabel}>{text[value]}</span>
+            <small className={styles.channelHint}>{text[value === 'stable' ? 'stableHint' : 'betaHint']}</small>
           </button>
         ))}
       </div>
       {release && (
-        <div key={`${release.channel}-${release.version}`} className={styles.metaRow} data-switch-dir={switchDirection ?? undefined}>
-          <div className={styles.releaseMeta}>
-            <strong>{text.version} {release.version}</strong>
-            {release.buildNumber !== null && <span>Build {release.buildNumber}</span>}
-            <span>{new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : lang, {dateStyle: 'medium', timeZone: 'UTC'}).format(new Date(release.publishedAt))} UTC</span>
-            <a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">
-              {text.revision} <code>{release.sourceRevision.slice(0, 8)}</code> ↗
-            </a>
-            {showDownloadCounts && <DownloadCount key={release.version} version={release.version} lang={lang} data={counts} />}
+        <ChannelTransition
+          transitionKey={`${release.channel}-${release.version}`}
+          direction={switchDirection}
+          className={styles.metaRowWrap}
+        >
+          <div className={styles.metaRow} data-switch-dir={switchDirection ?? undefined}>
+            <div className={styles.releaseMeta}>
+              <strong>{text.version} {release.version}</strong>
+              {release.buildNumber !== null && <span>Build {release.buildNumber}</span>}
+              <span>{new Intl.DateTimeFormat(toHtmlLang(lang), {dateStyle: 'medium', timeZone: 'UTC'}).format(new Date(release.publishedAt))} UTC</span>
+              <a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">
+                {text.revision} <code>{release.sourceRevision.slice(0, 8)}</code> ↗
+              </a>
+              {showDownloadCounts && <DownloadCount key={release.version} version={release.version} lang={lang} data={counts} />}
+            </div>
+            <p className={styles.compatibility} data-release-compatibility={compatibility.hasDetails ? 'ready' : 'fallback'}>
+              <span data-compatibility-summary>{compatibility.summary ?? text.compatibility}</span>
+              <a data-compatibility-link href={compatibility.matrixUrl}>{text.compatibilityDetails} →</a>
+            </p>
           </div>
-          <p className={styles.compatibility} data-release-compatibility={compatibility.hasDetails ? 'ready' : 'fallback'}>
-            <span data-compatibility-summary>{compatibility.summary ?? text.compatibility}</span>
-            <a data-compatibility-link href={compatibility.matrixUrl}>{text.compatibilityDetails} →</a>
-          </p>
-        </div>
+        </ChannelTransition>
       )}
     </div>
-    {channel !== 'stable' && <p className={styles.warning}>{text.betaWarning}</p>}
+    <AnimatePresence initial={false}>
+      {channel !== 'stable' && (
+        <m.p
+          key="beta-warning"
+          className={styles.warning}
+          initial={featuresReady ? { opacity: 0, y: -REVEAL_OFFSET_PX * 0.5 } : false}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -REVEAL_OFFSET_PX * 0.4 }}
+          transition={{ duration: DURATION_FAST_SEC, ease: VIOLET_EASE }}
+        >
+          {text.betaWarning}
+        </m.p>
+      )}
+    </AnimatePresence>
     <div aria-busy={busy} aria-live="polite" className={styles.results}>
-      {busy ? <div className={styles.state}><span className={styles.loader} aria-hidden="true"/><h2>{text.loading}</h2></div> : release ? <>
-        <div key={`${release.channel}-${release.version}`} className={styles.contentGrid} data-switch-dir={switchDirection ?? undefined}>
+      {busy ? <div className={styles.state}><span className={styles.loader} aria-hidden="true"/><h2>{text.loading}</h2></div> : release ? (
+        <ChannelTransition
+          transitionKey={`${release.channel}-${release.version}`}
+          direction={switchDirection}
+        >
+          <div className={styles.contentGrid} data-switch-dir={switchDirection ?? undefined}>
           <div ref={downloadColRef} className={styles.downloadCol}>
             <div className={styles.variantsContainer}>
               {installerAsset && (
@@ -286,14 +341,109 @@ export function DownloadPageView({ initial, initialLocale, initialCumulative, sh
             </section>
           </div>
         </div>
-      </> : <section key={`${channel}-${data.status}`} className={styles.state} data-switch-dir={switchDirection ?? undefined} data-release-status={data.status} data-release-error={data.status==='unavailable'?data.error.code:undefined}>
+        </ChannelTransition>
+      ) : <section key={`${channel}-${data.status}`} className={styles.state} data-switch-dir={switchDirection ?? undefined} data-release-status={data.status} data-release-error={data.status==='unavailable'?data.error.code:undefined}>
         {data.status !== 'unavailable' && <p className={styles.stateLabel}>{text[channel]}</p>}
         <h2>{data.status==='not_published'?text.empty:text.unavailable}</h2>
         <p>{data.status==='not_published'?text.emptyText:unavailableMessage(text,data.status==='unavailable'?data.error.code:'')}</p>
         <div className={styles.stateActions}><button type="button" onClick={()=>void choose(channel,false)}>{text.retry} ↻</button><a href="https://github.com/turboism/Turboism/releases" target="_blank" rel="noopener noreferrer">{text.githubPage} ↗</a></div>
       </section>}
     </div>
-    <section className={styles.guide}><h2>{text.install}</h2><p>{compatibility.summary ?? text.compatibility}</p><div className={styles.guideLinks}><a href={guide}>{text.guide} →</a><a href={compatibility.matrixUrl ?? DEFAULT_COMPATIBILITY_URL}>{text.compatibilityDetails} →</a></div></section>
+    <section className={styles.archive} data-previous-versions data-archive-expanded={isArchiveExpanded} aria-labelledby={archiveHeadingId}>
+      <div className={styles.archiveHeader}>
+        <div>
+          <h2 id={archiveHeadingId}>
+            <button
+              type="button"
+              className={styles.archiveToggle}
+              onClick={() => setIsArchiveExpanded(expanded => !expanded)}
+              aria-expanded={isArchiveExpanded}
+              aria-controls={archiveBodyId}
+            >
+              <span>{text.previousVersions}</span>
+              <span aria-hidden="true" className={styles.toggleArrow}>{isArchiveExpanded ? '↑' : '↓'}</span>
+            </button>
+          </h2>
+          <p className={styles.archiveHint}>{text.previousVersionsHint}</p>
+        </div>
+        <div className={styles.archiveHeaderLinks}>
+          <Link href={channel === 'stable' ? '/changelog?channel=stable' : `/changelog?channel=${channel}`}>
+            {text.viewChangelog} →
+          </Link>
+          <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
+            {text.githubPage} ↗
+          </a>
+        </div>
+      </div>
+      <div id={archiveBodyId} className={styles.archiveBody} hidden={!isArchiveExpanded}>
+        {initialHistory.status === 'unavailable' ? (
+          <div className={styles.archiveFallback} data-previous-versions-status="unavailable">
+            <p>{text.previousVersionsUnavailable}</p>
+            <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
+              {text.githubPage} ↗
+            </a>
+          </div>
+        ) : previousReleases.length === 0 ? (
+          <div className={styles.archiveFallback} data-previous-versions-status="empty">
+            <p>{text.previousVersionsEmpty}</p>
+            <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
+              {text.githubPage} ↗
+            </a>
+          </div>
+        ) : (
+          <ul className={styles.archiveList} data-previous-versions-status="ready">
+            {previousReleases.map((item, index) => (
+                <m.li
+                  key={featuresReady ? item.tag : `pending-${item.tag}`}
+                  className={styles.archiveItem}
+                  data-archive-version={item.version}
+                  initial={featuresReady ? { opacity: 0, y: REVEAL_OFFSET_PX * 0.6 } : false}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={VIEWPORT_ONCE}
+                  transition={{
+                    duration: DURATION_BASE_SEC,
+                    delay: computeStaggerDelay(index),
+                    ease: VIOLET_EASE,
+                  }}
+                >
+                  <div className={styles.archiveMeta}>
+                    <span className={styles.archiveVersion}>v{item.version}</span>
+                    <time dateTime={item.publishedAt}>{dateFormatter.format(new Date(item.publishedAt))} UTC</time>
+                  </div>
+                  <div className={styles.archiveLinks}>
+                    {item.installer && (
+                      <a className={styles.archivePrimaryLink} href={item.installer.url} target="_blank" rel="noopener noreferrer">
+                        <span>{text.windows}</span>
+                        <span className={styles.archiveSize}>{formatArtifactSize(item.installer.size)}</span>
+                      </a>
+                    )}
+                    {item.installer?.checksumUrl && (
+                      <a className={styles.archiveLink} href={item.installer.checksumUrl} target="_blank" rel="noopener noreferrer">
+                        {text.installerChecksum}
+                      </a>
+                    )}
+                    {item.portable && (
+                      <a className={styles.archiveLink} href={item.portable.url} target="_blank" rel="noopener noreferrer">
+                        <span>{text.portable}</span>
+                        <span className={styles.archiveSize}>{formatArtifactSize(item.portable.size)}</span>
+                      </a>
+                    )}
+                    {item.portable?.checksumUrl && (
+                      <a className={styles.archiveLink} href={item.portable.checksumUrl} target="_blank" rel="noopener noreferrer">
+                        {text.portableChecksum}
+                      </a>
+                    )}
+                    <a className={styles.archiveLink} href={item.githubReleaseUrl} target="_blank" rel="noopener noreferrer">
+                      {text.githubRelease} ↗
+                    </a>
+                  </div>
+                </m.li>
+              ))}
+          </ul>
+        )}
+      </div>
+    </section>
+    <section className={styles.guide}><h2>{text.install}</h2><p>{compatibility.summary ?? text.compatibility}</p><div className={styles.guideLinks}><a href={guide}>{text.guide} →</a><a href={compatibility.matrixUrl ?? defaultCompatibilityUrl(lang)}>{text.compatibilityDetails} →</a></div></section>
   </main><SiteFooter lang={lang}/></div>;
 }
 
@@ -311,7 +461,7 @@ function renderHeroTitle(title: string, count: number | null) {
           ism
           {count != null && (
             <span className={styles.heroBackdropCount} aria-hidden="true">
-              {count}
+              <SlidingNumber value={count} />
             </span>
           )}
         </span>
@@ -351,25 +501,23 @@ function PortableDownloadSection({
       data-asset-key={asset.key}
       data-asset-sha256={asset.sha256}
     >
-      <div className={styles.portableStub}>
-        <div className={styles.portableRow}>
-          <a
-            className={styles.portableLink}
-            href={primaryHref}
-            aria-describedby={descriptionId}
-            data-auto-source={useEdge ? 'edge' : 'official'}
-          >
-            {text.portable}
-          </a>
+      <a
+        className={styles.portableStub}
+        href={primaryHref}
+        aria-describedby={descriptionId}
+        data-auto-source={useEdge ? 'edge' : 'official'}
+      >
+        <span className={styles.portableRow}>
+          <span className={styles.portableLink}>{text.portable}</span>
           <span className={styles.portableMeta}>
             {formatArtifactSize(asset.size)}
           </span>
-        </div>
+        </span>
         <span id={descriptionId} className="sr-only">
           {`${text.download} ${asset.name}`}
         </span>
         <span hidden aria-hidden="true">{asset.sha256} {text.portableHint}</span>
-      </div>
+      </a>
     </div>
   );
 }
@@ -426,6 +574,7 @@ function AssetCard({
       <h2>{title}</h2>
       <p>{hint}</p>
       <a className={styles.download} href={primaryHref} aria-label={`${text.download} ${asset.name}`} data-auto-source={useEdge?'edge':'official'}>
+        {showRecommended && <BorderBeam variant="primary" />}
         {text.download}
       </a>
       <span hidden aria-hidden="true">{asset.sha256}</span>
