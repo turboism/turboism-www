@@ -113,3 +113,52 @@ test("homepage panel tabs ship ACP, performance and features copy in every local
   assert.match(panelsSource, /useState<PanelsTabKey>\(["']acp["']\)/);
   assert.match(homeCss, /\.vh-acp-tab\[aria-selected='true'\]::after \{ background: #6051CF; \}/);
 });
+
+test("ACP preview tool calls only use registered turboism.* MCP tool names and avoid fictional CLI snippets", () => {
+  const forbidden = [
+    "turboism-mcp --workspace",
+    "parameters.batch_transfer",
+    "atlas.auto_pack",
+    "masks.check_duplicates",
+    "masks.import_relations",
+    "runtime.inspect",
+    "pose_grid.preview",
+    "deformers.bind",
+    "mcp.attach",
+    "params.batch_copy",
+  ];
+  const serialized = JSON.stringify({ acpCopy, panelsCopy });
+  for (const token of forbidden) {
+    assert.ok(!serialized.includes(token), `forbidden fictional MCP token present: ${token}`);
+  }
+
+  for (const locale of ["en", "zh", "ja", "ko"] as const) {
+    let toolCount = 0;
+    for (const sessionCopy of acpCopy[locale].sessions.items) {
+      for (const block of sessionCopy.blocks) {
+        if (block.kind !== "tools") continue;
+        for (const tool of block.items) {
+          toolCount += 1;
+          assert.match(
+            tool.name,
+            /^turboism\.[a-z_]+(?:\.[a-z_]+)+$/,
+            `${locale}: tool "${tool.name}" must use the registered turboism.<domain>.<action> namespace`,
+          );
+        }
+      }
+    }
+    assert.ok(toolCount >= 8, `${locale} must showcase registered MCP tool calls`);
+  }
+});
+
+test("ACP preview caption and connection status clearly communicate preview boundaries in every locale", () => {
+  assert.doesNotMatch(panelsCopy.en.caption.acp, /\blive\b/i);
+  assert.doesNotMatch(panelsCopy.zh.caption.acp, /实时/);
+  assert.doesNotMatch(panelsCopy.ja.caption.acp, /ライブ/);
+  assert.doesNotMatch(panelsCopy.ko.caption.acp, /실시간/);
+
+  assert.match(acpCopy.en.status.connected, /preview/i);
+  assert.match(acpCopy.zh.status.connected, /示意|预览/);
+  assert.match(acpCopy.ja.status.connected, /プレビュー/);
+  assert.match(acpCopy.ko.status.connected, /미리보기/);
+});

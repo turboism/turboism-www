@@ -151,8 +151,12 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
             {
               kind: "tools",
               items: [
-                { name: "runtime.inspect", detail: "512 parameters · 96 deformers", state: "done" },
-                { name: "pose_grid.preview", detail: "9-grid render ready", state: "done" },
+                {
+                  name: "turboism.model_objects.read",
+                  detail: "512 parameters · 96 deformers",
+                  state: "done",
+                },
+                { name: "turboism.render.pose_grid", detail: "9-grid render ready", state: "done" },
               ],
             },
             {
@@ -162,7 +166,13 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
             { kind: "prompt", text: "Add those three eyelid bindings." },
             {
               kind: "tools",
-              items: [{ name: "deformers.bind", detail: "3 eyelid bindings ready", state: "wait" }],
+              items: [
+                {
+                  name: "turboism.parameter_bindings.write",
+                  detail: "3 eyelid bindings ready",
+                  state: "wait",
+                },
+              ],
             },
             {
               kind: "text",
@@ -183,8 +193,16 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
             {
               kind: "tools",
               items: [
-                { name: "masks.check_duplicates", detail: "3 duplicates found", state: "done" },
-                { name: "masks.import_relations", detail: "12 groups ready", state: "wait" },
+                {
+                  name: "turboism.authoring.masks.read",
+                  detail: "3 duplicate masks found",
+                  state: "done",
+                },
+                {
+                  name: "turboism.authoring.masks.write",
+                  detail: "12 groups ready",
+                  state: "wait",
+                },
               ],
             },
             { kind: "text", text: "Switch to Write before the second step can run." },
@@ -220,8 +238,16 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
             {
               kind: "tools",
               items: [
-                { name: "mcp.attach", detail: "stdio bridge · write access", state: "done" },
-                { name: "atlas.auto_pack", detail: "coverage 94.2% · 0 overlaps", state: "done" },
+                {
+                  name: "turboism.documents.read",
+                  detail: "active model · stdio bridge",
+                  state: "done",
+                },
+                {
+                  name: "turboism.atlas.plan",
+                  detail: "layout plan · 94.2% coverage · 0 overlaps",
+                  state: "done",
+                },
               ],
             },
             { kind: "text", text: "Ask for a pose preview, then check the result together." },
@@ -248,7 +274,11 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
             {
               kind: "tools",
               items: [
-                { name: "params.batch_copy", detail: "3 targets · 18 parameters", state: "done" },
+                {
+                  name: "turboism.parameter_bindings.write",
+                  detail: "3 targets · 18 parameters",
+                  state: "done",
+                },
               ],
             },
             { kind: "text", text: "Copied with links kept; nothing overwrote the existing keys." },
@@ -314,7 +344,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       sdks,
     },
     status: {
-      connected: "Connected",
+      connected: "Connected (preview)",
       connecting: "Connecting to the agent…",
       connectingShort: "Connecting…",
       reconnect: "Reconnect",
@@ -369,15 +399,25 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
             {
               kind: "tools",
               items: [
-                { name: "runtime.inspect", detail: "512 个参数 · 96 个变形器", state: "done" },
-                { name: "pose_grid.preview", detail: "九宫格预览已生成", state: "done" },
+                {
+                  name: "turboism.model_objects.read",
+                  detail: "512 个参数 · 96 个变形器",
+                  state: "done",
+                },
+                { name: "turboism.render.pose_grid", detail: "九宫格预览已生成", state: "done" },
               ],
             },
             { kind: "text", text: "X/Y/Z 与 XY/XZ/YZ 已绑定，眼睑跟随还差 3 处。" },
             { kind: "prompt", text: "把这三处眼睑绑定补上。" },
             {
               kind: "tools",
-              items: [{ name: "deformers.bind", detail: "3 处眼睑绑定待写入", state: "wait" }],
+              items: [
+                {
+                  name: "turboism.parameter_bindings.write",
+                  detail: "3 处眼睑绑定待写入",
+                  state: "wait",
+                },
+              ],
             },
             { kind: "text", text: "切到「写」后我会绑定它们，撤销栈会保持完整。" },
           ],
@@ -392,8 +432,16 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
             {
               kind: "tools",
               items: [
-                { name: "masks.check_duplicates", detail: "发现 3 组重复", state: "done" },
-                { name: "masks.import_relations", detail: "12 组关系待写入", state: "wait" },
+                {
+                  name: "turboism.authoring.masks.read",
+                  detail: "发现 3 组重复蒙版",
+                  state: "done",
+                },
+                {
+                  name: "turboism.authoring.masks.write",
+                  detail: "12 组关系待写入",
+                  state: "wait",
+                },
               ],
             },
             { kind: "text", text: "运行第二步之前需要先切到「写」。" },
@@ -422,8 +470,16 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
             {
               kind: "tools",
               items: [
-                { name: "mcp.attach", detail: "stdio 桥接 · 写入权限", state: "done" },
-                { name: "atlas.auto_pack", detail: "覆盖率 94.2% · 0 重叠", state: "done" },
+                {
+                  name: "turboism.documents.read",
+                  detail: "当前模型 · stdio 桥接",
+                  state: "done",
+                },
+                {
+                  name: "turboism.atlas.plan",
+                  detail: "排布方案 · 覆盖率 94.2% · 0 重叠",
+                  state: "done",
+                },
               ],
             },
             { kind: "text", text: "可以让我生成一组姿势预览，再一起检查结果。" },
@@ -444,7 +500,13 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
           blocks: [
             {
               kind: "tools",
-              items: [{ name: "params.batch_copy", detail: "3 个目标 · 18 个参数", state: "done" }],
+              items: [
+                {
+                  name: "turboism.parameter_bindings.write",
+                  detail: "3 个目标 · 18 个参数",
+                  state: "done",
+                },
+              ],
             },
             { kind: "text", text: "已保留关联复制，没有覆盖已有的键。" },
           ],
@@ -500,7 +562,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       sdks,
     },
     status: {
-      connected: "已连接",
+      connected: "已连接（界面示意）",
       connecting: "正在连接 Agent…",
       connectingShort: "连接中…",
       reconnect: "重新连接",
@@ -559,11 +621,11 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
               kind: "tools",
               items: [
                 {
-                  name: "runtime.inspect",
+                  name: "turboism.model_objects.read",
                   detail: "512 パラメータ · 96 デフォーマー",
                   state: "done",
                 },
-                { name: "pose_grid.preview", detail: "9分割プレビュー完成", state: "done" },
+                { name: "turboism.render.pose_grid", detail: "9分割プレビュー完成", state: "done" },
               ],
             },
             {
@@ -575,7 +637,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
               kind: "tools",
               items: [
                 {
-                  name: "deformers.bind",
+                  name: "turboism.parameter_bindings.write",
                   detail: "まぶたの追従3か所を書き込み待ち",
                   state: "wait",
                 },
@@ -597,8 +659,16 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
             {
               kind: "tools",
               items: [
-                { name: "masks.check_duplicates", detail: "重複 3 組", state: "done" },
-                { name: "masks.import_relations", detail: "12 組を書き込み待ち", state: "wait" },
+                {
+                  name: "turboism.authoring.masks.read",
+                  detail: "重複マスク 3 組",
+                  state: "done",
+                },
+                {
+                  name: "turboism.authoring.masks.write",
+                  detail: "12 組を書き込み待ち",
+                  state: "wait",
+                },
               ],
             },
             { kind: "text", text: "2つ目のステップの前に「書き込み」へ切り替えてください。" },
@@ -634,8 +704,16 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
             {
               kind: "tools",
               items: [
-                { name: "mcp.attach", detail: "stdio ブリッジ · 書込権限", state: "done" },
-                { name: "atlas.auto_pack", detail: "カバー率 94.2% · 重複なし", state: "done" },
+                {
+                  name: "turboism.documents.read",
+                  detail: "現在のモデル · stdio ブリッジ",
+                  state: "done",
+                },
+                {
+                  name: "turboism.atlas.plan",
+                  detail: "配置案 · カバー率 94.2% · 重複なし",
+                  state: "done",
+                },
               ],
             },
             { kind: "text", text: "ポーズプレビューを頼んで、結果を一緒に確認できます。" },
@@ -661,7 +739,13 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
           blocks: [
             {
               kind: "tools",
-              items: [{ name: "params.batch_copy", detail: "3件 · 18パラメータ", state: "done" }],
+              items: [
+                {
+                  name: "turboism.parameter_bindings.write",
+                  detail: "3件 · 18パラメータ",
+                  state: "done",
+                },
+              ],
             },
             { kind: "text", text: "リンクを保ったままコピーし、既存のキーは上書きしていません。" },
           ],
@@ -724,7 +808,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       sdks,
     },
     status: {
-      connected: "接続しました",
+      connected: "接続済み（プレビュー）",
       connecting: "エージェントに接続中…",
       connectingShort: "接続中…",
       reconnect: "再接続",
@@ -782,8 +866,16 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
             {
               kind: "tools",
               items: [
-                { name: "runtime.inspect", detail: "파라미터 512개 · 디포머 96개", state: "done" },
-                { name: "pose_grid.preview", detail: "9분할 미리보기 생성됨", state: "done" },
+                {
+                  name: "turboism.model_objects.read",
+                  detail: "파라미터 512개 · 디포머 96개",
+                  state: "done",
+                },
+                {
+                  name: "turboism.render.pose_grid",
+                  detail: "9분할 미리보기 생성됨",
+                  state: "done",
+                },
               ],
             },
             {
@@ -794,7 +886,11 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
             {
               kind: "tools",
               items: [
-                { name: "deformers.bind", detail: "눈꺼풀 추종 3곳 기록 대기", state: "wait" },
+                {
+                  name: "turboism.parameter_bindings.write",
+                  detail: "눈꺼풀 추종 3곳 기록 대기",
+                  state: "wait",
+                },
               ],
             },
             {
@@ -816,8 +912,16 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
             {
               kind: "tools",
               items: [
-                { name: "masks.check_duplicates", detail: "중복 3쌍 발견", state: "done" },
-                { name: "masks.import_relations", detail: "12개 그룹 기록 대기", state: "wait" },
+                {
+                  name: "turboism.authoring.masks.read",
+                  detail: "중복 마스크 3쌍 발견",
+                  state: "done",
+                },
+                {
+                  name: "turboism.authoring.masks.write",
+                  detail: "12개 그룹 기록 대기",
+                  state: "wait",
+                },
               ],
             },
             { kind: "text", text: "두 번째 단계를 실행하려면 쓰기로 전환해야 합니다." },
@@ -853,8 +957,16 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
             {
               kind: "tools",
               items: [
-                { name: "mcp.attach", detail: "stdio 브리지 · 쓰기 권한", state: "done" },
-                { name: "atlas.auto_pack", detail: "커버리지 94.2% · 겹침 0", state: "done" },
+                {
+                  name: "turboism.documents.read",
+                  detail: "현재 모델 · stdio 브리지",
+                  state: "done",
+                },
+                {
+                  name: "turboism.atlas.plan",
+                  detail: "배치 계획 · 커버리지 94.2% · 겹침 0",
+                  state: "done",
+                },
               ],
             },
             { kind: "text", text: "포즈 미리보기를 요청하고 결과를 함께 확인할 수 있습니다." },
@@ -881,7 +993,11 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
             {
               kind: "tools",
               items: [
-                { name: "params.batch_copy", detail: "3개 대상 · 18개 파라미터", state: "done" },
+                {
+                  name: "turboism.parameter_bindings.write",
+                  detail: "3개 대상 · 18개 파라미터",
+                  state: "done",
+                },
               ],
             },
             { kind: "text", text: "연결을 유지한 채 복사했고 기존 키는 덮어쓰지 않았습니다." },
@@ -949,7 +1065,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       sdks,
     },
     status: {
-      connected: "연결되었습니다",
+      connected: "연결됨 (미리보기)",
       connecting: "에이전트에 연결 중…",
       connectingShort: "연결 중…",
       reconnect: "다시 연결",
