@@ -1,6 +1,7 @@
 'use client';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { AnimatePresence, m } from 'motion/react';
 import { useLocale } from '@/components/locale-provider';
 import { BorderBeam } from '@/components/motion/border-beam';
@@ -21,36 +22,50 @@ import { SiteFooter } from '@/components/site-footer';
 import { toHtmlLang } from '@/lib/i18n';
 import { API_ORIGIN, formatArtifactSize, type ReleaseChannel, type SourceId, type DownloadAsset, type UpdateDocument } from '@/lib/releases/client.mjs';
 import { filterPreviousReleases, GITHUB_RELEASES_PAGE_URL, type ReleaseHistoryResult } from '@/lib/releases/history.mjs';
-import { loadUpdateDocumentResilient } from '@/lib/releases/resilient.mjs';
 import { chooseDownloadRoute, isDownloadRouteInFlight, mirrorCandidates, readCachedDownloadRoute } from '@/lib/releases/automatic-source.mjs';
 import { downloadCopy, unavailableMessage, type DownloadCopy } from './download-copy';
 import styles from './download-page.module.css';
-import { ReleaseNotes } from './release-notes';
 import { DownloadCount } from './download-counts';
 import { useDownloadCounts } from './use-download-counts';
-import { defaultCompatibilityUrl, selectReleaseCompatibility, selectReleaseNotes } from '@/lib/releases/release-details.mjs';
+import { defaultCompatibilityUrl, selectReleaseCompatibility, type ReleaseNotesMeta } from '@/lib/releases/release-details.mjs';
 import { applyTiltVariables, resetTiltVariables } from '@/lib/tilt-3d';
 
 const DOWNLOAD_CARD_MAX_TILT_DEG = 3;
 
 const EMPTY_HISTORY: ReleaseHistoryResult = { status: 'unavailable', releases: [], fetchedAt: '' };
 
-export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, initialCumulative, showDownloadCounts = false }: { initial: UpdateDocument; initialHistory?: ReleaseHistoryResult; initialCumulative?: number | null; showDownloadCounts?: boolean }) {
+export function DownloadPageView({
+  initial,
+  releaseNotes = null,
+  releaseNotesMeta = null,
+  initialHistory = EMPTY_HISTORY,
+  initialCumulative,
+  showDownloadCounts = false,
+}: {
+  initial: UpdateDocument;
+  releaseNotes?: ReactNode;
+  releaseNotesMeta?: ReleaseNotesMeta | null;
+  initialHistory?: ReleaseHistoryResult;
+  initialCumulative?: number | null;
+  showDownloadCounts?: boolean;
+}) {
   const { lang, setLang } = useLocale();
+  const router = useRouter();
   const featuresReady = useMotionFeaturesReady();
-  const [channel, setChannel] = useState<ReleaseChannel>(initial.channel);
-  const [data, setData] = useState<UpdateDocument>(initial), [busy, setBusy] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [pendingChannel, setPendingChannel] = useState<ReleaseChannel | null>(null);
+  const channel: ReleaseChannel = isPending && pendingChannel ? pendingChannel : initial.channel;
+  const busy = isPending;
   const [switchDirection, setSwitchDirection] = useState<'forward' | 'backward' | null>(null);
   const [cumulative, setCumulative] = useState<number | null>(initialCumulative ?? null);
   const [maxCollapsedHeight, setMaxCollapsedHeight] = useState<number | null>(null);
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [isArchiveExpanded, setIsArchiveExpanded] = useState(false);
+  const [expandedReleaseKey, setExpandedReleaseKey] = useState<string | null>(null);
+  const [archiveExpandedChannel, setArchiveExpandedChannel] = useState<ReleaseChannel | null>(null);
   const [isTooLong, setIsTooLong] = useState(false);
   const downloadColRef = useRef<HTMLDivElement>(null);
   const notesRef = useRef<HTMLElement>(null);
   const notesContentRef = useRef<HTMLDivElement>(null);
   const [routeResult, setRouteResult] = useState<{key:string;route:'official'|'edge';status:'ready'|'skipped'}|null>(null);
-  const pending = useRef<AbortController|null>(null), sequence = useRef(0);
   const text = downloadCopy[lang];
 
   useEffect(() => {
@@ -77,38 +92,35 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
     };
   }, [showDownloadCounts]);
 
-  const lastLocation = useRef<string | null>(null);
-  useEffect(() => () => pending.current?.abort(), []);
-  async function choose(next:ReleaseChannel, updateHistory=true) {
+  function choose(next: ReleaseChannel) {
     setSwitchDirection(next === channel ? null : next === 'beta' ? 'forward' : 'backward');
-    setIsExpanded(false);
-    setIsArchiveExpanded(false);
-    pending.current?.abort(); const controller = new AbortController(); pending.current = controller;
-    const request = ++sequence.current;
-    setChannel(next); setBusy(true);
-    if(updateHistory) {
-      const nextUrl = next==='stable'?'/download':`/download?channel=${next}`;
-      window.history.pushState(null,'',nextUrl);
-      lastLocation.current = nextUrl;
-    }
-    const parsed = await loadUpdateDocumentResilient(next,fetch,controller.signal);
-    if(!controller.signal.aborted && request===sequence.current) { setData(parsed); setBusy(false); }
+    setExpandedReleaseKey(null);
+    setArchiveExpandedChannel(null);
+    setPendingChannel(next);
+    const nextUrl = next === 'stable' ? '/download' : `/download?channel=${next}`;
+    startTransition(() => {
+      if (next === initial.channel) {
+        router.refresh();
+      } else {
+        router.push(nextUrl, { scroll: false });
+      }
+    });
   }
-  useEffect(()=>{
-    lastLocation.current = `${window.location.pathname}${window.location.search}`;
-    const back=()=>{
-      const next = `${window.location.pathname}${window.location.search}`;
-      if(next===lastLocation.current) return; // Ignore same-document hash jumps (e.g., skip link).
-      lastLocation.current = next;
-      window.location.reload();
-    }; // Restore server-verified state on browser history navigation.
-    window.addEventListener('popstate',back);return()=>window.removeEventListener('popstate',back);
-  },[]);
-  const release=!busy && data.channel===channel && data.status==='ready'?data.release:null;
+  function retry() {
+    setSwitchDirection(null);
+    setPendingChannel(initial.channel);
+    startTransition(() => {
+      router.refresh();
+    });
+  }
+  const data = initial;
+  const release = !busy && data.channel === channel && data.status === 'ready' ? data.release : null;
+  const currentReleaseKey = release ? `${release.channel}-${release.version}` : null;
+  const isExpanded = Boolean(currentReleaseKey && expandedReleaseKey === currentReleaseKey);
+  const isArchiveExpanded = archiveExpandedChannel === channel;
   // Hidden statistics must not trigger requests; the hook returns null without a version.
   const counts=useDownloadCounts(showDownloadCounts?release?.version??null:null);
-  const notes=release?selectReleaseNotes(release,lang):null;
-  const compatibility=selectReleaseCompatibility(release,lang);
+  const compatibility = selectReleaseCompatibility(release, lang);
   const mirrored=Boolean(release?.assets.every(a=>a.sources.some(s=>s.id==='official')));
   const selectedSource:SourceId=mirrored?'official':'github';
   // Probe the installer once and share the result across both cards.
@@ -147,7 +159,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
       ro?.disconnect();
       window.removeEventListener('resize', updateNotesHeight);
     };
-  }, [updateNotesHeight, release?.version, lang]);
+  }, [updateNotesHeight, release?.version, lang, releaseNotesMeta?.language, busy]);
 
   useEffect(() => {
     if(!sampleAsset)return;
@@ -202,7 +214,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
     <div className={styles.controls}>
       <div className={styles.channels} data-active-channel={channel} role="group" aria-label={text.channel}>
         {(['stable','beta'] as const).map(value => (
-          <button key={value} type="button" data-channel={value} aria-pressed={channel === value} onClick={() => void choose(value)}>
+          <button key={value} type="button" data-channel={value} aria-pressed={channel === value} onClick={() => choose(value)}>
             {channel === value && (
               <m.span
                 layoutId="download-channel-pill"
@@ -314,11 +326,11 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
                 )}
               </div>
               <div id={notesBodyId} ref={notesContentRef} className={styles.notesBody}>
-                {notes?.fallback && (
+                {releaseNotesMeta?.fallback && lang !== 'en' && (
                   <p data-notes-fallback>{lang==='zh'?'此版本暂无中文说明，显示英文原文':lang==='ko'?'이 버전의 한국어 변경 사항이 아직 없어 영어 원문을 표시합니다.':'このバージョンの日本語訳は未提供のため、英語の原文を表示しています'}</p>
                 )}
-                {notes?.text ? (
-                  <ReleaseNotes text={notes.text} language={notes.language} className={styles.markdown}/>
+                {releaseNotesMeta?.hasNotes && releaseNotes ? (
+                  releaseNotes
                 ) : (
                   <p>{text.notesFallback}</p>
                 )}
@@ -331,7 +343,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
                     className={styles.notesToggleButton}
                     onClick={() => {
                       if (isExpanded) {
-                        setIsExpanded(false);
+                        setExpandedReleaseKey(null);
                         const prefersReducedMotion =
                           typeof window !== 'undefined' &&
                           typeof window.matchMedia === 'function' &&
@@ -341,7 +353,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
                           block: 'nearest',
                         });
                       } else {
-                        setIsExpanded(true);
+                        setExpandedReleaseKey(currentReleaseKey);
                       }
                     }}
                     aria-expanded={isExpanded}
@@ -362,7 +374,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
         {data.status !== 'unavailable' && <p className={styles.stateLabel}>{text[channel]}</p>}
         <h2>{data.status==='not_published'?text.empty:text.unavailable}</h2>
         <p>{data.status==='not_published'?text.emptyText:unavailableMessage(text,data.status==='unavailable'?data.error.code:'')}</p>
-        <div className={styles.stateActions}><button type="button" onClick={()=>void choose(channel,false)}>{text.retry} ↻</button><a href="https://github.com/turboism/Turboism/releases" target="_blank" rel="noopener noreferrer">{text.githubPage} ↗</a></div>
+        <div className={styles.stateActions}><button type="button" onClick={retry}>{text.retry} ↻</button><a href="https://github.com/turboism/Turboism/releases" target="_blank" rel="noopener noreferrer">{text.githubPage} ↗</a></div>
       </section>}
     </div>
     <section className={styles.archive} data-previous-versions data-archive-expanded={isArchiveExpanded} aria-labelledby={archiveHeadingId}>
@@ -372,7 +384,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
             <button
               type="button"
               className={styles.archiveToggle}
-              onClick={() => setIsArchiveExpanded(expanded => !expanded)}
+              onClick={() => setArchiveExpandedChannel(expanded => (expanded === channel ? null : channel))}
               aria-expanded={isArchiveExpanded}
               aria-controls={archiveBodyId}
             >

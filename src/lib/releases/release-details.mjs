@@ -36,6 +36,32 @@ export function selectReleaseNotes(release, language) {
     fallback: !available && language !== "en",
   };
 }
+export function compactUpdateDocumentForLocale(document, language = "en") {
+  if (!document || document.status !== "ready" || !document.release) {
+    return {
+      document,
+      notes: null,
+    };
+  }
+  const selected = selectReleaseNotes(document.release, language);
+  const { notesByLanguage: unusedNotesByLanguage, ...releaseRest } = document.release;
+  void unusedNotesByLanguage;
+  return {
+    document: {
+      ...document,
+      release: {
+        ...releaseRest,
+        notes: "",
+      },
+    },
+    notes: {
+      text: selected.text,
+      language: selected.language,
+      fallback: selected.fallback,
+      hasNotes: Boolean(selected.text),
+    },
+  };
+}
 export function selectReleaseNotesForLoadedLocale(release, language, loadedLanguage) {
   const direct = selectReleaseNotes(release, language);
   if (direct.text) return direct;
