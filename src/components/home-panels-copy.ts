@@ -42,7 +42,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
     rotate: { pause: "Pause tab rotation", resume: "Resume tab rotation" },
     tabs: { acp: "MCP & ACP", perf: "Performance", features: "Features", sdk: "SDK" },
     caption: {
-      acp: "Turboism MCP & ACP · live interface preview",
+      acp: "Turboism MCP & ACP · interface preview",
       perf: "Turboism · performance preview",
       features: "Turboism · feature preview",
       sdk: "Turboism · SDK preview",
@@ -179,7 +179,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
     rotate: { pause: "暂停自动轮换", resume: "继续自动轮换" },
     tabs: { acp: "MCP&ACP", perf: "性能优化", features: "功能", sdk: "SDK" },
     caption: {
-      acp: "Turboism MCP & ACP · 实时界面预览",
+      acp: "Turboism MCP & ACP · 界面预览",
       perf: "Turboism · 性能优化预览",
       features: "Turboism · 功能预览",
       sdk: "Turboism · SDK 预览",
@@ -271,7 +271,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
     rotate: { pause: "タブの自動切り替えを停止", resume: "タブの自動切り替えを再開" },
     tabs: { acp: "MCP&ACP", perf: "パフォーマンス", features: "機能", sdk: "SDK" },
     caption: {
-      acp: "Turboism MCP & ACP · ライブプレビュー",
+      acp: "Turboism MCP & ACP · インターフェースプレビュー",
       perf: "Turboism · パフォーマンスプレビュー",
       features: "Turboism · 機能プレビュー",
       sdk: "Turboism · SDK プレビュー",
@@ -399,7 +399,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
     rotate: { pause: "탭 자동 전환 일시정지", resume: "탭 자동 전환 다시 시작" },
     tabs: { acp: "MCP&ACP", perf: "성능 최적화", features: "기능", sdk: "SDK" },
     caption: {
-      acp: "Turboism MCP & ACP · 실시간 미리보기",
+      acp: "Turboism MCP & ACP · 인터페이스 미리보기",
       perf: "Turboism · 성능 미리보기",
       features: "Turboism · 기능 미리보기",
       sdk: "Turboism · SDK 미리보기",
