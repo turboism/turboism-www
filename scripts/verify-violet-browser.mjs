@@ -13,23 +13,18 @@ try{
   const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin,{waitUntil:'networkidle'});
-  for(const [locale,label,title] of [['en','EN','Just create'],['zh','中文','专注创作'],['ja','日本語','創作に集中'],['ko','한국어','창작에 집중']]){
+  for(const [locale,label,title] of [['en','EN','Create faster'],['zh','中文','加速创作'],['ja','日本語','創作を加速'],['ko','한국어','창작 가속']]){
    const mobile=width<1200;
    if(mobile)await page.locator('.tb-menu summary').click();
    const controls=page.locator(mobile?'.tb-menu-panel .tb-locale':'.tb-header-row > .tb-language .tb-locale');
    await controls.getByRole('button',{name:label,exact:true}).click();
    if(mobile)await page.locator('.tb-menu summary').click();
    await page.waitForFunction(expected=>document.querySelector('#violet-heading')?.textContent===expected,title);
-   assert.equal(await page.locator('.vh-word').count(),21);
    const geometry=await page.evaluate(()=>{
-    const words=[...document.querySelectorAll('.vh-word span')].map(node=>({text:node.textContent,rect:node.getBoundingClientRect().toJSON()}));
-    const collisions=[];
-    for(let i=0;i<words.length;i++)for(let j=i+1;j<words.length;j++){const a=words[i].rect,b=words[j].rect;if(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)collisions.push([words[i].text,words[j].text]);}
     const h=document.querySelector('#violet-heading').getBoundingClientRect();
-    return{overflow:document.documentElement.scrollWidth>innerWidth,collisions,outside:words.filter(({rect:r})=>r.left<0||r.right>innerWidth).map(x=>x.text),headingFits:h.left>=0&&h.right<=innerWidth};
+    return{overflow:document.documentElement.scrollWidth>innerWidth,headingFits:h.left>=0&&h.right<=innerWidth,headingFitsWidth:h.width<=innerWidth};
    });
-   assert.equal(geometry.overflow,false,JSON.stringify({width,locale,geometry}));assert.equal(geometry.headingFits,true);assert.deepEqual(geometry.collisions,[]);assert.deepEqual(geometry.outside,[]);
-   const first=page.locator('.vh-word').first();await first.focus();await first.press('ArrowRight');assert.equal(await first.getAttribute('data-x'),'12');await first.press('Home');assert.equal(await first.getAttribute('data-x'),'0');
+   assert.equal(geometry.overflow,false,JSON.stringify({width,locale,geometry}));assert.equal(geometry.headingFits,true);
    assert.equal(await page.locator('.vh-primary').getAttribute('href'),'/download');
    assert.deepEqual(await page.locator('.tb-socials').evaluate(n=>[...n.children].map(el=>el.querySelector('[data-qq-trigger]')?'QQ':el.getAttribute('title'))),['Discord','QQ','GitHub']);
    assert.equal(await page.locator('.tb-socials [data-qq-trigger]').count(),1);

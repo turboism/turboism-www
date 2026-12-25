@@ -10,10 +10,6 @@ const violetHomeCss = readFileSync(
   new URL('../src/app/violet-home.css', import.meta.url),
   'utf8',
 );
-const violetHeroSource = readFileSync(
-  new URL('../src/components/violet-hero.tsx', import.meta.url),
-  'utf8',
-);
 const sponsorCss = readFileSync(
   new URL('../src/components/sponsor-page.module.css', import.meta.url),
   'utf8',
@@ -43,27 +39,10 @@ test('AnnouncementBanner renders a keyboard-operable pause toggle separated from
   assert.match(bannerSource, /@media\(prefers-reduced-motion:reduce\)/);
 });
 
-test('VioletHero removes infinite vh-action-float and bounds vh-word drift within 5 seconds', () => {
+test('VioletHero keeps homepage motion bounded and reduced-motion safe', () => {
   assert.doesNotMatch(violetHomeCss, /vh-action-float/);
-  assert.match(violetHomeCss, /\.vh-word span\s*\{[^}]*animation:\s*vh-drift\b[^}]*\b1\b[^}]*\}/);
-  assert.doesNotMatch(violetHomeCss, /\.vh-word span\s*\{[^}]*\binfinite\b/);
-  assert.match(violetHomeCss, /@media\(prefers-reduced-motion:reduce\)\{[^}]*\.vh-word span/);
-
-  // Verify wander() duration + delay stays strictly under 5 seconds for all 21 capability words.
-  const r = (index: number, n: number) => {
-    const v = Math.sin((index + 1) * 12.9898 + n * 78.233) * 43758.5453;
-    return v - Math.floor(v);
-  };
-  assert.match(violetHeroSource, /--dur.*3\.2 \+ r\(3\) \* 1\.2/);
-  assert.match(violetHeroSource, /--delay.*r\(4\) \* 0\.4/);
-  for (let i = 0; i < 21; i++) {
-    const dur = Number((3.2 + r(i, 3) * 1.2).toFixed(2));
-    const delay = Number((r(i, 4) * 0.4).toFixed(2));
-    assert.ok(dur + delay <= 5, `word ${i} total animation time ${dur + delay}s must be <= 5s`);
-  }
-
-  // Keep Escape pause support intact.
-  assert.match(violetHeroSource, /event\.key === 'Escape'/);
+  assert.doesNotMatch(violetHomeCss, /animation:[^;}]*\binfinite\b/);
+  assert.match(violetHomeCss, /@media\(prefers-reduced-motion:reduce\)\{\.vh-actions a\{animation:none\}/);
 });
 
 test('SponsorPage removes infinite sponsorFloat animation and keeps reduced-motion override', () => {

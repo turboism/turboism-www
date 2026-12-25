@@ -32,39 +32,19 @@ try {
       if (locale === 'zh') {
         check(`${width}: removed supporting lead leaves no empty element`, await page.locator('.vh-lead').count(), 0);
         check(`${width}: Chinese description has no terminal full stops`, await page.locator('.vh-description').innerText(), '工具、插件与自动化');
-        check(`${width}: headline carries no terminal full stop`, await page.locator('#violet-heading').innerText(), '专注创作');
+        check(`${width}: headline carries no terminal full stop`, await page.locator('#violet-heading').innerText(), '加速创作');
       }
-      const first = page.locator('.vh-word').first();
-      await first.focus();
-      // Keyboard input must precede sampling :focus-visible. Merely calling
-      // focus() after a pointer interaction can hide the original rectangle.
-      await first.press('ArrowRight');
-      check(`${locale}/${width}: keyboard movement retained`, await first.getAttribute('data-x'), '12');
-      await first.press('Home');
-      check(`${locale}/${width}: Home reset retained`, await first.getAttribute('data-x'), '0');
-      const focused = await first.evaluate(node => {
-        const css = getComputedStyle(node), text = getComputedStyle(node.firstElementChild);
-        return { border: css.borderTopWidth, outline: css.outlineStyle, shadow: css.boxShadow, decoration: text.textDecorationLine };
-      });
-      check(`${locale}/${width}: no focus rectangle`, focused.outline, 'none');
-      check(`${locale}/${width}: no capability border`, focused.border, '0px');
-      check(`${locale}/${width}: no capability shadow`, focused.shadow, 'none');
-      check(`${locale}/${width}: keyboard focus remains visible as underline`, focused.decoration.includes('underline'));
       const root = (await cdp.send('DOM.getDocument')).root.nodeId;
       const heading = (await cdp.send('DOM.querySelector', { nodeId: root, selector: '#violet-heading em' })).nodeId;
       const fonts = (await cdp.send('CSS.getPlatformFontsForNode', { nodeId: heading })).fonts;
       const normalized = value => value.replace(/[^a-z]/gi, '').toLowerCase();
       check(`${locale}/${width}: actual rendered display font is a downloaded webfont`, fonts.some(font => font.isCustomFont && font.glyphCount > 0 && normalized(`${font.familyName} ${font.postScriptName}`).includes(normalized(expectedFont))));
-      if (locale !== 'en') {
-        const wordNode = (await cdp.send('DOM.querySelector', { nodeId: root, selector: '.vh-word-0 span' })).nodeId;
-        const wordFonts = (await cdp.send('CSS.getPlatformFontsForNode', { nodeId: wordNode })).fonts;
-        check(`${locale}/${width}: capability uses the original serif family`, wordFonts.some(font => font.isCustomFont && normalized(`${font.familyName} ${font.postScriptName}`).includes(normalized(expectedFont))));
-      }
+      await page.keyboard.press('Tab');
       await page.locator('.vh-primary').focus();
       check(`${locale}/${width}: download link still has keyboard focus outline`, await page.locator('.vh-primary').evaluate(node => getComputedStyle(node).outlineStyle), 'solid');
       await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); window.scrollTo(0, 0); });
       await page.screenshot({ path: `${directory}/${locale}-${width}.png`, fullPage: true });
-      report.push({ locale, width, focused, fonts });
+      report.push({ locale, width, fonts });
     }
     check(`width ${width}: no client errors`, errors, []);
     await page.close();

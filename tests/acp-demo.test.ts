@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { acpCopy } from '../src/components/acp-demo-copy';
+import { panelsCopy } from '../src/components/home-panels-copy';
+
+const source = readFileSync(new URL('../src/components/acp-demo.tsx', import.meta.url), 'utf8');
+const hero = readFileSync(new URL('../src/components/violet-hero.tsx', import.meta.url), 'utf8');
+const homeCss = readFileSync(new URL('../src/app/violet-home.css', import.meta.url), 'utf8');
+const panelsSource = readFileSync(new URL('../src/components/home-panels.tsx', import.meta.url), 'utf8');
+
+test('ACP preview ships localized sessions and interface copy in every locale', () => {
+  for (const locale of ['en', 'zh', 'ja', 'ko'] as const) {
+    const copy = acpCopy[locale];
+    assert.equal(copy.sessions.items.length, 10, `${locale} sessions`);
+    assert.ok(copy.sessions.label.length > 0);
+    assert.ok(copy.composer.hint.length > 0);
+    assert.ok(copy.status.connected.length > 0);
+    assert.ok(copy.notice.length > 0);
+    assert.equal(copy.quick.items.length, 4);
+    assert.ok(copy.composer.manageAgents.length > 0);
+    assert.deepEqual(copy.composer.sdks, ['5.0', '5.3', 'Auto']);
+    for (const sessionCopy of copy.sessions.items) {
+      assert.ok(sessionCopy.title.length > 0);
+      assert.ok(sessionCopy.prompt.length > 0);
+      assert.ok(sessionCopy.blocks.length > 0);
+    }
+  }
+});
+
+test('ACP preview is a local demo and cannot send or fetch messages', () => {
+  assert.doesNotMatch(source, /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket\(/);
+  assert.doesNotMatch(source, /<form\b|action=\{/);
+  assert.match(source, /function submitDraft\(\) \{\s*showNotice\(\);/);
+  assert.match(source, /Demo window|copy\.notice/);
+  assert.match(source, /aria-label=\{copy\.composer\.send\}/);
+});
+
+test('the homepage documents the left welcome and right ACP preview, still single-screen', () => {
+  assert.match(hero, /<HomePanels lang=\{lang\}/);
+  assert.match(panelsSource, /<AcpDemo lang=\{lang\}/);
+  assert.match(source, /className="vh-acp-session"/);
+  assert.match(homeCss, /html:has\(\.tb-homepage\),\s*body:has\(\.tb-homepage\)\s*\{[^}]*overflow:\s*hidden/);
+  assert.match(homeCss, /\.vh-acp-frame\s*\{[^}]*height:\s*clamp\(/);
+  assert.match(homeCss, /@media \(max-width: 1023px\)[\s\S]*?\.vh-acp \{ display: none; \}/);
+});
+
+test('ACP chrome keeps the lavender title bar, paper card and tabbed composer', () => {
+  assert.match(source, /className="vh-acp-card-shape"/);
+  assert.match(homeCss, /\.vh-acp-titlebar \{[^}]*background: #EFF0FA/);
+  assert.match(homeCss, /\.vh-acp-workspace \{[^}]*margin: 9px 9px 9px 9px;[^}]*border-radius: 20px/);
+  assert.match(homeCss, /\.vh-acp-card-shape::before \{[^}]*clip-path: polygon/);
+  assert.match(homeCss, /\.vh-acp-card-shape::after \{[^}]*top: calc\(var\(--vh-acp-tab-h\) - 1px\)/);
+  assert.match(homeCss, /\.vh-acp-access \{[^}]*width: 64px[^}]*background: #B74B06/);
+  assert.match(homeCss, /\.vh-acp-access\[data-mode='read'\] \{ background: #16774C; \}/);
+});
+
+test('homepage panel tabs ship ACP, performance and features copy in every locale', () => {
+  for (const locale of ['en', 'zh', 'ja', 'ko'] as const) {
+    const copy = panelsCopy[locale];
+    assert.equal(copy.tabs.acp, locale === 'en' ? 'MCP & ACP' : 'MCP&ACP', `${locale} default tab`);
+    assert.ok(copy.tabs.perf.length > 0, `${locale} perf tab`);
+    assert.ok(copy.tabs.features.length > 0, `${locale} features tab`);
+    assert.ok(copy.tabs.sdk.length > 0, `${locale} sdk tab`);
+    assert.ok(copy.tabs.acp.length > 0, `${locale} default tab label`);
+    assert.equal(copy.perf.rows.length, 5);
+    assert.equal(copy.features.items.length, 16);
+    assert.ok(copy.perf.scope.length > 0);
+    assert.ok(copy.perf.demo.length > 0);
+    assert.ok(copy.features.more.length > 0);
+    for (const row of copy.perf.rows) assert.ok(row.label.length > 0 && row.before.length > 0 && row.after.length > 0 && row.delta.length > 0);
+    for (const item of copy.features.items) assert.ok(item.title.length > 0 && item.detail.length > 0);
+    for (const doc of [copy.sdk]) {
+      assert.equal(doc.rows.length, 4);
+      assert.match(doc.subtitle, /Python/);
+      assert.ok(doc.href.startsWith('https://'));
+      assert.deepEqual(doc.code.langs.map((sample) => sample.key), ['java', 'python']);
+      for (const sample of doc.code.langs) assert.ok(sample.label.length > 0 && sample.caption.length > 0 && sample.lines.length >= 4);
+      for (const row of doc.rows) assert.ok(row.title.length > 0 && row.detail.length > 0);
+    }
+  }
+  assert.match(panelsSource, /role="tablist"/);
+  assert.match(panelsSource, /role="tabpanel"/);
+  assert.match(panelsSource, /useState<PanelsTabKey>\('acp'\)/);
+  assert.match(homeCss, /\.vh-acp-tab\[aria-selected='true'\]::after \{ background: #6051CF; \}/);
+});
