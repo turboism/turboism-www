@@ -17,47 +17,28 @@ try {
 const { chromium } = createRequire(import.meta.url)(playwrightModule);
 const defaultChromium = ["/usr/bin/chromium", "/usr/bin/google-chrome"].find((p) => existsSync(p));
 const origin = process.env.SITE_ORIGIN || "http://127.0.0.1:3000";
-const api = "https://api.turboism.dev",
-  repo = "https://github.com/turboism/Turboism";
-const version = "1.2.3",
-  tag = "v" + version,
-  hash = "b".repeat(64),
-  date = "2026-09-11T00:00:00Z";
-const names = [`TurboismInstaller-${version}.exe`, `turboism-${version}.zip`];
-const artifact = (name) => ({
-  name,
-  key: `files/${hash}/${name}`,
-  url: `${api}/files/${hash}/${name}`,
-  sha256: hash,
-  size: 1024,
+const api = "https://api.turboism.dev";
+const date = "2026-09-11T00:00:00Z";
+const stableResponse = await fetch(`${api}/v1/releases/stable.json`, {
+  signal: AbortSignal.timeout(10000),
 });
-const assets = names.map((name, i) => ({
-  ...artifact(name),
-  kind: ["windows-installer", "full"][i],
-  sources: [
-    { id: "official", url: artifact(name).url },
-    { id: "github", url: `${repo}/releases/download/${tag}/${name}` },
-  ],
-  checksum: artifact(name + ".sha256"),
+assert.equal(stableResponse.ok, true, "Stable release metadata must be reachable");
+const stableDoc = await stableResponse.json();
+assert.equal(stableDoc?.status, "ready", "Stable release must be ready");
+const version = stableDoc.release.version;
+const installerAsset =
+  stableDoc.release.assets.find((asset) => asset.kind === "windows-installer") ??
+  stableDoc.release.assets[0];
+const portableAsset = stableDoc.release.assets.find(
+  (asset) => asset.kind === "full" || asset.name.endsWith(".zip"),
+);
+const assets = [installerAsset, portableAsset].filter(Boolean).map((asset) => ({
+  key: asset.key,
+  name: asset.name,
+  sha256: asset.sha256,
+  url: asset.sources?.find((source) => source.id === "official")?.url ?? `${api}/${asset.key}`,
 }));
-const document = {
-  schemaVersion: 1,
-  channel: "stable",
-  status: "ready",
-  updatedAt: date,
-  release: {
-    version,
-    tag,
-    channel: "stable",
-    buildNumber: 1,
-    sourceRevision: "a".repeat(40),
-    publishedAt: date,
-    githubReleaseUrl: `${repo}/releases/tag/${tag}`,
-    changelogUrl: `${repo}/releases/tag/${tag}`,
-    notes: "Download refresh test",
-    assets,
-  },
-};
+assert.equal(assets.length, 2, "Stable release must expose installer and portable assets");
 const dir = "artifacts/count-refresh",
   report = [];
 await mkdir(dir, { recursive: true });
@@ -95,11 +76,13 @@ try {
     let reads = 0,
       binaries = 0;
     page.on("pageerror", (error) => errors.push(String(error)));
-    await context.route(api + "/v1/releases/stable.json", (route) =>
-      route.fulfill({ json: document, headers: { "Access-Control-Allow-Origin": "*" } }),
-    );
+    await context.route("https://dl.turboism.dev/**", (route) => route.abort());
     await context.route(api + "/v1/downloads/**", (route) => {
       reads++;
+      const requestedVersion = new URL(route.request().url()).pathname
+        .split("/")
+        .pop()
+        .slice(0, -5);
       const files = assets.map((asset, i) => ({
         key: asset.key,
         name: asset.name,
@@ -113,8 +96,8 @@ try {
         json: {
           schemaVersion: 1,
           status: "ready",
-          version,
-          tag,
+          version: requestedVersion,
+          tag: "v" + requestedVersion,
           unit: "download_requests",
           assets: files,
           total: official.reduce((a, b) => a + b, 14),
@@ -129,11 +112,10 @@ try {
       });
     });
     await context.route(api + "/files/**", async (route) => {
+      // Background mirror probes read 256 KiB at a nonzero Range offset; abort them so
+      // the primary download link deterministically remains on the official URL.
+      if (/^bytes=[1-9]\d*-/.test(route.request().headers().range ?? "")) return route.abort();
       const i = assets.findIndex((asset) => asset.url === route.request().url());
-      // The unmocked live beta release may be large enough to trigger the page's
-      // uncounted offset-1 Range probe (see automatic-source.mjs); it is not a download.
-      if (i < 0 && /^bytes=[1-9]\d*-/.test(route.request().headers().range ?? ""))
-        return route.abort();
       assert.ok(i >= 0, "Only an explicitly clicked binary is requested");
       binaries++;
       official[i]++;
@@ -150,6 +132,11 @@ try {
     await page.goto(origin + "/download?channel=beta", { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle");
     await page.locator("[data-channel=stable]").click();
+    await page.waitForFunction(
+      (v) =>
+        document.querySelector("[data-download-count]")?.getAttribute("data-count-version") === v,
+      version,
+    );
     const total = () => page.locator("[data-count-total]").textContent();
     const waitTotal = (expected) =>
       page.waitForFunction(

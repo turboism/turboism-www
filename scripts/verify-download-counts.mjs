@@ -33,43 +33,21 @@ for (let i = 0; i < 45; i++) {
   await new Promise((r) => setTimeout(r, 1000));
 }
 const versions = { stable: "1.2.3", beta: "1.3.0-beta.1", nightly: "1.3.0-0.nightly.9" };
-function release(channel) {
-  const version = versions[channel],
-    tag = "v" + version,
-    base = `https://github.com/turboism/Turboism/releases/download/${tag}/`;
-  const names = [`TurboismInstaller-${version}.exe`, `turboism-${version}.zip`];
-  const a = (name) => ({
-    name,
-    key: `files/${"b".repeat(64)}/${name}`,
-    url: base + name,
-    size: 1234567,
-    sha256: "b".repeat(64),
-    mediaType: "application/octet-stream",
-  });
-  return {
-    schemaVersion: 1,
-    channel,
-    status: "ready",
-    updatedAt: "2026-09-11T00:00:00Z",
-    release: {
-      version,
-      tag,
-      channel,
-      buildNumber: 9,
-      sourceRevision: "a".repeat(40),
-      publishedAt: "2026-09-11T00:00:00Z",
-      githubReleaseUrl: `https://github.com/turboism/Turboism/releases/tag/${tag}`,
-      changelogUrl: `https://github.com/turboism/Turboism/releases/tag/${tag}`,
-      notes: "Browser-only fixture",
-      assets: names.map((n, i) => ({
-        ...a(n),
-        kind: ["windows-installer", "full"][i],
-        sources: [{ id: "github", url: base + n }],
-        checksum: a(n + ".sha256"),
-      })),
-    },
-  };
+async function loadChannelVersions() {
+  for (const channel of ["stable", "beta"]) {
+    try {
+      const response = await fetch(`${api}/v1/releases/${channel}.json`, {
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) continue;
+      const doc = await response.json();
+      if (doc?.status === "ready" && typeof doc?.release?.version === "string") {
+        versions[channel] = doc.release.version;
+      }
+    } catch {}
+  }
 }
+await loadChannelVersions();
 function stats(version, total = 1234) {
   return {
     schemaVersion: 1,
@@ -142,13 +120,6 @@ try {
       else binaryRequests.push(request.url());
     });
     if (!live) {
-      await page.route(api + "/v1/releases/*.json", async (route) => {
-        const c = new URL(route.request().url()).pathname.split("/").pop().slice(0, -5);
-        await route.fulfill({
-          headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
-          body: JSON.stringify(release(c)),
-        });
-      });
       await page.route(api + "/v1/downloads/*.json", async (route) => {
         const version = new URL(route.request().url()).pathname.split("/").pop().slice(0, -5);
         if (mode === "race" && version === versions.beta)
@@ -278,13 +249,6 @@ try {
       report.push({ test: "layout-and-breakdown", live, width, lang, passed: true });
     }
     if (!live) {
-      await page.route(api + "/v1/releases/*.json", async (route) => {
-        const c = new URL(route.request().url()).pathname.split("/").pop().slice(0, -5);
-        await route.fulfill({
-          headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" },
-          body: JSON.stringify(release(c)),
-        });
-      });
       for (const channel of ["beta", "stable"]) {
         await page.locator(`[data-channel=${channel}]`).click();
         await page.waitForFunction(
