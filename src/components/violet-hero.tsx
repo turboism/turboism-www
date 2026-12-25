@@ -6,6 +6,7 @@ import { docsPath, homeSectionCopy } from '@/data/home-copy';
 
 const copy = {
   ko: {
+    eyebrow: '반복은 줄이고, 창작에 집중',
     title: ['창작에 ', '집중', ''],
     description: '도구, 플러그인, 그리고 자동화.',
     supportBefore: '',
@@ -17,6 +18,7 @@ const copy = {
     about: '이게 무엇인가요?',
   },
   en: {
+    eyebrow: 'LESS ROUTINE, MORE CREATION',
     title: ['Just ', 'create', ''],
     description: 'Tools, plugins, and automation.',
     supportBefore: 'Supports ',
@@ -28,6 +30,7 @@ const copy = {
     about: 'What is this?',
   },
   zh: {
+    eyebrow: '减少重复，专注创作',
     title: ['专注', '创作', ''],
     description: '工具、插件与自动化',
     supportBefore: '支持 ',
@@ -39,6 +42,7 @@ const copy = {
     about: '这是什么？',
   },
   ja: {
+    eyebrow: '繰り返しを減らし、創作に集中',
     title: ['創作に', '集中', ''],
     description: 'ツール、プラグイン、そして自動化。',
     supportBefore: '',
@@ -62,7 +66,7 @@ export function VioletHero({ lang }: { lang: BrandLocale }) {
     <div className="violet-home" lang={htmlLang}>
       <section className="vh-hero" aria-labelledby="violet-heading">
         <div className="vh-copy">
-          <p className="vh-eyebrow">LESS ROUTINE, MORE CREATION</p>
+          <p className="vh-eyebrow">{text.eyebrow}</p>
           <h1 id="violet-heading">
             {text.title[0]}
             <em>{text.title[1]}</em>

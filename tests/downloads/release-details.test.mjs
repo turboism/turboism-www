@@ -158,7 +158,7 @@ test("compatibility summary formats single ranges, multiple ranges and null fall
   );
   assert.deepEqual(selectReleaseCompatibility({ compatibility: single }, "zh"), {
     summary: "支持 Cubism Editor 5.0.00–5.3.04 · Windows x64",
-    matrixUrl: DEFAULT_COMPATIBILITY_URL,
+    matrixUrl: "/docs/zh/use/compatibility",
     hasDetails: true,
   });
   assert.deepEqual(selectReleaseCompatibility({ compatibility: null }, "zh"), {
@@ -168,8 +168,14 @@ test("compatibility summary formats single ranges, multiple ranges and null fall
   });
 });
 
-test("compatibility fallback URL localizes supported languages, defaults unknown locales to en, and preserves explicit matrixUrl", async () => {
-  const { defaultCompatibilityUrl, selectReleaseCompatibility } = await helpers();
+test("compatibility URL localizes fallback and DEFAULT_COMPATIBILITY_URL across supported languages, defaults unknown locales to en, and preserves explicit custom matrixUrl", async () => {
+  const { DEFAULT_COMPATIBILITY_URL, defaultCompatibilityUrl, selectReleaseCompatibility } =
+    await helpers();
+  const withDefaultUrl = {
+    cubismEditor: { versions: ["5.3.05"], ranges: [{ from: "5.3.05", to: "5.3.05" }] },
+    platforms: ["windows-x64"],
+    matrixUrl: DEFAULT_COMPATIBILITY_URL,
+  };
   for (const locale of ["en", "zh", "ja", "ko"]) {
     assert.equal(defaultCompatibilityUrl(locale), `/docs/${locale}/use/compatibility`);
     assert.deepEqual(selectReleaseCompatibility({ compatibility: null }, locale), {
@@ -177,6 +183,10 @@ test("compatibility fallback URL localizes supported languages, defaults unknown
       matrixUrl: `/docs/${locale}/use/compatibility`,
       hasDetails: false,
     });
+    assert.equal(
+      selectReleaseCompatibility({ compatibility: withDefaultUrl }, locale).matrixUrl,
+      `/docs/${locale}/use/compatibility`,
+    );
   }
   assert.equal(defaultCompatibilityUrl("fr"), "/docs/en/use/compatibility");
   assert.equal(defaultCompatibilityUrl(undefined), "/docs/en/use/compatibility");

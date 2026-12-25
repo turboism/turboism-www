@@ -6,7 +6,10 @@ import {
   GITHUB_REPO_URL,
   parseGitHubReleasesHistory,
 } from "../src/lib/releases/history.mjs";
-import { selectReleaseNotes } from "../src/lib/releases/release-details.mjs";
+import {
+  selectReleaseNotes,
+  selectReleaseNotesForLoadedLocale,
+} from "../src/lib/releases/release-details.mjs";
 import { CHANGELOG_PAGE_SIZE, changelogCopy } from "../src/components/changelog-copy";
 
 function build100ReleaseFixture() {
@@ -127,19 +130,22 @@ test("ChangelogPage scopes serialization to resolveRequestLocale and LocaleProvi
   );
   assert.match(changelogRoute, /resolveRequestLocale\(\)/);
   assert.match(changelogRoute, /compactReleaseHistoryForLocale\(/);
+  assert.match(changelogRoute, /initialHistoryLocale=\{locale\}/);
 
   const localeProvider = readFileSync(
     new URL("../src/components/locale-provider.tsx", import.meta.url),
     "utf8",
   );
   assert.match(localeProvider, /useRouter/);
-  assert.match(localeProvider, /router\.refresh\(\)/);
+  assert.match(localeProvider, /useTransition/);
+  assert.match(localeProvider, /startTransition\(\(\) => \{\s*router\.refresh\(\);\s*\}\)/);
 
   const changelogView = readFileSync(
     new URL("../src/components/changelog-page.tsx", import.meta.url),
     "utf8",
   );
   assert.match(changelogView, /useMemo/);
+  assert.match(changelogView, /selectReleaseNotesForLoadedLocale/);
   assert.match(changelogView, /data-changelog-load-more/);
   assert.match(changelogView, /setVisibleCount\(CHANGELOG_PAGE_SIZE\)/);
 
@@ -149,4 +155,47 @@ test("ChangelogPage scopes serialization to resolveRequestLocale and LocaleProvi
       `loadMore copy must exist for ${locale}`,
     );
   }
+});
+
+test("switching locale on compacted changelog history holds loaded notes instead of flashing empty text", () => {
+  const rawFixture = build100ReleaseFixture().slice(0, 2);
+  const parsed = parseGitHubReleasesHistory(rawFixture);
+  const history = {
+    status: "ready" as const,
+    releases: parsed,
+    fetchedAt: "2026-10-01T12:00:00Z",
+  };
+
+  // Simulate SSR in zh (compacted payload has notes: "" and notesByLanguage: { zh: "..." })
+  const zhHistory = compactReleaseHistoryForLocale(history, "zh");
+  const entry = zhHistory.releases[0];
+  assert.equal(entry.notes, "");
+
+  // Switching to ja or en before router.refresh() resolves must keep showing the loaded zh notes
+  for (const nextLocale of ["ja", "en", "ko"] as const) {
+    const held = selectReleaseNotesForLoadedLocale(entry, nextLocale, "zh");
+    assert.equal(held.language, "zh");
+    assert.equal(held.fallback, false);
+    assert.match(held.text, /优化了 Cubism Editor/);
+
+    // Even without loadedLanguage hint, available compacted locale notes are preserved
+    const heldWithoutHint = selectReleaseNotesForLoadedLocale(entry, nextLocale);
+    assert.equal(heldWithoutHint.language, "zh");
+    assert.match(heldWithoutHint.text, /优化了 Cubism Editor/);
+  }
+
+  // Once router.refresh() delivers the ja-compacted payload, ja notes render directly
+  const jaHistory = compactReleaseHistoryForLocale(history, "ja");
+  const refreshed = selectReleaseNotesForLoadedLocale(jaHistory.releases[0], "ja", "ja");
+  assert.equal(refreshed.language, "ja");
+  assert.equal(refreshed.fallback, false);
+  assert.match(refreshed.text, /パフォーマンスとメモリ使用量/);
+
+  // Genuinely note-less entries still return empty text so text.notesEmpty can display
+  const emptyEntry = { notes: "" };
+  assert.deepEqual(selectReleaseNotesForLoadedLocale(emptyEntry, "ja", "zh"), {
+    text: "",
+    language: "en",
+    fallback: true,
+  });
 });
