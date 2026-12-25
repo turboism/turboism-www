@@ -6,19 +6,16 @@ on:
     paths-ignore:
       - "docs/**"
       - "tests/**"
-      - "**/*.md"
+      # Root-level markdown only: `*.md` never matches a nested path, so served
+      # assets such as public/download/update-api.md always trigger a deploy.
+      - "/*.md"
+      - "src/brand/README.md"
       - ".githooks/**"
       - ".prettierrc"
       - ".prettierignore"
       - ".gitignore"
-      - "wrangler.jsonc"
-      - "open-next.config.ts"
       - ".github/workflows/ci.yml"
       - ".github/workflows/commit-hygiene.yml"
-      - ".github/workflows/deploy-production.yml"
-      - ".github/workflows/publish-shared-chat.yml"
-      - ".github/workflows/retire-chat.yml"
-      - ".github/workflows/style-audit.yml"
       - ".github/workflows/verify-cross-site-live.yml"
   workflow_dispatch:
 
