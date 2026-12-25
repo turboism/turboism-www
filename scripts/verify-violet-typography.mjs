@@ -19,6 +19,21 @@ const check = (name, actual, expected = true) => {
     failures.push(error.message);
   }
 };
+async function focusByTab(page, selector, maxTabs = 80) {
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  for (let step = 0; step < maxTabs; step += 1) {
+    await page.keyboard.press("Tab");
+    const reached = await page.evaluate(
+      (target) => document.activeElement?.matches?.(target) ?? false,
+      selector,
+    );
+    if (reached) return true;
+  }
+  return false;
+}
+
 try {
   for (const width of [1440, 375]) {
     const page = await browser.newPage({
@@ -124,9 +139,11 @@ try {
             ),
         ),
       );
-      // Keyboard modality so the CTA renders its :focus-visible ring.
-      await page.keyboard.press("Tab");
-      await page.locator(".vh-actions .vh-primary").focus();
+      check(
+        `${locale}/${width}: download link is reachable by keyboard`,
+        await focusByTab(page, ".vh-actions .vh-primary"),
+        true,
+      );
       check(
         `${locale}/${width}: download link still has keyboard focus outline`,
         await page
