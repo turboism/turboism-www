@@ -1,22 +1,9 @@
 name: Deploy homepage to Vercel
 
+# Production is built by the Vercel Git integration on `main`. This workflow stays
+# manual-only so the two never race for turboism.dev, and so a push does not spend a
+# second deployment out of the same Vercel quota.
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - "docs/**"
-      - "tests/**"
-      # Root-level markdown only: `*.md` never matches a nested path, so served
-      # assets such as public/download/update-api.md always trigger a deploy.
-      - "/*.md"
-      - "src/brand/README.md"
-      - ".githooks/**"
-      - ".prettierrc"
-      - ".prettierignore"
-      - ".gitignore"
-      - ".github/workflows/ci.yml"
-      - ".github/workflows/commit-hygiene.yml"
-      - ".github/workflows/verify-cross-site-live.yml"
   workflow_dispatch:
 
 permissions:
