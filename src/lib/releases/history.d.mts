@@ -47,10 +47,15 @@ export function compactReleaseHistoryForLocale(
   history: ReleaseHistoryResult,
   language?: "en" | "zh" | "ja" | "ko",
 ): ReleaseHistoryResult;
+export function projectDownloadReleaseHistory(
+  history: ReleaseHistoryResult,
+  limitPerChannel?: number,
+): ReleaseHistoryResult;
 export function loadReleaseHistory(options?: {
   fetcher?: typeof fetch;
   signal?: AbortSignal;
   perPage?: number;
   timeoutMs?: number;
   maxBytes?: number;
+  githubToken?: string;
 }): Promise<ReleaseHistoryResult>;
