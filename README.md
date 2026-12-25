@@ -20,7 +20,6 @@ Independent services remain on subdomains:
 - TypeScript and Tailwind CSS
 - Hosted on Vercel; the project owning `turboism.dev` and `www.turboism.dev` is pinned in `.github/workflows/deploy-vercel.yml`
 - Independent docs, plugin, and thanks services mounted through path-preserving rewrites in `vercel.json`
-- An OpenNext build for Cloudflare Workers is kept as an inactive alternative (see [Cloudflare Workers](#cloudflare-workers-inactive))
 
 ## Development
 
@@ -96,12 +95,6 @@ SITE_ORIGIN=https://staged.example.com npm run verify:deployment
 ```
 
 It checks that `/` links to `/download` and is not the retired placeholder, that the mounted docs, plugin and thanks sites respond, that `/download` never exposes the old preview release, and that the page lists every asset name and SHA-256 of the stable release returned by the API. The deployment workflow itself runs the browser checks listed above rather than this script.
-
-## Cloudflare Workers (inactive)
-
-`wrangler.jsonc`, `open-next.config.ts`, and `scripts/cloudflare-cutover.mjs` describe an inactive migration to Cloudflare Workers through OpenNext, with an R2-backed incremental cache and a Durable Object revalidation queue. It has never completed a deployment, and the `production-preview` and `production-cutover` environments define no Cloudflare variables or secrets. `npm run release:build` and `npm run preview:cloudflare` still build and run the Worker locally; the former Cloudflare deployment workflow has been removed from `.github/workflows/` and remains available in git history.
-
-To revive it, restore the workflow from git history, define `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (and `CLOUDFLARE_WORKERS_SUBDOMAIN` on `production-preview`), make sure the R2 bucket `turboism-www-next-cache` exists, and plan the DNS cutover: record the existing apex DNS target and TTL, keep the active record in place during the build and `workers.dev` verification, remove a conflicting apex record only immediately before approving the first cutover, and have the old CNAME restoration command ready. Do not make it the production path until Vercel is deliberately retired.
 
 ## Routes
 
