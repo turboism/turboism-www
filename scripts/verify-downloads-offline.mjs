@@ -404,7 +404,7 @@ const ready = true;
       );
       assert.equal(
         await page.locator("[data-compatibility-link]").getAttribute("href"),
-        "https://turboism.dev/docs/use/compatibility",
+        `/docs/${locale}/use/compatibility`,
       );
 
       // Screenshots for new-shape fixture
