@@ -106,7 +106,7 @@ test("pre-paint LOCALE_SYNC_SCRIPT resolves cookie, localStorage fallbacks, and 
 
 test("marketing and download pages use shared useLocale instead of hardcoded DEFAULT_LANGUAGE snapshots", () => {
   const files = [
-    "../src/app/page.tsx",
+    "../src/components/marketing-viewport-shell.tsx",
     "../src/components/features-page.tsx",
     "../src/components/about-page.tsx",
     "../src/components/legal-page.tsx",
@@ -127,6 +127,11 @@ test("marketing and download pages use shared useLocale instead of hardcoded DEF
       `${relativePath} should not duplicate documentElement.lang sync`,
     );
   }
+
+  const homeRoute = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
+  assert.match(homeRoute, /resolveRequestLocale\(\)/);
+  assert.doesNotMatch(homeRoute, /useSyncExternalStore/);
+  assert.doesNotMatch(homeRoute, /document\.documentElement\.lang/);
 
   const downloadRoute = readFileSync(
     new URL("../src/app/download/page.tsx", import.meta.url),

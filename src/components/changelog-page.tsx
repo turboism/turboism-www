@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { m } from "motion/react";
 import { useLocale } from "@/components/locale-provider";
@@ -44,6 +44,8 @@ export function ChangelogPageView({
   const [filter, setFilter] = useState<ChangelogFilter>(initialChannel);
   const [visibleCount, setVisibleCount] = useState<number>(CHANGELOG_PAGE_SIZE);
   const [switchDirection, setSwitchDirection] = useState<"forward" | "backward" | null>(null);
+  const pendingFocusIndexRef = useRef<number | null>(null);
+  const entryHeadingRefs = useRef<Map<number, HTMLHeadingElement>>(new Map());
   const text = changelogCopy[lang];
   const dateFormatter = useMemo(
     () =>
@@ -69,9 +71,19 @@ export function ChangelogPageView({
 
   const remainingCount = Math.max(0, filteredReleases.length - visibleReleases.length);
 
+  useEffect(() => {
+    const targetIndex = pendingFocusIndexRef.current;
+    if (targetIndex === null) return;
+    const target = entryHeadingRefs.current.get(targetIndex);
+    if (!target) return;
+    pendingFocusIndexRef.current = null;
+    target.focus();
+  }, [visibleCount, visibleReleases.length]);
+
   function selectFilter(next: ChangelogFilter) {
     const currentIndex = FILTERS.indexOf(filter);
     const nextIndex = FILTERS.indexOf(next);
+    pendingFocusIndexRef.current = null;
     setSwitchDirection(
       nextIndex === currentIndex ? null : nextIndex > currentIndex ? "forward" : "backward",
     );
@@ -84,6 +96,7 @@ export function ChangelogPageView({
   }
 
   function loadMore() {
+    pendingFocusIndexRef.current = visibleReleases.length;
     setVisibleCount((count) => count + CHANGELOG_PAGE_SIZE);
   }
 
@@ -178,7 +191,18 @@ export function ChangelogPageView({
                     >
                       <header className={styles.entryHeader}>
                         <div className={styles.entryTitleRow}>
-                          <h2>v{entry.version}</h2>
+                          <h2
+                            tabIndex={-1}
+                            ref={(node) => {
+                              if (node) {
+                                entryHeadingRefs.current.set(index, node);
+                              } else {
+                                entryHeadingRefs.current.delete(index);
+                              }
+                            }}
+                          >
+                            v{entry.version}
+                          </h2>
                           <span className={styles.channelBadge} data-channel-badge={entry.channel}>
                             {text[entry.channel]}
                           </span>

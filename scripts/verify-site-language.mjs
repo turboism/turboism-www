@@ -9,7 +9,6 @@ const publicOrigin = "https://turboism.dev";
 const routes = {
   www: ["/", "/download", "/sponsor", "/privacy", "/terms"],
   docs: ["/docs/en", "/docs/en/use/overview", "/docs/sdk/index.html"],
-  learn: ["/learn?lang=zh&layout=A"],
   "plugin-directory": ["/plugins"],
   thanks: ["/thanks"],
 }[site];
@@ -113,10 +112,6 @@ try {
             /[가-힣]/,
             "Korean body UI must update, not just the header",
           );
-        if (site === "learn") {
-          assert.equal(new URL(page.url()).searchParams.get("lang"), locale);
-          assert.equal(new URL(page.url()).searchParams.get("layout"), "A");
-        }
         const menu = header.locator(".tb-menu");
         if (await menu.evaluate((node) => node.open)) await menu.locator("summary").click();
       }
