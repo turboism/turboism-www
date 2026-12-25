@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { m } from "motion/react";
 import { useLocale } from "@/components/locale-provider";
@@ -15,10 +15,13 @@ import {
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ReleaseNotes } from "@/components/release-notes";
-import { toHtmlLang } from "@/lib/i18n";
+import { toHtmlLang, type Language } from "@/lib/i18n";
 import { formatArtifactSize, type ReleaseChannel } from "@/lib/releases/client.mjs";
 import { GITHUB_RELEASES_PAGE_URL, type ReleaseHistoryResult } from "@/lib/releases/history.mjs";
-import { selectReleaseCompatibility, selectReleaseNotes } from "@/lib/releases/release-details.mjs";
+import {
+  selectReleaseCompatibility,
+  selectReleaseNotesForLoadedLocale,
+} from "@/lib/releases/release-details.mjs";
 import { CHANGELOG_PAGE_SIZE, changelogCopy } from "./changelog-copy";
 import styles from "./changelog-page.module.css";
 
@@ -30,15 +33,19 @@ const FILTERS: readonly ChangelogFilter[] = ["all", "stable", "beta", "nightly"]
 export function ChangelogPageView({
   initialHistory,
   initialChannel = "all",
+  initialHistoryLocale,
 }: {
   initialHistory: ReleaseHistoryResult;
   initialChannel?: ChangelogFilter;
+  initialHistoryLocale?: Language;
 }) {
   const { lang, setLang } = useLocale();
   const featuresReady = useMotionFeaturesReady();
   const [filter, setFilter] = useState<ChangelogFilter>(initialChannel);
   const [visibleCount, setVisibleCount] = useState<number>(CHANGELOG_PAGE_SIZE);
   const [switchDirection, setSwitchDirection] = useState<"forward" | "backward" | null>(null);
+  const pendingFocusIndexRef = useRef<number | null>(null);
+  const entryHeadingRefs = useRef<Map<number, HTMLHeadingElement>>(new Map());
   const text = changelogCopy[lang];
   const dateFormatter = useMemo(
     () =>
@@ -64,9 +71,19 @@ export function ChangelogPageView({
 
   const remainingCount = Math.max(0, filteredReleases.length - visibleReleases.length);
 
+  useEffect(() => {
+    const targetIndex = pendingFocusIndexRef.current;
+    if (targetIndex === null) return;
+    const target = entryHeadingRefs.current.get(targetIndex);
+    if (!target) return;
+    pendingFocusIndexRef.current = null;
+    target.focus();
+  }, [visibleCount, visibleReleases.length]);
+
   function selectFilter(next: ChangelogFilter) {
     const currentIndex = FILTERS.indexOf(filter);
     const nextIndex = FILTERS.indexOf(next);
+    pendingFocusIndexRef.current = null;
     setSwitchDirection(
       nextIndex === currentIndex ? null : nextIndex > currentIndex ? "forward" : "backward",
     );
@@ -79,6 +96,7 @@ export function ChangelogPageView({
   }
 
   function loadMore() {
+    pendingFocusIndexRef.current = visibleReleases.length;
     setVisibleCount((count) => count + CHANGELOG_PAGE_SIZE);
   }
 
@@ -161,7 +179,7 @@ export function ChangelogPageView({
           ) : (
             <div className={styles.timeline} data-changelog-status="ready">
               {visibleReleases.map((entry, index) => {
-                const notes = selectReleaseNotes(entry, lang);
+                const notes = selectReleaseNotesForLoadedLocale(entry, lang, initialHistoryLocale);
                 const compatibility = selectReleaseCompatibility(entry, lang);
 
                 return (
@@ -173,7 +191,18 @@ export function ChangelogPageView({
                     >
                       <header className={styles.entryHeader}>
                         <div className={styles.entryTitleRow}>
-                          <h2>v{entry.version}</h2>
+                          <h2
+                            tabIndex={-1}
+                            ref={(node) => {
+                              if (node) {
+                                entryHeadingRefs.current.set(index, node);
+                              } else {
+                                entryHeadingRefs.current.delete(index);
+                              }
+                            }}
+                          >
+                            v{entry.version}
+                          </h2>
                           <span className={styles.channelBadge} data-channel-badge={entry.channel}>
                             {text[entry.channel]}
                           </span>

@@ -34,7 +34,11 @@ export default async function ChangelogPage({
   const localizedHistory = compactReleaseHistoryForLocale(history, locale);
   return (
     <LayoutMotionProvider>
-      <ChangelogPageView initialHistory={localizedHistory} initialChannel={initialChannel} />
+      <ChangelogPageView
+        initialHistory={localizedHistory}
+        initialChannel={initialChannel}
+        initialHistoryLocale={locale}
+      />
     </LayoutMotionProvider>
   );
 }

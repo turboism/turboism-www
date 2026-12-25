@@ -9,6 +9,11 @@ export function selectReleaseNotes(
   release: Pick<Release, "notes" | "notesByLanguage">,
   language: "en" | "zh" | "ja" | "ko",
 ): { text: string; language: string; fallback: boolean };
+export function selectReleaseNotesForLoadedLocale(
+  release: Pick<Release, "notes" | "notesByLanguage">,
+  language: "en" | "zh" | "ja" | "ko",
+  loadedLanguage?: "en" | "zh" | "ja" | "ko",
+): { text: string; language: string; fallback: boolean };
 export function countForAsset(
   counts: DownloadCounts | null,
   asset: Pick<Artifact, "key" | "name" | "sha256">,
