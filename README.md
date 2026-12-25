@@ -101,7 +101,7 @@ It checks that `/` links to `/download` and is not the retired placeholder, that
 - `/` product landing page
 - `/download` verified stable release downloads
 - `/changelog` release notes
-- `/roadmap` roadmap
+- `/roadmap` permanent compatibility redirect to `/changelog`
 - `/docs/*` documentation, proxied to the independent docs deployment
 - `/sdk/*` generated SDK API reference, served through the docs deployment
 - `/plugins/*` plugin directory, proxied to the independent plugin deployment
