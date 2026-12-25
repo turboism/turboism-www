@@ -43,14 +43,16 @@ export function LocaleProvider({
   children: ReactNode;
 }) {
   const router = useRouter();
-  const [, startTransition] = useTransition();
+  const [isRefreshing, startTransition] = useTransition();
   const getSnapshot = useCallback(() => readStoredLanguage() ?? initialLocale, [initialLocale]);
   const getServerSnapshot = useCallback(() => initialLocale, [initialLocale]);
   const lang = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   useEffect(() => {
-    document.documentElement.lang = toHtmlLang(lang);
-  }, [lang]);
+    if (!isRefreshing) {
+      document.documentElement.lang = toHtmlLang(lang);
+    }
+  }, [isRefreshing, lang]);
 
   const setLang = useCallback(
     (next: Language) => {
