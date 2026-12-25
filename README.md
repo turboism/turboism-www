@@ -38,20 +38,14 @@ To exercise the production build locally, run `npm run build && npm run start` (
 
 ## Production deployment
 
-`.github/workflows/deploy-vercel.yml` is the production deployment path. Every push to `main` (or a manual run of the workflow) ships to production; there is no approval step. The `production-cutover` environment it uses has no protection rules. It requires the repository secret `VERCEL_TOKEN`.
+`.github/workflows/deploy-vercel.yml` is the production deployment path. Every push to `main` that changes a build input (or a manual run of the workflow) ships to production; there is no approval step. Pushes that touch only `docs/`, `tests/`, root-level markdown, the tracked `src/brand/README.md`, or the non-deploy workflows skip the run through `paths-ignore`. The pattern is deliberately `/*.md` rather than `**/*.md`: `*` never matches `/`, so the served API contract at `public/download/update-api.md` still deploys. The `production-cutover` environment it uses has no protection rules. It requires the repository secret `VERCEL_TOKEN`.
 
-The workflow, in order:
+The workflow runs in two jobs:
 
-1. Install locked dependencies and run `release:check`.
-2. `vercel pull` and `vercel build --prod` for the existing project.
-3. Start the built app and run the browser checks: homepage, typography, mobile home, download page against fixtures (including rejection of retired formats), QQ navigation, and download counts.
-4. Record the deployment currently serving `turboism.dev` as the rollback target.
-5. Upload the build as a staged production deployment without moving domains (`vercel deploy --prebuilt --prod --skip-domain`) and verify it with `scripts/verify-vercel-stage.mjs`.
-6. Promote the staged deployment (`vercel promote`).
-7. Verify the public `https://turboism.dev` with the same browser checks.
-8. If promotion or the public verification fails, restore the recorded previous deployment (`vercel rollback`), unless another deployment has replaced the staged one in the meantime.
+1. `build-and-verify` installs locked dependencies, runs `release:check`, runs `vercel pull` and `vercel build --prod` for the existing project, starts the built app for the browser checks (homepage, typography, mobile home, download page against fixtures including rejection of retired formats, QQ navigation, and download counts), and uploads the prebuilt `.vercel/output` as a build artifact. Its `concurrency` group is `turboism-www-vercel-build` with `cancel-in-progress: true`, so a newer push cancels a build that is still verifying.
+2. `deploy-and-promote` downloads the prebuilt output, records the deployment currently serving `turboism.dev` as the rollback target, uploads the build as a staged production deployment without moving domains (`vercel deploy --prebuilt --prod --skip-domain`) and verifies it with `scripts/verify-vercel-stage.mjs`, promotes it (`vercel promote`), verifies the public `https://turboism.dev` with the same browser checks, and restores the recorded previous deployment (`vercel rollback`) if promotion or the public verification fails, unless another deployment has replaced the staged one in the meantime. Its `concurrency` group is `turboism-www-vercel-production` with `cancel-in-progress: false`, so promotions queue instead of interrupting each other and are never cancelled mid-flight.
 
-Runs are serialized (`concurrency` group `turboism-www-vercel-production`, nothing is cancelled). To roll back by hand, use `vercel rollback <deployment>` against the same project.
+Only builds are cancelled, and only on the build stage; a promotion that has started always finishes. To roll back by hand, use `vercel rollback <deployment>` against the same project.
 
 ## Release data on `/download`
 
