@@ -47,6 +47,7 @@ export function compactReleaseHistoryForLocale(
   history: ReleaseHistoryResult,
   language?: "en" | "zh" | "ja" | "ko",
 ): ReleaseHistoryResult;
+export function stripReleaseHistoryNotes(history: ReleaseHistoryResult): ReleaseHistoryResult;
 export function projectDownloadReleaseHistory(
   history: ReleaseHistoryResult,
   limitPerChannel?: number,

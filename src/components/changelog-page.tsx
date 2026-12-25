@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { m } from "motion/react";
 import { useLocale } from "@/components/locale-provider";
@@ -14,31 +14,36 @@ import {
 } from "@/components/motion/tokens";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { ReleaseNotes } from "@/components/release-notes";
 import { toHtmlLang, type Language } from "@/lib/i18n";
 import { formatArtifactSize, type ReleaseChannel } from "@/lib/releases/client.mjs";
 import { GITHUB_RELEASES_PAGE_URL, type ReleaseHistoryResult } from "@/lib/releases/history.mjs";
 import {
   selectReleaseCompatibility,
-  selectReleaseNotesForLoadedLocale,
+  type ReleaseNotesMeta,
 } from "@/lib/releases/release-details.mjs";
 import { CHANGELOG_PAGE_SIZE, changelogCopy } from "./changelog-copy";
 import styles from "./changelog-page.module.css";
 
 export type ChangelogFilter = "all" | ReleaseChannel;
+export interface PreRenderedReleaseNotes extends ReleaseNotesMeta {
+  content: ReactNode;
+}
 export { CHANGELOG_PAGE_SIZE };
 
 const FILTERS: readonly ChangelogFilter[] = ["all", "stable", "beta", "nightly"];
 
 export function ChangelogPageView({
   initialHistory,
+  renderedNotesByTag = {},
   initialChannel = "all",
   initialHistoryLocale,
 }: {
   initialHistory: ReleaseHistoryResult;
+  renderedNotesByTag?: Record<string, PreRenderedReleaseNotes>;
   initialChannel?: ChangelogFilter;
   initialHistoryLocale?: Language;
 }) {
+  void initialHistoryLocale;
   const { lang, setLang } = useLocale();
   const featuresReady = useMotionFeaturesReady();
   const [filter, setFilter] = useState<ChangelogFilter>(initialChannel);
@@ -179,7 +184,7 @@ export function ChangelogPageView({
           ) : (
             <div className={styles.timeline} data-changelog-status="ready">
               {visibleReleases.map((entry, index) => {
-                const notes = selectReleaseNotesForLoadedLocale(entry, lang, initialHistoryLocale);
+                const preRenderedNotes = renderedNotesByTag[entry.tag] ?? null;
                 const compatibility = selectReleaseCompatibility(entry, lang);
 
                 return (
@@ -279,17 +284,15 @@ export function ChangelogPageView({
                       </header>
 
                       <div className={styles.entryBody}>
-                        {notes.fallback && notes.text && (
-                          <p className={styles.fallbackNotice} data-notes-fallback>
-                            {text.notesFallbackNotice}
-                          </p>
-                        )}
-                        {notes.text ? (
-                          <ReleaseNotes
-                            text={notes.text}
-                            language={notes.language}
-                            className={styles.markdown}
-                          />
+                        {preRenderedNotes?.fallback &&
+                          preRenderedNotes.hasNotes &&
+                          lang !== "en" && (
+                            <p className={styles.fallbackNotice} data-notes-fallback>
+                              {text.notesFallbackNotice}
+                            </p>
+                          )}
+                        {preRenderedNotes?.hasNotes && preRenderedNotes.content ? (
+                          preRenderedNotes.content
                         ) : (
                           <p className={styles.emptyNotes}>{text.notesEmpty}</p>
                         )}

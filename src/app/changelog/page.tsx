@@ -1,8 +1,18 @@
 import type { Metadata } from "next";
-import { compactReleaseHistoryForLocale } from "@/lib/releases/history.mjs";
+import {
+  compactReleaseHistoryForLocale,
+  stripReleaseHistoryNotes,
+} from "@/lib/releases/history.mjs";
 import { getSharedReleaseHistory } from "@/lib/releases/cached-history";
+import { selectReleaseNotes } from "@/lib/releases/release-details.mjs";
 import { resolveRequestLocale } from "@/lib/request-locale";
-import { ChangelogPageView, type ChangelogFilter } from "@/components/changelog-page";
+import {
+  ChangelogPageView,
+  type ChangelogFilter,
+  type PreRenderedReleaseNotes,
+} from "@/components/changelog-page";
+import changelogStyles from "@/components/changelog-page.module.css";
+import { ReleaseNotes } from "@/components/release-notes";
 import { LayoutMotionProvider } from "@/components/motion/layout-motion-provider";
 import { buildPageMetadata } from "@/lib/seo";
 
@@ -32,10 +42,31 @@ export default async function ChangelogPage({
   ]);
   const initialChannel = parseChannelFilter(requested);
   const localizedHistory = compactReleaseHistoryForLocale(history, locale);
+  const renderedNotesByTag: Record<string, PreRenderedReleaseNotes> = {};
+  if (localizedHistory.status === "ready") {
+    for (const entry of localizedHistory.releases) {
+      const selected = selectReleaseNotes(entry, locale);
+      const hasNotes = Boolean(selected.text);
+      renderedNotesByTag[entry.tag] = {
+        content: hasNotes ? (
+          <ReleaseNotes
+            text={selected.text}
+            language={selected.language}
+            className={changelogStyles.markdown}
+          />
+        ) : null,
+        language: selected.language,
+        fallback: selected.fallback,
+        hasNotes,
+      };
+    }
+  }
+  const strippedHistory = stripReleaseHistoryNotes(localizedHistory);
   return (
     <LayoutMotionProvider>
       <ChangelogPageView
-        initialHistory={localizedHistory}
+        initialHistory={strippedHistory}
+        renderedNotesByTag={renderedNotesByTag}
         initialChannel={initialChannel}
         initialHistoryLocale={locale}
       />

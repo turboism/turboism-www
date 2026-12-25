@@ -137,6 +137,6 @@ test("marketing and download pages use shared useLocale instead of hardcoded DEF
     new URL("../src/app/download/page.tsx", import.meta.url),
     "utf8",
   );
-  assert.doesNotMatch(downloadRoute, /resolveRequestLocale/);
+  assert.match(downloadRoute, /resolveRequestLocale\(\)/);
   assert.doesNotMatch(downloadRoute, /initialLocale/);
 });

@@ -245,6 +245,26 @@ export function compactReleaseHistoryForLocale(history, language = "en") {
 }
 
 /**
+ * Strips raw Markdown release notes and notesByLanguage from a release history result
+ * after the server has already pre-rendered the localized ReleaseNotes RSC slots.
+ */
+export function stripReleaseHistoryNotes(history) {
+  if (!history || history.status !== "ready" || !Array.isArray(history.releases)) {
+    return history;
+  }
+  return {
+    ...history,
+    releases: history.releases.map(({ notesByLanguage: unusedNotesByLanguage, ...entry }) => {
+      void unusedNotesByLanguage;
+      return {
+        ...entry,
+        notes: "",
+      };
+    }),
+  };
+}
+
+/**
  * Projects a shared release history result down to the compact payload needed by /download:
  * at most `limitPerChannel` entries each for `stable` and `beta`, with notes and compatibility stripped.
  */

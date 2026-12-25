@@ -145,7 +145,8 @@ test("ChangelogPage scopes serialization to resolveRequestLocale and LocaleProvi
     "utf8",
   );
   assert.match(changelogView, /useMemo/);
-  assert.match(changelogView, /selectReleaseNotesForLoadedLocale/);
+  assert.match(changelogView, /renderedNotesByTag/);
+  assert.doesNotMatch(changelogView, /from\s+["']@\/components\/release-notes["']/);
   assert.match(changelogView, /data-changelog-load-more/);
   assert.match(changelogView, /setVisibleCount\(CHANGELOG_PAGE_SIZE\)/);
 
