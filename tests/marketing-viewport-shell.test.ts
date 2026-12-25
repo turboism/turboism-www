@@ -84,13 +84,17 @@ test("MarketingViewportShell provides a localized skip-to-main-content link targ
   }
 });
 
-test("homepage hero heading allows wrapping and preview/sections stack cleanly on mobile", () => {
+test("homepage hero heading allows wrapping and the panel stacks cleanly on mobile", () => {
   const cleanHomeCss = stripComments(homeCss);
   assert.doesNotMatch(cleanHomeCss, /\.vh-copy\s+h1\s*\{[^}]*white-space:\s*nowrap/);
-  assert.match(cleanHomeCss, /@media\s*\(max-width:\s*960px\)/);
+  assert.match(cleanHomeCss, /@media\s*\(max-width:\s*1023px\)/);
   assert.match(
     cleanHomeCss,
-    /\.vh-panel-workflow[\s\S]*grid-template-columns:\s*minmax\(0,\s*1fr\)/,
+    /@media\s*\(max-width:\s*1023px\)\s*\{[^@]*\.vh-layout\s*\{\s*position:\s*static;\s*display:\s*block;/,
+  );
+  assert.match(
+    cleanHomeCss,
+    /@media\s*\(max-width:\s*1023px\)\s*\{[^@]*\.vh-acp\s*\{\s*display:\s*none;/,
   );
 });
 

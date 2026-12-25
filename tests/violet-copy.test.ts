@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { capabilities } from "../src/data/capabilities";
-import { docsPath, homeSectionCopy } from "../src/data/home-copy";
+import { docsPath } from "../src/data/home-copy";
 
 // Inspect the literal localization data without mocking or booting Next.js.
 const source = readFileSync(new URL("../src/components/violet-hero.tsx", import.meta.url), "utf8");
@@ -143,7 +143,7 @@ test("supporting copy is reduced to one concise line in every locale", () => {
 });
 
 test("headline drops the terminal full stop in every locale", () => {
-  assert.equal(copy.zh.title.join(""), "专注创作");
+  assert.equal(copy.zh.title.join(""), "加速创作");
   assert.equal(copy.en.title.join(""), "Just create");
   assert.equal(copy.ja.title.join(""), "創作に集中");
   assert.equal(copy.ko.title.join(""), "창작에 집중");
@@ -174,41 +174,21 @@ test("hero compatibility line states the supported Cubism Editor range and links
     assert.equal(docsPath(locale), `/docs/${locale}`);
   }
   assert.match(source, /docsPath\(lang,\s*['"]use\/compatibility['"]\)/);
-  assert.match(source, /href="\/download"/);
-  assert.match(source, /href="\/features"/);
-  assert.match(source, /href="\/plugins"/);
+  assert.match(source, /<VioletHeroActions/);
+  const actions = readFileSync(
+    new URL("../src/components/violet-hero-actions.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(actions, /href="\/download"/);
+  assert.match(actions, /href="\/features"/);
 });
 
-test("Direction B long-page sections have complete en/zh/ja/ko localization parity", () => {
-  const enKeys = JSON.stringify(Object.keys(homeSectionCopy.en).sort());
-  for (const locale of ["en", "zh", "ja", "ko"] as const) {
-    const sections = homeSectionCopy[locale];
-    assert.equal(JSON.stringify(Object.keys(sections).sort()), enKeys);
-    assert.equal(sections.highlights.items.length, 4, `${locale} must have 4 highlight cards`);
-    assert.equal(sections.preview.workflow.paramRows.length, 4);
-    assert.equal(sections.preview.performance.metrics.length, 3);
-    assert.equal(sections.preview.mcp.commands.length, 3);
-    assert.equal(sections.closing.rangeValue, "5.0.00 – 5.3.05");
-  }
-  assert.match(homeSectionCopy.zh.highlights.heading, /[\u4e00-\u9fff]/);
-  assert.match(homeSectionCopy.ja.highlights.heading, /[\u3040-\u30ff\u4e00-\u9fff]/);
-  assert.match(homeSectionCopy.ko.highlights.heading, /[가-힣]/);
-});
-
-test("homepage platform labels state Windows x64 and link MCP docs deeply", () => {
-  for (const locale of ["en", "zh", "ja", "ko"] as const) {
-    const sections = homeSectionCopy[locale];
-    assert.match(
-      sections.closing.platformValue,
-      /Windows x64/,
-      `${locale} closing.platformValue must specify Windows x64`,
-    );
-    assert.doesNotMatch(
-      sections.closing.platformValue,
-      /^Windows\s*[&/]\s*macOS$/,
-      `${locale} closing.platformValue must not claim unqualified macOS support`,
-    );
-    assert.equal(docsPath(locale, "build-a-plugin/mcp"), `/docs/${locale}/build-a-plugin/mcp`);
-  }
-  assert.match(source, /docsPath\(lang,\s*['"]build-a-plugin\/mcp['"]\)/);
+test("the headline highlight and lift cover the whole line, not one word", () => {
+  const css = readFileSync(new URL("../src/app/violet-home.css", import.meta.url), "utf8");
+  const h1 = css.match(/\.vh-copy h1 \{[^}]*\}/)?.[0] ?? "";
+  assert.match(h1, /position: relative;/);
+  assert.match(css, /\.vh-copy h1::before \{[^}]*background: var\(--tb-yellow\)/);
+  assert.match(css, /\.vh-copy h1:hover \{[^}]*transform: translateY\(-2px\) rotate\(-1deg\)/);
+  assert.doesNotMatch(css, /\.vh-copy h1 em::before/);
+  assert.doesNotMatch(css, /\.vh-copy h1 em:hover/);
 });

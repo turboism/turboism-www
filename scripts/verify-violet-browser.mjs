@@ -28,7 +28,7 @@ try {
     await page.goto(origin, { waitUntil: "networkidle" });
     for (const [locale, label, title] of [
       ["en", "EN", "Just create"],
-      ["zh", "中文", "专注创作"],
+      ["zh", "中文", "加速创作"],
       ["ja", "日本語", "創作に集中"],
       ["ko", "한국어", "창작에 집중"],
     ]) {
@@ -43,29 +43,40 @@ try {
         (expected) => document.querySelector("#violet-heading")?.textContent === expected,
         title,
       );
-      assert.equal(await page.locator(".vh-tab").count(), 3);
-      assert.equal(await page.locator(".vh-section").count(), 3);
+      assert.equal(await page.locator(".vh-acp-tab").count(), 4);
       const geometry = await page.evaluate(() => {
         const h = document.querySelector("#violet-heading").getBoundingClientRect();
-        const preview = document.querySelector(".vh-preview").getBoundingClientRect();
+        const panel = document.querySelector(".vh-acp").getBoundingClientRect();
         return {
           overflow: document.documentElement.scrollWidth > innerWidth,
           headingFits: h.left >= 0 && h.right <= innerWidth,
-          previewFits: preview.left >= -1 && preview.right <= innerWidth + 1,
+          panelFits: panel.width > 0 && panel.left >= -1 && panel.right <= innerWidth + 1,
         };
       });
       assert.equal(geometry.overflow, false, JSON.stringify({ width, locale, geometry }));
       assert.equal(geometry.headingFits, true);
-      assert.equal(geometry.previewFits, true);
-      const firstTab = page.locator('.vh-tab[data-tab="workflow"]');
-      await firstTab.focus();
-      await firstTab.press("ArrowRight");
-      assert.equal(
-        await page.locator('.vh-tab[data-tab="performance"]').getAttribute("aria-selected"),
-        "true",
-      );
-      await page.locator('.vh-tab[data-tab="performance"]').press("Home");
-      assert.equal(await firstTab.getAttribute("aria-selected"), "true");
+      if (width >= 1024) assert.equal(geometry.panelFits, true);
+      else assert.equal(geometry.panelFits, false, "the panel is hidden below 1024px");
+      if (width >= 1024) {
+        const firstTab = page.locator("#vh-tab-acp");
+        // Locale switches keep the panel state, so pick the first tab before testing the keys.
+        await firstTab.click();
+        await firstTab.focus();
+        await firstTab.press("ArrowRight");
+        await page
+          .waitForFunction(
+            () => document.querySelector("#vh-tab-perf")?.getAttribute("aria-selected") === "true",
+            undefined,
+            { timeout: 4000 },
+          )
+          .catch(async () => {
+            assert.fail(
+              `${locale}/${width}: ArrowRight must move the panel selection, saw ${await page
+                .locator("#vh-tab-acp")
+                .getAttribute("aria-selected")}`,
+            );
+          });
+      }
       assert.equal(await page.locator(".vh-actions .vh-primary").getAttribute("href"), "/download");
       assert.equal(
         await page.locator(".vh-compat a").getAttribute("href"),

@@ -19,6 +19,21 @@ const check = (name, actual, expected = true) => {
     failures.push(error.message);
   }
 };
+async function focusByTab(page, selector, maxTabs = 80) {
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  for (let step = 0; step < maxTabs; step += 1) {
+    await page.keyboard.press("Tab");
+    const reached = await page.evaluate(
+      (target) => document.activeElement?.matches?.(target) ?? false,
+      selector,
+    );
+    if (reached) return true;
+  }
+  return false;
+}
+
 try {
   for (const width of [1440, 375]) {
     const page = await browser.newPage({
@@ -61,34 +76,52 @@ try {
         check(
           `${width}: headline carries no terminal full stop`,
           await page.locator("#violet-heading").innerText(),
-          "专注创作",
+          "加速创作",
         );
       }
-      const firstTab = page.locator('.vh-tab[data-tab="workflow"]');
-      await firstTab.focus();
-      await firstTab.press("ArrowRight");
-      check(
-        `${locale}/${width}: workspace preview tab keyboard navigation`,
-        await page.locator('.vh-tab[data-tab="performance"]').getAttribute("aria-selected"),
-        "true",
-      );
-      await page.locator('.vh-tab[data-tab="performance"]').press("Home");
-      check(
-        `${locale}/${width}: workspace preview tab Home reset`,
-        await firstTab.getAttribute("aria-selected"),
-        "true",
-      );
-      const focused = await firstTab.evaluate((node) => {
-        const css = getComputedStyle(node);
-        return {
-          outline: css.outlineStyle,
-        };
-      });
-      check(
-        `${locale}/${width}: workspace tab has visible keyboard focus outline`,
-        focused.outline,
-        "solid",
-      );
+      if (width >= 1024) {
+        const firstTab = page.locator("#vh-tab-acp");
+        // Locale switches keep the panel state, so pick the first tab before testing the keys.
+        await firstTab.click();
+        await firstTab.focus();
+        await firstTab.press("ArrowRight");
+        await page
+          .waitForFunction(
+            () => document.querySelector("#vh-tab-perf")?.getAttribute("aria-selected") === "true",
+            undefined,
+            { timeout: 4000 },
+          )
+          .catch(() => {});
+        check(
+          `${locale}/${width}: preview tab keyboard navigation`,
+          await page.locator("#vh-tab-perf").getAttribute("aria-selected"),
+          "true",
+        );
+        const focused = await page.locator("#vh-tab-perf").evaluate((node) => {
+          const css = getComputedStyle(node);
+          return {
+            outline: css.outlineStyle,
+          };
+        });
+        check(
+          `${locale}/${width}: preview tab has visible keyboard focus outline`,
+          focused.outline,
+          "solid",
+        );
+        await page.locator("#vh-tab-perf").press("Home");
+        await page
+          .waitForFunction(
+            () => document.querySelector("#vh-tab-acp")?.getAttribute("aria-selected") === "true",
+            undefined,
+            { timeout: 4000 },
+          )
+          .catch(() => {});
+        check(
+          `${locale}/${width}: preview tab Home reset`,
+          await firstTab.getAttribute("aria-selected"),
+          "true",
+        );
+      }
       const root = (await cdp.send("DOM.getDocument")).root.nodeId;
       const heading = (
         await cdp.send("DOM.querySelector", { nodeId: root, selector: "#violet-heading em" })
@@ -106,7 +139,11 @@ try {
             ),
         ),
       );
-      await page.locator(".vh-actions .vh-primary").focus();
+      check(
+        `${locale}/${width}: download link is reachable by keyboard`,
+        await focusByTab(page, ".vh-actions .vh-primary"),
+        true,
+      );
       check(
         `${locale}/${width}: download link still has keyboard focus outline`,
         await page
@@ -119,7 +156,11 @@ try {
         window.scrollTo(0, 0);
       });
       await page.screenshot({ path: `${directory}/${locale}-${width}.png`, fullPage: true });
-      report.push({ locale, width, focused, fonts });
+      const panelFocus = await page.evaluate(() => {
+        const tab = document.querySelector(".vh-acp-tab[aria-selected='true']");
+        return tab ? getComputedStyle(tab).outlineStyle : "none";
+      });
+      report.push({ locale, width, focused: width >= 1024 ? panelFocus : "hidden", fonts });
     }
     check(`width ${width}: no client errors`, errors, []);
     await page.close();

@@ -10,8 +10,8 @@ const sponsorPage = readFileSync(
   new URL("../src/components/sponsor-page.tsx", import.meta.url),
   "utf8",
 );
-const violetHero = readFileSync(
-  new URL("../src/components/violet-hero.tsx", import.meta.url),
+const homePanels = readFileSync(
+  new URL("../src/components/home-panels.tsx", import.meta.url),
   "utf8",
 );
 const violetHomeCss = readFileSync(new URL("../src/app/violet-home.css", import.meta.url), "utf8");
@@ -44,18 +44,18 @@ test("SponsorPage platform cards use visible labels and expose action context vi
   );
 });
 
-test("VioletHero MCP code block is keyboard focusable with a localized region name and visible focus ring", () => {
+test("SDK code card is keyboard focusable with a localized region name and visible focus ring", () => {
   assert.match(
-    violetHero,
-    /<p\s+id="vh-mcp-code-caption"\s+className="vh-code-caption">\s*\{sections\.ecosystem\.mcpCodeCaption\}\s*<\/p>/,
+    homePanels,
+    /<span\s+className="vh-code-file"\s+id="vh-sdk-code-caption">\s*\{active\.caption\}\s*<\/span>/,
   );
 
-  const preTagMatch = violetHero.match(/<pre\b[^>]*className="vh-code-pre"[^>]*>/);
-  assert.ok(preTagMatch, "pre.vh-code-pre must exist in VioletHero");
+  const preTagMatch = homePanels.match(/<pre\b[^>]*className="vh-code-pre"[^>]*>/);
+  assert.ok(preTagMatch, "pre.vh-code-pre must exist in the SDK panel");
   const preTag = preTagMatch[0];
   assert.match(preTag, /\btabIndex=\{0\}/);
   assert.match(preTag, /\brole="region"/);
-  assert.match(preTag, /\baria-labelledby="vh-mcp-code-caption"/);
+  assert.match(preTag, /\baria-labelledby="vh-sdk-code-caption"/);
 
   const focusVisibleMatch = violetHomeCss.match(/\.vh-code-pre:focus-visible\s*\{[^}]*\}/);
   assert.ok(focusVisibleMatch, ".vh-code-pre:focus-visible rule must exist in violet-home.css");
