@@ -60,3 +60,25 @@ test("download page hides the channel label when the release status is unavailab
     /data\.status\s*!==\s*['"]unavailable['"]\s*&&\s*<p className=\{styles\.stateLabel\}>\{text\[channel\]\}<\/p>/,
   );
 });
+
+test("download page localizes eyebrows and build labels across all four languages", () => {
+  assert.equal(downloadCopy.en.eyebrow, "A LITTLE MORE POSSIBILITY");
+  assert.match(downloadCopy.zh.eyebrow, /[\u4e00-\u9fff]/);
+  assert.match(downloadCopy.ja.eyebrow, /[\u3040-\u30ff\u4e00-\u9fff]/);
+  assert.match(downloadCopy.ko.eyebrow, /[가-힣]/);
+  for (const lang of ["zh", "ja", "ko"]) {
+    assert.notEqual(downloadCopy[lang].eyebrow, downloadCopy.en.eyebrow);
+  }
+
+  assert.equal(downloadCopy.en.build, "Build");
+  assert.equal(downloadCopy.ko.build, "빌드");
+  assert.equal(downloadCopy.zh.build, "构建");
+  assert.equal(downloadCopy.ja.build, "ビルド");
+
+  const page = readFileSync(
+    new URL("../../src/components/download-page.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(page, /\{text\.build\}\s+\{release\.buildNumber\}/);
+  assert.doesNotMatch(page, /<span>Build \{release\.buildNumber\}<\/span>/);
+});

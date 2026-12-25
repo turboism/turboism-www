@@ -15,10 +15,13 @@ import {
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ReleaseNotes } from "@/components/release-notes";
-import { toHtmlLang } from "@/lib/i18n";
+import { toHtmlLang, type Language } from "@/lib/i18n";
 import { formatArtifactSize, type ReleaseChannel } from "@/lib/releases/client.mjs";
 import { GITHUB_RELEASES_PAGE_URL, type ReleaseHistoryResult } from "@/lib/releases/history.mjs";
-import { selectReleaseCompatibility, selectReleaseNotes } from "@/lib/releases/release-details.mjs";
+import {
+  selectReleaseCompatibility,
+  selectReleaseNotesForLoadedLocale,
+} from "@/lib/releases/release-details.mjs";
 import { CHANGELOG_PAGE_SIZE, changelogCopy } from "./changelog-copy";
 import styles from "./changelog-page.module.css";
 
@@ -30,9 +33,11 @@ const FILTERS: readonly ChangelogFilter[] = ["all", "stable", "beta", "nightly"]
 export function ChangelogPageView({
   initialHistory,
   initialChannel = "all",
+  initialHistoryLocale,
 }: {
   initialHistory: ReleaseHistoryResult;
   initialChannel?: ChangelogFilter;
+  initialHistoryLocale?: Language;
 }) {
   const { lang, setLang } = useLocale();
   const featuresReady = useMotionFeaturesReady();
@@ -161,7 +166,7 @@ export function ChangelogPageView({
           ) : (
             <div className={styles.timeline} data-changelog-status="ready">
               {visibleReleases.map((entry, index) => {
-                const notes = selectReleaseNotes(entry, lang);
+                const notes = selectReleaseNotesForLoadedLocale(entry, lang, initialHistoryLocale);
                 const compatibility = selectReleaseCompatibility(entry, lang);
 
                 return (

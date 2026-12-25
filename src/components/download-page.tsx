@@ -213,7 +213,11 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
           <div className={styles.metaRow} data-switch-dir={switchDirection ?? undefined}>
             <div className={styles.releaseMeta}>
               <strong>{text.version} {release.version}</strong>
-              {release.buildNumber !== null && <span>Build {release.buildNumber}</span>}
+              {release.buildNumber !== null && (
+                <span>
+                  {text.build} {release.buildNumber}
+                </span>
+              )}
               <span>{new Intl.DateTimeFormat(toHtmlLang(lang), {dateStyle: 'medium', timeZone: 'UTC'}).format(new Date(release.publishedAt))} UTC</span>
               <a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">
                 {text.revision} <code>{release.sourceRevision.slice(0, 8)}</code> ↗

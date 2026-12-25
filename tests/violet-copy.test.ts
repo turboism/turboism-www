@@ -151,6 +151,18 @@ test("headline drops the terminal full stop in every locale", () => {
     assert.doesNotMatch(copy[locale].title.join(""), /[.。]$/);
 });
 
+test("hero eyebrow is localized across all four locales without hardcoded English leakage", () => {
+  assert.equal(copy.en.eyebrow, "LESS ROUTINE, MORE CREATION");
+  assert.match(copy.zh.eyebrow, /[\u4e00-\u9fff]/);
+  assert.match(copy.ja.eyebrow, /[\u3040-\u30ff\u4e00-\u9fff]/);
+  assert.match(copy.ko.eyebrow, /[가-힣]/);
+  for (const locale of ["zh", "ja", "ko"] as const) {
+    assert.notEqual(copy[locale].eyebrow, copy.en.eyebrow);
+  }
+  assert.match(source, /<p className="vh-eyebrow">\{text\.eyebrow\}<\/p>/);
+  assert.doesNotMatch(source, /<p className="vh-eyebrow">LESS ROUTINE, MORE CREATION<\/p>/);
+});
+
 test("hero compatibility line states the supported Cubism Editor range and links to the locale-preserving compatibility page", () => {
   assert.equal(copy.en.compatibility, "Compatibility notes");
   assert.equal(copy.zh.compatibility, "兼容性说明");
