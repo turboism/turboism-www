@@ -3,8 +3,6 @@ import { brandFontVariables } from "@/brand/fonts";
 import "./globals.css";
 import "@/brand/brand.css";
 import "@/brand/typography.css";
-import "./violet-home.css";
-import "./violet-typography.css";
 import { AnnouncementBanner } from "@/components/announcement-banner";
 import { LocaleProvider } from "@/components/locale-provider";
 import { siteConfig } from "@/data/site";
