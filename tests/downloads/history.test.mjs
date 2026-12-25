@@ -8,6 +8,7 @@ import {
   loadReleaseHistory,
   parseGitHubReleaseHistoryItem,
   parseGitHubReleasesHistory,
+  projectDownloadReleaseHistory,
 } from "../../src/lib/releases/history.mjs";
 import { selectReleaseNotes } from "../../src/lib/releases/release-details.mjs";
 
@@ -329,4 +330,123 @@ test("deduplicates notes when notesByLanguage.en is present and compacts history
   // Unavailable history is returned unchanged
   const unavailable = { status: "unavailable", releases: [], fetchedAt: "2026-10-01T12:00:00Z" };
   assert.strictEqual(compactReleaseHistoryForLocale(unavailable, "zh"), unavailable);
+});
+
+test("loadReleaseHistory sends Bearer Authorization and API version headers when GITHUB_TOKEN is configured", async () => {
+  const seenHeaders = [];
+  const makeFetcher = () => async (_url, init) => {
+    seenHeaders.push(init?.headers ?? {});
+    return new Response(JSON.stringify([makeGitHubRelease({ tag: "v0.70.16" })]), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+
+  // Explicit githubToken option (with whitespace trimmed)
+  const explicit = await loadReleaseHistory({
+    fetcher: makeFetcher(),
+    githubToken: "  ghp_explicit_token  ",
+  });
+  assert.equal(explicit.status, "ready");
+  assert.equal(seenHeaders[0].Authorization, "Bearer ghp_explicit_token");
+  assert.equal(seenHeaders[0]["X-GitHub-Api-Version"], "2022-11-28");
+
+  // Default fallback to process.env.GITHUB_TOKEN
+  const previousToken = process.env.GITHUB_TOKEN;
+  try {
+    process.env.GITHUB_TOKEN = "ghp_env_token";
+    await loadReleaseHistory({ fetcher: makeFetcher() });
+    assert.equal(seenHeaders[1].Authorization, "Bearer ghp_env_token");
+    assert.equal(seenHeaders[1]["X-GitHub-Api-Version"], "2022-11-28");
+
+    // Explicit empty string overrides env and sends no Authorization header
+    await loadReleaseHistory({ fetcher: makeFetcher(), githubToken: "   " });
+    assert.equal(seenHeaders[2].Authorization, undefined);
+    assert.equal("Authorization" in seenHeaders[2], false);
+    assert.equal(seenHeaders[2]["X-GitHub-Api-Version"], "2022-11-28");
+
+    // Unset env sends no Authorization header
+    delete process.env.GITHUB_TOKEN;
+    await loadReleaseHistory({ fetcher: makeFetcher() });
+    assert.equal(seenHeaders[3].Authorization, undefined);
+    assert.equal("Authorization" in seenHeaders[3], false);
+    assert.equal(seenHeaders[3]["X-GitHub-Api-Version"], "2022-11-28");
+  } finally {
+    if (previousToken === undefined) {
+      delete process.env.GITHUB_TOKEN;
+    } else {
+      process.env.GITHUB_TOKEN = previousToken;
+    }
+  }
+});
+
+test("projectDownloadReleaseHistory keeps up to 11 stable and 11 beta entries without notes or compatibility", () => {
+  const rev = "d".repeat(40);
+  const compat = {
+    cubismEditor: {
+      versions: ["5.2.03"],
+      ranges: [{ from: "5.2.03", to: "5.3.04" }],
+    },
+    platforms: ["windows-x64"],
+    matrixUrl: "https://turboism.dev/docs/use/compatibility",
+  };
+  const raw = [];
+  for (let i = 0; i < 15; i += 1) {
+    const body = [
+      `<!-- turboism-notes-v1 ${JSON.stringify({
+        sourceRevision: rev,
+        locales: { en: `Notes ${i}`, zh: `说明 ${i}` },
+      })} -->`,
+      `<!-- turboism-compatibility-v1 ${JSON.stringify(compat)} -->`,
+    ].join("\n");
+    raw.push(
+      makeGitHubRelease({
+        tag: `v0.70.${i}`,
+        prerelease: false,
+        published_at: new Date(Date.UTC(2026, 9, 1) + i * 3600_000).toISOString(),
+        body,
+      }),
+      makeGitHubRelease({
+        tag: `v0.71.0-beta.${i + 1}`,
+        prerelease: true,
+        published_at: new Date(Date.UTC(2026, 9, 1) + i * 3600_000 + 1000).toISOString(),
+        body,
+      }),
+      makeGitHubRelease({
+        tag: `v0.72.0-nightly.202610${String(i + 1).padStart(2, "0")}`,
+        prerelease: true,
+        published_at: new Date(Date.UTC(2026, 9, 1) + i * 3600_000 + 2000).toISOString(),
+        body,
+      }),
+    );
+  }
+
+  const fullHistory = {
+    status: "ready",
+    releases: parseGitHubReleasesHistory(raw),
+    fetchedAt: "2026-10-02T00:00:00Z",
+  };
+  const projected = projectDownloadReleaseHistory(fullHistory);
+  assert.equal(projected.status, "ready");
+  assert.equal(projected.fetchedAt, fullHistory.fetchedAt);
+
+  const stable = projected.releases.filter((r) => r.channel === "stable");
+  const beta = projected.releases.filter((r) => r.channel === "beta");
+  const nightly = projected.releases.filter((r) => r.channel === "nightly");
+  assert.equal(stable.length, 11);
+  assert.equal(beta.length, 11);
+  assert.equal(nightly.length, 0);
+  assert.equal(stable[0].version, "0.70.14");
+  assert.equal(beta[0].version, "0.71.0-beta.15");
+
+  for (const item of projected.releases) {
+    assert.equal(item.notes, "");
+    assert.equal(item.compatibility, null);
+    assert.equal("notesByLanguage" in item, false);
+    assert.ok(item.installer);
+    assert.ok(item.portable);
+  }
+
+  const unavailable = { status: "unavailable", releases: [], fetchedAt: "2026-10-02T00:00:00Z" };
+  assert.strictEqual(projectDownloadReleaseHistory(unavailable), unavailable);
 });

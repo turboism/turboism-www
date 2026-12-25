@@ -1,15 +1,17 @@
 "use client";
 
 import { useId, useState, type KeyboardEvent } from "react";
-import type { BrandLocale } from "@/brand/shell";
-import { homeSectionCopy, type PreviewTabId } from "@/data/home-copy";
+import type { HomeSectionCopy, PreviewTabId } from "@/data/home-copy";
 
 const TAB_ORDER: readonly PreviewTabId[] = ["workflow", "performance", "mcp"];
 
-export function WorkspacePreview({ lang }: { lang: BrandLocale }) {
+export interface WorkspacePreviewProps {
+  preview: HomeSectionCopy["preview"];
+}
+
+export function WorkspacePreview({ preview }: WorkspacePreviewProps) {
   const [activeTab, setActiveTab] = useState<PreviewTabId>("workflow");
   const baseId = useId();
-  const preview = homeSectionCopy[lang].preview;
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
     let nextIndex: number | null = null;

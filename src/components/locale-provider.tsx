@@ -7,6 +7,7 @@ import {
   useEffect,
   useMemo,
   useSyncExternalStore,
+  useTransition,
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
@@ -42,23 +43,28 @@ export function LocaleProvider({
   children: ReactNode;
 }) {
   const router = useRouter();
+  const [isRefreshing, startTransition] = useTransition();
   const getSnapshot = useCallback(() => readStoredLanguage() ?? initialLocale, [initialLocale]);
   const getServerSnapshot = useCallback(() => initialLocale, [initialLocale]);
   const lang = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   useEffect(() => {
-    document.documentElement.lang = toHtmlLang(lang);
-  }, [lang]);
+    if (!isRefreshing) {
+      document.documentElement.lang = toHtmlLang(lang);
+    }
+  }, [isRefreshing, lang]);
 
   const setLang = useCallback(
     (next: Language) => {
       const previous = readStoredLanguage() ?? initialLocale;
       persistLanguage(next);
       if (next !== previous) {
-        router.refresh();
+        startTransition(() => {
+          router.refresh();
+        });
       }
     },
-    [initialLocale, router],
+    [initialLocale, router, startTransition],
   );
 
   const value = useMemo(() => ({ lang, setLang }), [lang, setLang]);

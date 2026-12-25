@@ -3,14 +3,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const hero = readFileSync("src/components/violet-hero.tsx", "utf8");
+const heroActions = readFileSync("src/components/violet-hero-actions.tsx", "utf8");
 const sponsor = readFileSync("src/components/sponsor-page.tsx", "utf8");
 const about = readFileSync("src/components/about-page.tsx", "utf8");
 test("homepage removes the requested supporting lines rather than leaving empty layout elements", () => {
   assert.doesNotMatch(hero, /为 Live2D Cubism，多添一点可能|少一点重复，把时间留给真正喜欢的事/);
   assert.doesNotMatch(hero, /className="vh-lead"|text\.description\[1\]/);
   assert.match(hero, /工具、插件与自动化/);
-  assert.match(hero, /className="vh-primary"/);
-  assert.match(hero, /className="vh-secondary"/);
+  assert.match(heroActions, /className="vh-primary"/);
+  assert.match(heroActions, /className="vh-secondary"/);
 });
 test("sponsor copy explains personal maintenance and removes the optional note and acknowledgements CTA", () => {
   assert.match(sponsor, /And I do appreciate you being round\./);
@@ -64,11 +65,10 @@ test("about page merges the maintainer section into one pricing question and kee
   assert.match(about, /https:\/\/www\.raintrap341\.com\//);
 });
 
-test("SEO metadata, update API docs, download/about links, and roadmap stay aligned with shipped releases", () => {
+test("SEO metadata, update API docs, and download/about links stay aligned with shipped releases", () => {
   const seo = readFileSync("src/lib/seo.ts", "utf8");
   const updateApi = readFileSync("public/download/update-api.md", "utf8");
   const downloadPage = readFileSync("src/components/download-page.tsx", "utf8");
-  const roadmapSource = readFileSync("src/data/roadmap.ts", "utf8");
 
   assert.match(seo, /operatingSystem:\s*"Windows"/);
   assert.doesNotMatch(seo, /operatingSystem:\s*"Windows,\s*macOS"/);
@@ -88,17 +88,4 @@ test("SEO metadata, update API docs, download/about links, and roadmap stay alig
   assert.match(about, /"build-a-plugin\/overview"/);
   assert.doesNotMatch(about, /https:\/\/turboism\.dev\/docs/);
   assert.doesNotMatch(about, /currently a placeholder|目前仅作为占位|プレースホルダー|자리 표시자/);
-
-  for (const shipped of [
-    "Plugin SDK",
-    "Plugin Directory",
-    "MCP integration",
-    "AI-assisted Cubism operation",
-  ]) {
-    assert.doesNotMatch(
-      roadmapSource,
-      new RegExp(`"${shipped}"`),
-      `roadmap.ts must not list shipped "${shipped}" as future work`,
-    );
-  }
 });

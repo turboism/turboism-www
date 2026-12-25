@@ -1,113 +1,12 @@
-'use client';
-
 import Link from 'next/link';
 import type { BrandLocale } from '@/brand/shell';
-import { BorderBeam } from '@/components/motion/border-beam';
+import { VioletHeroActions } from '@/components/violet-hero-actions';
 import { WorkspacePreview } from '@/components/workspace-preview';
 import { docsPath, homeSectionCopy } from '@/data/home-copy';
-import {
-  ACTION_BUTTON_MAX_TILT_DEG,
-  applyTiltVariables,
-  resetTiltVariables,
-} from '@/lib/tilt-3d';
-
-export const capabilities = {
-  ko: [
-    '파라미터 일괄 전송',
-    '미러 편집',
-    '선택 브러시',
-    '3D 모델 가져오기',
-    '텍스처 아틀라스 자동 배치',
-    '외부 PSD 편집',
-    'PSD 클리핑 마스크 가져오기',
-    '마스크 중복 검사',
-    '명령 팔레트 (Ctrl+K)',
-    '기록 패널',
-    '팔레트 키워드 필터',
-    '최근 파일 미리보기',
-    '에디터 성능 최적화',
-    'CPU / FPS / 메모리',
-    'ACP 에이전트',
-    'MCP',
-    'WebDAV 자동 백업',
-    '보호된 내보내기',
-    '팔레트 라벨 색상',
-    '사용자 테마',
-    '플러그인 SDK 및 템플릿',
-  ],
-  en: [
-    'Batch parameter transfer',
-    'Mirror editing',
-    'Selection brush',
-    '3D model import',
-    'Texture atlas packing',
-    'External PSD editing',
-    'PSD clipping mask import',
-    'Duplicate mask check',
-    'Command palette (Ctrl+K)',
-    'History panel',
-    'Palette keyword filter',
-    'Recent file previews',
-    'Editor performance tuning',
-    'CPU / FPS / Memory',
-    'ACP agents',
-    'MCP',
-    'WebDAV auto-backup',
-    'Protected export',
-    'Palette label colors',
-    'Custom themes',
-    'Plugin SDK & template',
-  ],
-  zh: [
-    '参数批量转移',
-    '镜像编辑',
-    '选区笔刷',
-    '3D 模型导入',
-    '纹理集自动排版',
-    '外部 PSD 编辑',
-    'PSD 剪贴蒙版导入',
-    '蒙版重复检查',
-    '命令面板 (Ctrl+K)',
-    '历史记录面板',
-    '面板关键词过滤',
-    '最近文件预览',
-    '编辑器性能优化',
-    'CPU / FPS / 内存监测',
-    'ACP 智能体',
-    'MCP',
-    'WebDAV 自动备份',
-    '受保护导出',
-    '面板标签配色',
-    '自定义主题',
-    '插件 SDK 与模板',
-  ],
-  ja: [
-    'パラメータ一括転送',
-    'ミラー編集',
-    '選択ブラシ',
-    '3D モデル読み込み',
-    'テクスチャアトラス自動配置',
-    '外部 PSD 編集',
-    'PSD クリッピングマスク読み込み',
-    'マスク重複チェック',
-    'コマンドパレット (Ctrl+K)',
-    '履歴パネル',
-    'パレットのキーワード絞り込み',
-    '最近のファイルのプレビュー',
-    'エディタのパフォーマンス最適化',
-    'CPU / FPS / メモリ',
-    'ACP エージェント',
-    'MCP',
-    'WebDAV 自動バックアップ',
-    '保護付き書き出し',
-    'パレットラベルの色分け',
-    'カスタムテーマ',
-    'プラグイン SDK とテンプレート',
-  ],
-} satisfies Record<BrandLocale, string[]>;
 
 const copy = {
   ko: {
+    eyebrow: '반복은 줄이고, 창작에 집중',
     title: ['창작에 ', '집중', ''],
     description: '도구, 플러그인, 그리고 자동화.',
     supportBefore: '',
@@ -119,6 +18,7 @@ const copy = {
     about: '이게 무엇인가요?',
   },
   en: {
+    eyebrow: 'LESS ROUTINE, MORE CREATION',
     title: ['Just ', 'create', ''],
     description: 'Tools, plugins, and automation.',
     supportBefore: 'Supports ',
@@ -130,6 +30,7 @@ const copy = {
     about: 'What is this?',
   },
   zh: {
+    eyebrow: '减少重复，专注创作',
     title: ['专注', '创作', ''],
     description: '工具、插件与自动化',
     supportBefore: '支持 ',
@@ -141,6 +42,7 @@ const copy = {
     about: '这是什么？',
   },
   ja: {
+    eyebrow: '繰り返しを減らし、創作に集中',
     title: ['創作に', '集中', ''],
     description: 'ツール、プラグイン、そして自動化。',
     supportBefore: '',
@@ -164,48 +66,19 @@ export function VioletHero({ lang }: { lang: BrandLocale }) {
     <div className="violet-home" lang={htmlLang}>
       <section className="vh-hero" aria-labelledby="violet-heading">
         <div className="vh-copy">
-          <p className="vh-eyebrow">LESS ROUTINE, MORE CREATION</p>
+          <p className="vh-eyebrow">{text.eyebrow}</p>
           <h1 id="violet-heading">
             {text.title[0]}
             <em>{text.title[1]}</em>
             {text.title[2]}
           </h1>
           <p className="vh-description">{text.description}</p>
-          <div className="vh-actions">
-            <Link
-              className="vh-primary"
-              href="/download"
-              onPointerMove={(event) =>
-                applyTiltVariables(event.currentTarget, event, ACTION_BUTTON_MAX_TILT_DEG)
-              }
-              onPointerLeave={(event) => resetTiltVariables(event.currentTarget)}
-            >
-              <BorderBeam variant="primary" />
-              {text.download}
-              <span aria-hidden="true">↓</span>
-            </Link>
-            <Link
-              className="vh-secondary vh-features-cta"
-              href="/features"
-              onPointerMove={(event) =>
-                applyTiltVariables(event.currentTarget, event, ACTION_BUTTON_MAX_TILT_DEG)
-              }
-              onPointerLeave={(event) => resetTiltVariables(event.currentTarget)}
-            >
-              <BorderBeam variant="warm" />
-              {text.features}
-            </Link>
-            <a
-              className="vh-secondary"
-              href={docsHref}
-              onPointerMove={(event) =>
-                applyTiltVariables(event.currentTarget, event, ACTION_BUTTON_MAX_TILT_DEG)
-              }
-              onPointerLeave={(event) => resetTiltVariables(event.currentTarget)}
-            >
-              {text.docs}
-            </a>
-          </div>
+          <VioletHeroActions
+            downloadLabel={text.download}
+            featuresLabel={text.features}
+            docsLabel={text.docs}
+            docsHref={docsHref}
+          />
           <p className="vh-compat">
             {text.supportBefore}
             <span className="vh-support">Cubism Editor</span>
@@ -213,7 +86,7 @@ export function VioletHero({ lang }: { lang: BrandLocale }) {
           </p>
         </div>
 
-        <WorkspacePreview lang={lang} />
+        <WorkspacePreview preview={sections.preview} />
       </section>
 
       <section className="vh-section" aria-labelledby="vh-highlights-heading">

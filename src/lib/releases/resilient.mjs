@@ -1,8 +1,20 @@
 import { loadUpdateDocument, validateUpdateDocument } from "./client.mjs";
 const REPO = "https://github.com/turboism/Turboism";
+const GITHUB_API_VERSION = "2022-11-28";
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Transport-level failures that say nothing about the content; anything else (e.g. INVALID_RESPONSE) must fail closed. */
 const FALLBACK_CODES = new Set(["TIMEOUT", "NETWORK", "HTTP_ERROR", "BLOCKED", "SYNC_UNAVAILABLE"]);
+
+function resolveGithubToken(options) {
+  const raw =
+    options && "githubToken" in options
+      ? options.githubToken
+      : typeof window === "undefined" && typeof process !== "undefined"
+        ? process.env?.GITHUB_TOKEN
+        : undefined;
+  if (typeof raw !== "string") return "";
+  return raw.trim();
+}
 
 export function parseGitHubReleaseFallback(raw, channel) {
   if (!raw || typeof raw !== "object") return null;
@@ -147,17 +159,21 @@ export function parseGitHubReleaseFallback(raw, channel) {
   return validateUpdateDocument(doc, channel);
 }
 
-export async function fetchGitHubReleasesFallback(channel, fetcher = fetch, signal) {
+export async function fetchGitHubReleasesFallback(channel, fetcher = fetch, signal, options) {
   try {
     const timeout = AbortSignal.timeout(10000);
     const s = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    const githubToken = resolveGithubToken(options);
+    const headers = {
+      Accept: "application/vnd.github+json",
+      "User-Agent": "Turboism-Release-Fallback",
+      "X-GitHub-Api-Version": GITHUB_API_VERSION,
+      ...(githubToken ? { Authorization: `Bearer ${githubToken}` } : {}),
+    };
     const res = await fetcher(
       "https://api.github.com/repos/turboism/Turboism/releases?per_page=30",
       {
-        headers: {
-          Accept: "application/vnd.github+json",
-          "User-Agent": "Turboism-Release-Fallback",
-        },
+        headers,
         cache: "no-store",
         signal: s,
       },

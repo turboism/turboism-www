@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { loadUpdateDocument, unavailable } from "../../src/lib/releases/client.mjs";
-import { createResilientLoader } from "../../src/lib/releases/resilient.mjs";
+import {
+  createResilientLoader,
+  fetchGitHubReleasesFallback,
+} from "../../src/lib/releases/resilient.mjs";
 
 test.beforeEach((t) => {
   t.mock.method(console, "warn", () => {});
@@ -211,3 +214,62 @@ test("stale fallback is per channel and cleared when a channel stops publishing"
 function validated(version) {
   return { ...readyDoc(version), metadataUrl: "https://api.turboism.dev/v1/releases/stable.json" };
 }
+
+test("fetchGitHubReleasesFallback sends Bearer Authorization and API version headers when GITHUB_TOKEN is configured", async () => {
+  const seenHeaders = [];
+  const digest = `sha256:${"a".repeat(64)}`;
+  const rawRelease = {
+    tag_name: "v1.2.3",
+    draft: false,
+    prerelease: false,
+    published_at: "2026-09-01T00:00:00Z",
+    body: "Release notes",
+    assets: [
+      { name: "TurboismInstaller-1.2.3.exe", size: 1234, digest },
+      { name: "TurboismInstaller-1.2.3.exe.sha256", size: 96, digest },
+      { name: "turboism-1.2.3.zip", size: 1234, digest },
+      { name: "turboism-1.2.3.zip.sha256", size: 96, digest },
+    ],
+  };
+  const fetcher = async (_url, init) => {
+    seenHeaders.push(init?.headers ?? {});
+    return json([rawRelease]);
+  };
+
+  // Explicit token option
+  const doc = await fetchGitHubReleasesFallback("stable", fetcher, undefined, {
+    githubToken: " ghp_fallback_token ",
+  });
+  assert.equal(doc?.status, "ready");
+  assert.equal(doc?.release?.version, "1.2.3");
+  assert.equal(seenHeaders[0].Authorization, "Bearer ghp_fallback_token");
+  assert.equal(seenHeaders[0]["X-GitHub-Api-Version"], "2022-11-28");
+
+  const previousToken = process.env.GITHUB_TOKEN;
+  try {
+    // Environment variable fallback
+    process.env.GITHUB_TOKEN = "ghp_env_fallback";
+    await fetchGitHubReleasesFallback("stable", fetcher);
+    assert.equal(seenHeaders[1].Authorization, "Bearer ghp_env_fallback");
+    assert.equal(seenHeaders[1]["X-GitHub-Api-Version"], "2022-11-28");
+
+    // Empty token omits Authorization header
+    await fetchGitHubReleasesFallback("stable", fetcher, undefined, { githubToken: "" });
+    assert.equal(seenHeaders[2].Authorization, undefined);
+    assert.equal("Authorization" in seenHeaders[2], false);
+    assert.equal(seenHeaders[2]["X-GitHub-Api-Version"], "2022-11-28");
+
+    // Missing env token omits Authorization header
+    delete process.env.GITHUB_TOKEN;
+    await fetchGitHubReleasesFallback("stable", fetcher);
+    assert.equal(seenHeaders[3].Authorization, undefined);
+    assert.equal("Authorization" in seenHeaders[3], false);
+    assert.equal(seenHeaders[3]["X-GitHub-Api-Version"], "2022-11-28");
+  } finally {
+    if (previousToken === undefined) {
+      delete process.env.GITHUB_TOKEN;
+    } else {
+      process.env.GITHUB_TOKEN = previousToken;
+    }
+  }
+});
