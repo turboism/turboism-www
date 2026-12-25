@@ -5,10 +5,23 @@ export const GITHUB_REPO_URL = "https://github.com/turboism/Turboism";
 export const GITHUB_RELEASES_API_URL = "https://api.github.com/repos/turboism/Turboism/releases";
 export const GITHUB_RELEASES_PAGE_URL = `${GITHUB_REPO_URL}/releases`;
 
+const GITHUB_API_VERSION = "2022-11-28";
 const REQUEST_TIMEOUT_MS = 10000;
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
+const DEFAULT_DOWNLOAD_HISTORY_LIMIT = 11;
 const SEMVER_TAG_RE =
   /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
+
+function resolveGithubToken(options) {
+  const raw =
+    options && "githubToken" in options
+      ? options.githubToken
+      : typeof window === "undefined" && typeof process !== "undefined"
+        ? process.env?.GITHUB_TOKEN
+        : undefined;
+  if (typeof raw !== "string") return "";
+  return raw.trim();
+}
 
 /**
  * Classifies a non-draft GitHub release tag into stable, beta, or nightly.
@@ -231,6 +244,42 @@ export function compactReleaseHistoryForLocale(history, language = "en") {
   return { ...history, releases };
 }
 
+/**
+ * Projects a shared release history result down to the compact payload needed by /download:
+ * at most `limitPerChannel` entries each for `stable` and `beta`, with notes and compatibility stripped.
+ */
+export function projectDownloadReleaseHistory(
+  history,
+  limitPerChannel = DEFAULT_DOWNLOAD_HISTORY_LIMIT,
+) {
+  if (!history || history.status !== "ready" || !Array.isArray(history.releases)) {
+    return history;
+  }
+  const limit = Math.max(0, Math.trunc(limitPerChannel));
+  const perChannel = { stable: 0, beta: 0 };
+  const compact = [];
+  for (const item of history.releases) {
+    if (item.channel !== "stable" && item.channel !== "beta") continue;
+    if (perChannel[item.channel] >= limit) continue;
+    perChannel[item.channel] += 1;
+    compact.push({
+      version: item.version,
+      tag: item.tag,
+      channel: item.channel,
+      name: item.name,
+      publishedAt: item.publishedAt,
+      buildNumber: item.buildNumber,
+      sourceRevision: item.sourceRevision,
+      githubReleaseUrl: item.githubReleaseUrl,
+      notes: "",
+      compatibility: null,
+      installer: item.installer,
+      portable: item.portable,
+    });
+  }
+  return { ...history, releases: compact };
+}
+
 async function readLimitedJson(response, maxBytes) {
   if (!response.body) {
     throw new Error("Empty response body");
@@ -265,23 +314,28 @@ async function readLimitedJson(response, maxBytes) {
  * Loads published release history from GitHub Releases with timeout and size limits.
  * Never throws: returns status 'unavailable' with an empty list on any error.
  */
-export async function loadReleaseHistory({
-  fetcher = fetch,
-  signal,
-  perPage = 100,
-  timeoutMs = REQUEST_TIMEOUT_MS,
-  maxBytes = MAX_RESPONSE_BYTES,
-} = {}) {
+export async function loadReleaseHistory(options = {}) {
+  const {
+    fetcher = fetch,
+    signal,
+    perPage = 100,
+    timeoutMs = REQUEST_TIMEOUT_MS,
+    maxBytes = MAX_RESPONSE_BYTES,
+  } = options;
   const fetchedAt = new Date().toISOString();
   try {
     const clampedPerPage = Math.max(1, Math.min(100, Math.trunc(perPage)));
     const timeout = AbortSignal.timeout(timeoutMs);
     const combinedSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    const githubToken = resolveGithubToken(options);
+    const headers = {
+      Accept: "application/vnd.github+json",
+      "User-Agent": "Turboism-Release-History",
+      "X-GitHub-Api-Version": GITHUB_API_VERSION,
+      ...(githubToken ? { Authorization: `Bearer ${githubToken}` } : {}),
+    };
     const response = await fetcher(`${GITHUB_RELEASES_API_URL}?per_page=${clampedPerPage}`, {
-      headers: {
-        Accept: "application/vnd.github+json",
-        "User-Agent": "Turboism-Release-History",
-      },
+      headers,
       cache: "no-store",
       signal: combinedSignal,
     });

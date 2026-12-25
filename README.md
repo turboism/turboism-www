@@ -8,12 +8,10 @@ Canonical public routes:
 - Documentation: <https://turboism.dev/docs>
 - SDK API reference: <https://turboism.dev/sdk>
 - Plugin directory: <https://turboism.dev/plugins>
-- Learning resources: <https://turboism.dev/learn>
 - Acknowledgements: <https://turboism.dev/thanks> (served by the independent Thanks deployment)
 
 Independent services remain on subdomains:
 
-- Chat: <https://chat.turboism.dev>
 - Release delivery: <https://updates.turboism.dev>
 
 ## Stack
@@ -21,7 +19,7 @@ Independent services remain on subdomains:
 - Next.js 16 and React 19
 - TypeScript and Tailwind CSS
 - Hosted on Vercel; the project owning `turboism.dev` and `www.turboism.dev` is pinned in `.github/workflows/deploy-vercel.yml`
-- Independent docs, plugin, and learning services mounted through path-preserving rewrites in `vercel.json`
+- Independent docs, plugin, and thanks services mounted through path-preserving rewrites in `vercel.json`
 
 ## Development
 
@@ -96,7 +94,7 @@ npm run verify:production
 SITE_ORIGIN=https://staged.example.com npm run verify:deployment
 ```
 
-It checks that `/` links to `/download` and is not the retired placeholder, that the mounted docs, plugin, learn and thanks sites respond, that `/download` never exposes the old preview release, and that the page lists every asset name and SHA-256 of the stable release returned by the API. The deployment workflow itself runs the browser checks listed above rather than this script.
+It checks that `/` links to `/download` and is not the retired placeholder, that the mounted docs, plugin and thanks sites respond, that `/download` never exposes the old preview release, and that the page lists every asset name and SHA-256 of the stable release returned by the API. The deployment workflow itself runs the browser checks listed above rather than this script.
 
 ## Routes
 
@@ -107,7 +105,6 @@ It checks that `/` links to `/download` and is not the retired placeholder, that
 - `/docs/*` documentation, proxied to the independent docs deployment
 - `/sdk/*` generated SDK API reference, served through the docs deployment
 - `/plugins/*` plugin directory, proxied to the independent plugin deployment
-- `/learn/*` learning resources, proxied to the independent learn deployment
 - `/thanks/*` acknowledgements, proxied to the independent Thanks deployment while preserving the apex path
 - `/market/*` permanent compatibility redirect to `/plugins/*`
 

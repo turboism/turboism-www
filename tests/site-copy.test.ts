@@ -3,14 +3,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const hero = readFileSync("src/components/violet-hero.tsx", "utf8");
+const heroActions = readFileSync("src/components/violet-hero-actions.tsx", "utf8");
 const sponsor = readFileSync("src/components/sponsor-page.tsx", "utf8");
 const about = readFileSync("src/components/about-page.tsx", "utf8");
 test("homepage removes the requested supporting lines rather than leaving empty layout elements", () => {
   assert.doesNotMatch(hero, /为 Live2D Cubism，多添一点可能|少一点重复，把时间留给真正喜欢的事/);
   assert.doesNotMatch(hero, /className="vh-lead"|text\.description\[1\]/);
   assert.match(hero, /工具、插件与自动化/);
-  assert.match(hero, /className="vh-primary"/);
-  assert.match(hero, /className="vh-secondary"/);
+  assert.match(heroActions, /className="vh-primary"/);
+  assert.match(heroActions, /className="vh-secondary"/);
 });
 test("sponsor copy explains personal maintenance and removes the optional note and acknowledgements CTA", () => {
   assert.match(sponsor, /And I do appreciate you being round\./);
