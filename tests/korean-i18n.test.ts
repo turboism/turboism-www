@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { isLanguage, translations } from "../src/lib/i18n";
 import { downloadCopy } from "../src/components/download-copy";
-import { capabilities } from "../src/components/violet-hero";
+import { capabilities } from "../src/data/capabilities";
 import navigation from "../src/brand/navigation.json";
 import { qqMarkup } from "../src/brand/qq.mjs";
 
