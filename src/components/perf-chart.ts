@@ -12,8 +12,9 @@ function amount(text: string): { value: number; rate: boolean } {
   const match = /^(\d+(?:\.\d+)?)\s*([a-zA-Z]+)$/.exec(text.trim());
   if (!match) throw new Error(`Unsupported performance value: ${text}`);
   const value = Number(match[1]);
-  if (!Number.isFinite(value) || value <= 0) throw new Error(`Unsupported performance value: ${text}`);
-  return { value, rate: match[2].toLowerCase() === 'fps' };
+  if (!Number.isFinite(value) || value <= 0)
+    throw new Error(`Unsupported performance value: ${text}`);
+  return { value, rate: match[2].toLowerCase() === "fps" };
 }
 
 /** Optimised value as a percentage of the pre-optimisation baseline, so 100% means "unchanged". */
