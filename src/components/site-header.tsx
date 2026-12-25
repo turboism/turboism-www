@@ -13,15 +13,17 @@ export function SiteHeader({
   return (
     <BrandHeader
       active={
-        pathname === "/features"
-          ? "features"
-          : pathname === "/about"
-            ? "about"
-            : pathname === "/sponsor"
-              ? "sponsor"
-              : pathname === "/download"
-                ? "download"
-                : "home"
+        pathname === "/"
+          ? "home"
+          : pathname === "/features"
+            ? "features"
+            : pathname === "/about"
+              ? "about"
+              : pathname === "/sponsor"
+                ? "sponsor"
+                : pathname === "/download"
+                  ? "download"
+                  : undefined
       }
       locale={lang}
       languageControl={<BrandLanguage locale={lang} onChange={setLang} />}
