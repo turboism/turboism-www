@@ -19,7 +19,7 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
   return (
     <div className={styles.site}>
       <SiteHeader lang={lang} setLang={setLang} />
-      <main className={styles.main} lang={toHtmlLang(lang)}>
+      <main id="main-content" tabIndex={-1} className={styles.main} lang={toHtmlLang(lang)}>
         <LegalArticle doc={doc} titleId={`${kind}-title`} />
         <div className={styles.actions}>
           <Link href="/">{text.actions.home}</Link>

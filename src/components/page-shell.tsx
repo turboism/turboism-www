@@ -18,7 +18,7 @@ export function PageShell({
   return (
     <div className="flex min-h-screen flex-col bg-[var(--tb-paper)]">
       <SiteHeader lang={lang} setLang={setLang} />
-      <main className={mainClassName} lang={toHtmlLang(lang)}>
+      <main id="main-content" tabIndex={-1} className={mainClassName} lang={toHtmlLang(lang)}>
         {children}
       </main>
       <SiteFooter lang={lang} />

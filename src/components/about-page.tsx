@@ -228,7 +228,7 @@ export function AboutPage() {
   return (
     <div className={styles.site}>
       <SiteHeader lang={lang} setLang={setLang} />
-      <main className={styles.main} lang={toHtmlLang(lang)}>
+      <main id="main-content" tabIndex={-1} className={styles.main} lang={toHtmlLang(lang)}>
         <section className={styles.hero} aria-labelledby="about-title">
           <m.p
             key={featuresReady ? "eyebrow" : "eyebrow-pending"}
