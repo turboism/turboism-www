@@ -21,8 +21,11 @@ const origin = process.env.SITE_ORIGIN || "http://127.0.0.1:3000",
   api = "https://api.turboism.dev",
   dir = "artifacts/downloads-offline";
 const ROUTE_CACHE_STORAGE_KEY = "turboism:download-route:v1";
-const PROBE_CONTENT_RANGE = "bytes 1-262144/1234567";
-const PROBE_BODY = Buffer.alloc(262144);
+const PROBE_OFFSET = 1;
+const PROBE_BYTES = 262144;
+const DEFAULT_PROBE_ASSET_SIZE = 1234567;
+const PROBE_BODY = Buffer.alloc(PROBE_BYTES);
+const assetSizes = new Map();
 await mkdir(dir, { recursive: true });
 await mkdir("artifacts", { recursive: true });
 const report = {
@@ -30,6 +33,27 @@ const report = {
     "Server-rendered /download UI QA: validates App Router channel navigation, locales, RSC release notes, and mirror probes",
   checks: [],
 };
+
+async function loadAssetSizes() {
+  for (const channel of ["stable", "beta"]) {
+    try {
+      const response = await fetch(`${api}/v1/releases/${channel}.json`, {
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) continue;
+      const doc = await response.json();
+      for (const asset of doc?.release?.assets ?? []) {
+        if (
+          typeof asset?.key === "string" &&
+          Number.isSafeInteger(asset?.size) &&
+          asset.size > PROBE_OFFSET
+        ) {
+          assetSizes.set(asset.key, asset.size);
+        }
+      }
+    } catch {}
+  }
+}
 
 async function installMirrorProbeMocks(page, winner = "official") {
   await page.addInitScript((storageKey) => {
@@ -52,15 +76,23 @@ async function installMirrorProbeMocks(page, winner = "official") {
         return;
       }
       if (succeed) {
+        const url = route.request().url();
+        const filesIndex = url.indexOf("/files/");
+        const assetKey = filesIndex >= 0 ? url.slice(filesIndex + 1) : "";
+        const totalSize = assetSizes.get(assetKey) ?? DEFAULT_PROBE_ASSET_SIZE;
+        const last = Math.min(PROBE_OFFSET + PROBE_BYTES - 1, totalSize - 1);
+        const expectedBytes = last - PROBE_OFFSET + 1;
+        const body =
+          expectedBytes === PROBE_BODY.byteLength ? PROBE_BODY : Buffer.alloc(expectedBytes);
         await route.fulfill({
           status: 206,
           headers: {
             "Content-Type": "application/octet-stream",
-            "Content-Range": PROBE_CONTENT_RANGE,
+            "Content-Range": `bytes ${PROBE_OFFSET}-${last}/${totalSize}`,
             "Access-Control-Allow-Origin": "*",
             "Access-Control-Expose-Headers": "Content-Range",
           },
-          body: PROBE_BODY,
+          body,
         });
         return;
       }
@@ -78,6 +110,8 @@ async function installMirrorProbeMocks(page, winner = "official") {
   await page.route(api + "/files/**", (route) => handleProbe(route, winner === "official"));
   await page.route("https://dl.turboism.dev/**", (route) => handleProbe(route, winner === "edge"));
 }
+
+await loadAssetSizes();
 
 for (let i = 0; i < 60; i++) {
   try {

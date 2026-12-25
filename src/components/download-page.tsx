@@ -115,7 +115,7 @@ export function DownloadPageView({
   }
   const data = initial;
   const release = !busy && data.channel === channel && data.status === 'ready' ? data.release : null;
-  const currentReleaseKey = release ? `${release.channel}-${release.version}` : null;
+  const currentReleaseKey = release ? `${release.channel}-${release.version}-${lang}` : null;
   const isExpanded = Boolean(currentReleaseKey && expandedReleaseKey === currentReleaseKey);
   const isArchiveExpanded = archiveExpandedChannel === channel;
   // Hidden statistics must not trigger requests; the hook returns null without a version.
