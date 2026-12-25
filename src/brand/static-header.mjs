@@ -34,7 +34,6 @@ export const staticHeaderScript =
  attachMenu(header);
  const change=(locale,persist)=>{if(!labels[locale])return;header.lang=locale==='zh'?'zh-CN':locale;
   header.querySelectorAll('[data-tb-label]').forEach(link=>link.textContent=labels[locale][link.dataset.tbLabel]);
-  document.querySelectorAll('[data-turboism-skip]').forEach(link=>link.textContent=labels[locale].skipToMain);
   header.querySelectorAll('nav').forEach(nav=>nav.setAttribute('aria-label',labels[locale].nav));
   header.querySelector('summary').setAttribute('aria-label',labels[locale].menu);
   header.querySelectorAll('[data-tb-lang]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.tbLang===locale)));

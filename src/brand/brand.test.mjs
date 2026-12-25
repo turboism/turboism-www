@@ -215,6 +215,10 @@ test("staticHeaderScript compiles cleanly and wires attachMenu and GitHub stars"
     /<a class="tb-skip-link" data-tb-label="skipToMain" href="#main-content">跳至正文内容<\/a>/,
   );
   assert.doesNotMatch(renderStaticHeader("sdk", "en", { skipHref: null }), /tb-skip-link/);
+  // The skip link is relabelled by the generic [data-tb-label] loop; a dedicated
+  // selector for an attribute the markup never renders is dead code.
+  assert.match(staticHeaderScript, /querySelectorAll\('\[data-tb-label\]'\)/);
+  assert.doesNotMatch(staticHeaderScript, /data-turboism-skip/);
   const githubLinkMatch = staticHtml.match(/<a\b[^>]*data-tb-github[^>]*>[\s\S]*?<\/a>/);
   assert.ok(githubLinkMatch, "static header should render GitHub link");
   const githubLink = githubLinkMatch[0];
