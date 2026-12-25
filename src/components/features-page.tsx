@@ -1,16 +1,9 @@
 "use client";
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { m } from 'motion/react';
 import { useLocale } from '@/components/locale-provider';
 import { BorderBeam } from '@/components/motion/border-beam';
-import { useMotionFeaturesReady } from '@/components/motion/features-ready';
 import { Reveal } from '@/components/motion/reveal';
-import {
-  DURATION_BASE_SEC,
-  REVEAL_OFFSET_PX,
-  VIOLET_EASE,
-} from '@/components/motion/tokens';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import {
@@ -46,9 +39,7 @@ const videos: [string, Record<Language, string>][] = [
 ];
 
 type FeaturesCopy = {
-  eyebrow: string;
   title: string;
-  lead: string;
   play: string;
   channel: string;
   download: string;
@@ -62,9 +53,7 @@ type FeaturesCopy = {
 
 const copy: Record<Language, FeaturesCopy> = {
   en: {
-    eyebrow: 'FEATURES',
     title: 'See it in action',
-    lead: 'Short demos, each under half a minute. They load only when you press play.',
     play: 'Play',
     channel: 'More on Bilibili',
     download: 'Get Turboism',
@@ -76,9 +65,7 @@ const copy: Record<Language, FeaturesCopy> = {
     openBilibili: 'Watch on Bilibili',
   },
   zh: {
-    eyebrow: '功能演示',
     title: '看看它能做什么',
-    lead: '每个演示都不到半分钟，点击播放后才会加载视频。',
     play: '播放',
     channel: '更多视频见哔哩哔哩',
     download: '下载 Turboism',
@@ -90,9 +77,7 @@ const copy: Record<Language, FeaturesCopy> = {
     openBilibili: '在哔哩哔哩观看',
   },
   ja: {
-    eyebrow: '機能紹介',
     title: '動作を見る',
-    lead: 'どれも 30 秒以内の短いデモです。再生を押すまで動画は読み込まれません。',
     play: '再生',
     channel: 'Bilibili でもっと見る',
     download: 'Turboism を入手',
@@ -104,9 +89,7 @@ const copy: Record<Language, FeaturesCopy> = {
     openBilibili: 'Bilibili で視聴',
   },
   ko: {
-    eyebrow: '기능 소개',
     title: '직접 확인해 보세요',
-    lead: '모두 30초 이내의 짧은 데모입니다. 재생을 누를 때까지 영상은 로드되지 않습니다.',
     play: '재생',
     channel: 'Bilibili에서 더 보기',
     download: 'Turboism 다운로드',
@@ -156,7 +139,6 @@ function VideoCard({
 export function FeaturesPage() {
   const { lang, setLang } = useLocale();
   const text = copy[lang];
-  const featuresReady = useMotionFeaturesReady();
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
   const [playerState, setPlayerState] = useState<PlayerState>('loading');
   const [reloadKey, setReloadKey] = useState(0);
@@ -199,18 +181,7 @@ export function FeaturesPage() {
     <div className={styles.site}>
       <SiteHeader lang={lang} setLang={setLang} />
       <main id="main-content" tabIndex={-1} className={styles.main} lang={toHtmlLang(lang)}>
-        <m.section
-          key={featuresReady ? 'hero' : 'hero-pending'}
-          className={styles.hero}
-          aria-labelledby="features-title"
-          initial={featuresReady ? { y: REVEAL_OFFSET_PX * 0.7 } : false}
-          animate={{ y: 0 }}
-          transition={{ duration: DURATION_BASE_SEC, ease: VIOLET_EASE }}
-        >
-          <p className={styles.eyebrow}>{text.eyebrow}</p>
-          <h1 id="features-title">{text.title}</h1>
-          <p className={styles.lead}>{text.lead}</p>
-        </m.section>
+        <h1 className="sr-only">{text.title}</h1>
         <div className={styles.grid}>
           {videos.map(([id, t], index) => (
             <Reveal key={id} index={index}>
