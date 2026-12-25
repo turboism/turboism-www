@@ -61,25 +61,26 @@ test("/roadmap redirects permanently to /changelog and /changelog delegates to C
   );
 });
 
-test("/features renders a visible localized h1 inside a single main landmark across all locales", () => {
+test("/features renders a screen-reader-only localized h1 without a visible page heading", () => {
   const features = readFileSync("src/components/features-page.tsx", "utf8");
   assert.equal(countMatches(features, /<main\b/g), 1);
   assert.equal(countMatches(features, /<h1\b/g), 1);
-  assert.match(features, /<h1[^>]*>\{text\.title\}<\/h1>/);
-  assert.match(features, /\{text\.eyebrow\}/);
-  assert.match(features, /\{text\.lead\}/);
+  assert.match(features, /<h1 className="sr-only">\{text\.title\}<\/h1>/);
+  assert.doesNotMatch(
+    features,
+    /\{text\.(?:eyebrow|lead)\}/,
+    "the demo grid runs straight under the header, with no eyebrow or lead copy",
+  );
 
   const mainStart = features.indexOf("<main");
   const h1Index = features.indexOf("<h1");
-  const h2Index = features.indexOf("<h2");
   assert.ok(mainStart !== -1 && h1Index > mainStart, "<h1> must appear inside <main>");
-  assert.ok(h2Index === -1 || h1Index < h2Index, "<h1> must precede any <h2>");
 
   for (const locale of ["en", "zh", "ja", "ko"]) {
     assert.match(
       features,
-      new RegExp(`${locale}:\\s*\\{[^}]*eyebrow:[^}]*title:[^}]*lead:`),
-      `FeaturesPage copy must define eyebrow, title, and lead for ${locale}`,
+      new RegExp(`${locale}:\\s*\\{\\s*title:`),
+      `FeaturesPage copy must define a title for ${locale}`,
     );
   }
 });

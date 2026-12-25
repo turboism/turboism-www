@@ -1,9 +1,5 @@
 .site{min-height:100svh;display:flex;flex-direction:column;background:var(--tb-paper)}
 .main{flex:1;padding:120px 24px 48px;color:var(--tb-ink)}
-.hero{max-width:760px;margin:0 auto 48px;text-align:center}
-.eyebrow{color:var(--tb-violet);letter-spacing:0.2em;font-size:10px;margin:0 0 18px}
-.hero h1{font:400 clamp(36px,5vw,60px)/1.2 var(--tb-display);letter-spacing:-0.03em;color:var(--tb-violet);margin:0 0 16px;text-wrap:balance}
-.lead{font-size:16px;line-height:1.8;color:var(--tb-muted);margin:0 auto;max-width:560px;text-wrap:balance}
 .grid{max-width:1040px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:28px 22px}
 .card{margin:0}.card figcaption{margin-top:10px;font-size:13px;line-height:1.6;color:var(--tb-ink);transition:color .2s ease}
 .frame{position:relative;aspect-ratio:16/9;border:1px solid var(--tb-border);border-radius:6px;overflow:hidden;background:var(--tb-soft);transition:transform .24s cubic-bezier(0.22,1,0.36,1),border-color .2s ease,box-shadow .24s cubic-bezier(0.22,1,0.36,1)}

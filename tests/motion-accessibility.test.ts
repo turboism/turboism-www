@@ -149,7 +149,6 @@ test('Split Motion providers enforce reducedMotion="user", scope to motion route
   // Route entrypoints mount a single provider matching their feature needs.
   const basicMotionRoutes = [
     ["../src/app/about/page.tsx", "../src/components/about-page.tsx"],
-    ["../src/app/features/page.tsx", "../src/components/features-page.tsx"],
     ["../src/app/sponsor/page.tsx", "../src/components/sponsor-page.tsx"],
   ] as const;
 
@@ -282,7 +281,6 @@ test("Hidden motion initial states stay visible until LazyMotion features resolv
     ["../src/components/motion/text-reveal.tsx", 1],
     ["../src/components/motion/sliding-number.tsx", 1],
     ["../src/components/about-page.tsx", 2],
-    ["../src/components/features-page.tsx", 1],
     ["../src/components/changelog-page.tsx", 1],
     ["../src/components/sponsor-page.tsx", 2],
     ["../src/components/download-page.tsx", 2],
