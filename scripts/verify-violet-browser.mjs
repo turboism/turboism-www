@@ -28,7 +28,7 @@ try {
     await page.goto(origin, { waitUntil: "networkidle" });
     for (const [locale, label, title] of [
       ["en", "EN", "Just create"],
-      ["zh", "中文", "专注创作"],
+      ["zh", "中文", "加速创作"],
       ["ja", "日本語", "創作に集中"],
       ["ko", "한국어", "창작에 집중"],
     ]) {

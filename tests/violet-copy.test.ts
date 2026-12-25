@@ -143,7 +143,7 @@ test("supporting copy is reduced to one concise line in every locale", () => {
 });
 
 test("headline drops the terminal full stop in every locale", () => {
-  assert.equal(copy.zh.title.join(""), "专注创作");
+  assert.equal(copy.zh.title.join(""), "加速创作");
   assert.equal(copy.en.title.join(""), "Just create");
   assert.equal(copy.ja.title.join(""), "創作に集中");
   assert.equal(copy.ko.title.join(""), "창작에 집중");
@@ -169,4 +169,14 @@ test("hero compatibility line states the supported Cubism Editor range and links
   );
   assert.match(actions, /href="\/download"/);
   assert.match(actions, /href="\/features"/);
+});
+
+test("the headline highlight and lift cover the whole line, not one word", () => {
+  const css = readFileSync(new URL("../src/app/violet-home.css", import.meta.url), "utf8");
+  const h1 = css.match(/\.vh-copy h1 \{[^}]*\}/)?.[0] ?? "";
+  assert.match(h1, /position: relative;/);
+  assert.match(css, /\.vh-copy h1::before \{[^}]*background: var\(--tb-yellow\)/);
+  assert.match(css, /\.vh-copy h1:hover \{[^}]*transform: translateY\(-2px\) rotate\(-1deg\)/);
+  assert.doesNotMatch(css, /\.vh-copy h1 em::before/);
+  assert.doesNotMatch(css, /\.vh-copy h1 em:hover/);
 });

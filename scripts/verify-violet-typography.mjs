@@ -61,7 +61,7 @@ try {
         check(
           `${width}: headline carries no terminal full stop`,
           await page.locator("#violet-heading").innerText(),
-          "专注创作",
+          "加速创作",
         );
       }
       if (width >= 1024) {

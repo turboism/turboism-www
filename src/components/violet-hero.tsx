@@ -29,7 +29,7 @@ const copy = {
     about: 'What is this?',
   },
   zh: {
-    title: ['专注', '创作', ''],
+    title: ['加速', '创作', ''],
     description: '工具、插件与自动化',
     supportBefore: '支持 ',
     supportAfter: ' 5.0.00 – 5.3.05',

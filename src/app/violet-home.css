@@ -61,6 +61,8 @@
 }
 
 .vh-copy h1 {
+  position: relative;
+  isolation: isolate;
   margin: 0 auto;
   width: fit-content;
   font-family: var(--tb-display);
@@ -73,33 +75,30 @@
   color: var(--tb-violet);
   text-shadow: 0 12px 28px rgba(106, 90, 205, 0.13);
   pointer-events: auto;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .violet-home[lang="en"] h1 {
   font-size: clamp(58px, 6.1vw, 104px);
 }
 
-.vh-copy h1 em {
-  position: relative;
-  font-style: normal;
-  isolation: isolate;
-  display: inline-block;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+.vh-copy h1:hover {
+  transform: translateY(-2px) rotate(-1deg);
 }
 
-.vh-copy h1 em:hover {
-  transform: translateY(-2px) rotate(-1deg);
+.vh-copy h1 em {
+  font-style: normal;
 }
 
 .violet-home[lang="en"] h1 em {
   font-style: italic;
 }
 
-.vh-copy h1 em::before {
+.vh-copy h1::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: auto -0.02em 0.08em 0.03em;
+  inset: auto -0.02em 0.08em 0.01em;
   height: 0.26em;
   background: var(--tb-yellow);
   transform: rotate(-2.5deg);
