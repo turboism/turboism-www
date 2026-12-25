@@ -3,14 +3,27 @@ name: Deploy homepage to Vercel
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "tests/**"
+      - "**/*.md"
+      - ".githooks/**"
+      - ".prettierrc"
+      - ".prettierignore"
+      - ".gitignore"
+      - "wrangler.jsonc"
+      - "open-next.config.ts"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/commit-hygiene.yml"
+      - ".github/workflows/deploy-production.yml"
+      - ".github/workflows/publish-shared-chat.yml"
+      - ".github/workflows/retire-chat.yml"
+      - ".github/workflows/style-audit.yml"
+      - ".github/workflows/verify-cross-site-live.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: turboism-www-vercel-production
-  cancel-in-progress: false
 
 env:
   # The existing project currently owning turboism.dev and www.turboism.dev.
@@ -20,13 +33,15 @@ env:
   NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
-  deploy:
+  build-and-verify:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    environment:
-      name: production-cutover
-      url: https://turboism.dev
+    concurrency:
+      group: turboism-www-vercel-build
+      cancel-in-progress: true
+    outputs:
+      build_id: ${{ steps.build.outputs.build_id }}
     steps:
       - name: Check publishing credential
         env:
@@ -36,8 +51,8 @@ jobs:
             echo '::error::Add repository secret VERCEL_TOKEN in Settings > Secrets and variables > Actions, then rerun this workflow.'
             exit 1
           fi
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.0.2
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.1.0
         with:
           node-version: "22"
           cache: npm
@@ -46,10 +61,12 @@ jobs:
       - name: Install pinned publishing CLI
         run: npm install --global vercel@59.10.0
       - name: Build for the existing production project
+        id: build
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           NEXT_PUBLIC_BUILD_ID: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
+          printf 'build_id=%s\n' "$NEXT_PUBLIC_BUILD_ID" >> "$GITHUB_OUTPUT"
           vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
           vercel build --prod --token="$VERCEL_TOKEN"
       - name: Setup isolated browser runtime
@@ -72,6 +89,65 @@ jobs:
           node src/brand/verify-qq.mjs
           node scripts/verify-download-counts.mjs
           node scripts/verify-count-refresh.mjs
+      - name: Upload prebuilt Vercel output
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vercel-prebuilt-${{ steps.build.outputs.build_id }}
+          # Upload only .vercel/output so .vercel/.env* pulled by `vercel pull` is never archived.
+          path: .vercel/output
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        continue-on-error: true
+        with:
+          name: download-build-browser-checks
+          path: |
+            artifacts/downloads
+            artifacts/qq
+            artifacts/counts
+            artifacts/count-refresh
+            artifacts/mobile-home
+            artifacts/downloads-offline
+            artifacts/violet
+          retention-days: 7
+
+  deploy-and-promote:
+    needs: build-and-verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: turboism-www-vercel-production
+      cancel-in-progress: false
+    environment:
+      name: production-cutover
+      url: https://turboism.dev
+    steps:
+      - name: Check publishing credential
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo '::error::Add repository secret VERCEL_TOKEN in Settings > Secrets and variables > Actions, then rerun this workflow.'
+            exit 1
+          fi
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.0.2
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.1.0
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Install pinned publishing CLI
+        run: npm install --global vercel@59.10.0
+      - name: Download prebuilt Vercel output
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vercel-prebuilt-${{ needs.build-and-verify.outputs.build_id }}
+          path: .vercel/output
+      - name: Setup isolated browser runtime
+        uses: ./.github/actions/setup-playwright
       - name: Record the current production deployment
         id: previous
         env:
@@ -109,7 +185,7 @@ jobs:
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           STAGED_URL: ${{ steps.stage.outputs.url }}
-          NEXT_PUBLIC_BUILD_ID: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          NEXT_PUBLIC_BUILD_ID: ${{ needs.build-and-verify.outputs.build_id }}
         run: |
           set -euo pipefail
           vercel promote "$STAGED_URL" --yes --token="$VERCEL_TOKEN"
