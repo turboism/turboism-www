@@ -77,6 +77,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
     };
   }, [showDownloadCounts]);
 
+  const lastLocation = useRef<string | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
   async function choose(next:ReleaseChannel, updateHistory=true) {
     setSwitchDirection(next === channel ? null : next === 'beta' ? 'forward' : 'backward');
@@ -85,12 +86,22 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
     pending.current?.abort(); const controller = new AbortController(); pending.current = controller;
     const request = ++sequence.current;
     setChannel(next); setBusy(true);
-    if(updateHistory) window.history.pushState(null,'',next==='stable'?'/download':`/download?channel=${next}`);
+    if(updateHistory) {
+      const nextUrl = next==='stable'?'/download':`/download?channel=${next}`;
+      window.history.pushState(null,'',nextUrl);
+      lastLocation.current = nextUrl;
+    }
     const parsed = await loadUpdateDocumentResilient(next,fetch,controller.signal);
     if(!controller.signal.aborted && request===sequence.current) { setData(parsed); setBusy(false); }
   }
   useEffect(()=>{
-    const back=()=>{window.location.reload();}; // Restore server-verified state on browser history navigation.
+    lastLocation.current = `${window.location.pathname}${window.location.search}`;
+    const back=()=>{
+      const next = `${window.location.pathname}${window.location.search}`;
+      if(next===lastLocation.current) return; // Ignore same-document hash jumps (e.g., skip link).
+      lastLocation.current = next;
+      window.location.reload();
+    }; // Restore server-verified state on browser history navigation.
     window.addEventListener('popstate',back);return()=>window.removeEventListener('popstate',back);
   },[]);
   const release=!busy && data.channel===channel && data.status==='ready'?data.release:null;
@@ -186,7 +197,7 @@ export function DownloadPageView({ initial, initialHistory = EMPTY_HISTORY, init
   const previousReleases = filterPreviousReleases(initialHistory.releases, channel, release?.version ?? null).slice(0, 10);
   const dateFormatter = new Intl.DateTimeFormat(toHtmlLang(lang), { dateStyle: 'medium', timeZone: 'UTC' });
 
-  return <div className={styles.site}><SiteHeader lang={lang} setLang={setLang}/><main className={styles.main}>
+  return <div className={styles.site}><SiteHeader lang={lang} setLang={setLang}/><main id="main-content" tabIndex={-1} className={styles.main}>
     <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{renderHeroTitle(text.title, showDownloadCounts?cumulative:null)}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
     <div className={styles.controls}>
       <div className={styles.channels} data-active-channel={channel} role="group" aria-label={text.channel}>

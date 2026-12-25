@@ -103,7 +103,7 @@ export function ChangelogPageView({
   return (
     <div className={styles.site}>
       <SiteHeader lang={lang} setLang={setLang} />
-      <main className={styles.main}>
+      <main id="main-content" tabIndex={-1} className={styles.main}>
         <m.section
           key={featuresReady ? "hero" : "hero-pending"}
           className={styles.hero}

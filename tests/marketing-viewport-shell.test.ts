@@ -76,11 +76,16 @@ test("homepage and sponsor page never hide .vh-compat, .vh-preview, .cardHint, o
   assert.doesNotMatch(cleanSponsorCss, /\.more\s+p[^{]*\{[^}]*display:\s*none/);
 });
 
-test("MarketingViewportShell provides a localized skip-to-main-content link targeting #main-content", () => {
-  assert.match(shellTsx, /href="#main-content"/);
+test("MarketingViewportShell provides a #main-content target paired with the shared BrandHeader skip link", () => {
+  const brandShell = readFileSync("src/brand/shell.tsx", "utf8");
+  const nav = JSON.parse(readFileSync("src/brand/navigation.json", "utf8"));
+  assert.match(shellTsx, /<SiteHeader\b/);
   assert.match(shellTsx, /<main\s+id="main-content"\s+tabIndex=\{-1\}/);
+  assert.doesNotMatch(shellTsx, /skipLink/);
+  assert.match(brandShell, /skipHref = "#main-content"/);
+  assert.match(brandShell, /className="tb-skip-link"/);
   for (const locale of ["en", "zh", "ja", "ko"]) {
-    assert.match(shellTsx, new RegExp(`${locale}:\\s*"[^"]+"`));
+    assert.ok(nav.labels[locale].skipToMain);
   }
 });
 
