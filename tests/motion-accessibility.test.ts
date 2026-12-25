@@ -213,7 +213,6 @@ test('Split Motion providers enforce reducedMotion="user", scope to motion route
     "../src/app/page.tsx",
     "../src/app/privacy/page.tsx",
     "../src/app/terms/page.tsx",
-    "../src/app/roadmap/page.tsx",
   ] as const;
 
   for (const routePath of staticRoutes) {

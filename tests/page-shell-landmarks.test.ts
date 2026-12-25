@@ -30,24 +30,12 @@ test("PageShell renders SiteHeader, a single main landmark, and SiteFooter", () 
   assert.equal(countMatches(shell, /<\/main>/g), 1);
 });
 
-test("/roadmap uses PageShell and /changelog delegates to ChangelogPageView with unique titles and single h1", () => {
-  const roadmap = readFileSync("src/app/roadmap/page.tsx", "utf8");
-  assert.match(roadmap, /import\s*\{\s*PageShell\s*\}\s*from\s*["']@\/components\/page-shell["']/);
-  assert.match(roadmap, /<PageShell[\s>]/);
-  assert.equal(
-    countMatches(roadmap, /<main\b/g),
-    0,
-    "src/app/roadmap/page.tsx must delegate <main> to PageShell",
-  );
-  assert.equal(
-    countMatches(roadmap, /<h1\b/g),
-    1,
-    "src/app/roadmap/page.tsx must render exactly one <h1>",
-  );
+test("/roadmap redirects permanently to /changelog and /changelog delegates to ChangelogPageView with unique titles and single h1", () => {
+  const nextConfig = readFileSync("next.config.mjs", "utf8");
   assert.match(
-    roadmap,
-    /export const metadata:\s*Metadata\s*=\s*(?:buildPageMetadata\()?\s*\{[\s\S]*title:\s*["']Roadmap["']/,
-    'src/app/roadmap/page.tsx must export route-specific metadata title "Roadmap"',
+    nextConfig,
+    /source:\s*["']\/roadmap["'][\s\S]*destination:\s*["']\/changelog["'][\s\S]*permanent:\s*true/,
+    "next.config.mjs must permanently redirect /roadmap to /changelog",
   );
 
   const changelogRoute = readFileSync("src/app/changelog/page.tsx", "utf8");
@@ -103,7 +91,6 @@ test('route metadata titles do not duplicate the root "· Turboism" template suf
     "src/app/sponsor/page.tsx",
     "src/app/privacy/page.tsx",
     "src/app/terms/page.tsx",
-    "src/app/roadmap/page.tsx",
     "src/app/changelog/page.tsx",
   ];
 
@@ -115,4 +102,10 @@ test('route metadata titles do not duplicate the root "· Turboism" template suf
       `${file} should rely on root layout title template`,
     );
   }
+});
+
+test('SiteHeader only sets active="home" on "/" and leaves secondary routes inactive', () => {
+  const header = readFileSync("src/components/site-header.tsx", "utf8");
+  assert.match(header, /pathname === "\/"\s*\?\s*"home"/);
+  assert.match(header, /:\s*undefined/);
 });

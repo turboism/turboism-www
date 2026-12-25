@@ -107,12 +107,25 @@ test("the shared footer exposes localized privacy and terms entries", () => {
     new URL("../src/components/site-footer.tsx", import.meta.url),
     "utf8",
   );
-  assert.match(footer, /legalCopy\[lang\]/);
-  assert.match(footer, /href="\/privacy"/);
-  assert.match(footer, /href="\/terms"/);
+  const shell = readFileSync(new URL("../src/brand/shell.tsx", import.meta.url), "utf8");
+  const nav = JSON.parse(
+    readFileSync(new URL("../src/brand/navigation.json", import.meta.url), "utf8"),
+  ) as {
+    labels: Record<(typeof languages)[number], { legal: string; privacy: string; terms: string }>;
+  };
+
+  assert.match(footer, /<BrandFooter\s+locale=\{lang\}\s*\/>/);
+  assert.match(shell, /https:\/\/turboism\.dev\/privacy/);
+  assert.match(shell, /https:\/\/turboism\.dev\/terms/);
+  assert.match(shell, /className="tb-footer-legal"/);
   for (const language of languages) {
     const labels = legalCopy[language].footer;
-    assert.ok(labels.privacy.trim(), `${language} footer privacy label`);
-    assert.ok(labels.terms.trim(), `${language} footer terms label`);
+    assert.equal(nav.labels[language].legal, labels.label, `${language} brand footer legal label`);
+    assert.equal(
+      nav.labels[language].privacy,
+      labels.privacy,
+      `${language} brand footer privacy label`,
+    );
+    assert.equal(nav.labels[language].terms, labels.terms, `${language} brand footer terms label`);
   }
 });

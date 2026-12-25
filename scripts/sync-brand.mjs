@@ -25,9 +25,15 @@ for (const root of roots) {
     "menu.d.mts",
     "github-stars.mjs",
     "github-stars.d.mts",
+    "language-preference.mjs",
+    "language-preference.d.mts",
+    "qq.mjs",
+    "qq.d.mts",
     "static-header.mjs",
     "verify-browser.mjs",
     "brand.test.mjs",
+    "qq-explicit.test.mjs",
+    "retirement.test.mjs",
     "README.md",
   ]) {
     const content = await readFile(path.join(source, file), "utf8");

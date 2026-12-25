@@ -78,6 +78,11 @@ const nextConfig = {
         destination: "/plugins/:path*",
         permanent: true,
       },
+      {
+        source: "/roadmap",
+        destination: "/changelog",
+        permanent: true,
+      },
     ];
   },
   // Fix HMR blocking for Cloudflare tunnels by allowing wildcards explicitly correctly
