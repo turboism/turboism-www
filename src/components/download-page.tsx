@@ -23,7 +23,13 @@ import { toHtmlLang, type Language } from '@/lib/i18n';
 import { API_ORIGIN, formatArtifactSize, type ReleaseChannel, type SourceId, type DownloadAsset, type UpdateDocument } from '@/lib/releases/client.mjs';
 import { filterPreviousReleases, GITHUB_RELEASES_PAGE_URL, type ReleaseHistoryResult } from '@/lib/releases/history.mjs';
 import { chooseDownloadRoute, isDownloadRouteInFlight, mirrorCandidates, readCachedDownloadRoute } from '@/lib/releases/automatic-source.mjs';
-import { canVerifySha256InBrowser, fetchAndVerifyAsset, saveVerifiedBytes, verifyBlobSha256 } from '@/lib/releases/verified-download.mjs';
+import {
+  canVerifySha256InBrowser,
+  fetchAndVerifyAsset,
+  resolveVerifiedDownloadUrl,
+  saveVerifiedBytes,
+  verifyBlobSha256,
+} from '@/lib/releases/verified-download.mjs';
 import type { DownloadCopy } from './download-copy';
 import { unavailableMessage } from './download-copy-utils';
 import styles from './download-page.module.css';
@@ -33,6 +39,9 @@ import { defaultCompatibilityUrl, selectReleaseCompatibility, type ReleaseNotesM
 import { applyTiltVariables, resetTiltVariables } from '@/lib/tilt-3d';
 
 const DOWNLOAD_CARD_MAX_TILT_DEG = 3;
+const VERIFY_PROGRESS_THROTTLE_MS = 100;
+const COPY_RESET_DELAY_MS = 2500;
+const DOWNLOAD_STARTED_EVENT = 'turboism:download-started';
 
 const EMPTY_HISTORY: ReleaseHistoryResult = { status: 'unavailable', releases: [], fetchedAt: '' };
 
@@ -303,6 +312,7 @@ export function DownloadPageView({
 
             {showPortable && portableAsset && (
               <PortableDownloadSection
+                key={portableAsset.key}
                 asset={portableAsset}
                 channel={release.channel}
                 source={selectedSource}
@@ -541,7 +551,7 @@ function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: 
     lastProgressUpdateRef.current = 0;
     setVerifyState({ status: 'downloading', receivedBytes: 0, totalBytes: asset.size });
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('turboism:download-started'));
+      window.dispatchEvent(new CustomEvent(DOWNLOAD_STARTED_EVENT));
     }
 
     void fetchAndVerifyAsset({
@@ -552,7 +562,10 @@ function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: 
       onProgress: ({ receivedBytes, totalBytes }) => {
         if (controller.signal.aborted) return;
         const now = Date.now();
-        if (now - lastProgressUpdateRef.current >= 100 || (totalBytes > 0 && receivedBytes >= totalBytes)) {
+        if (
+          now - lastProgressUpdateRef.current >= VERIFY_PROGRESS_THROTTLE_MS ||
+          (totalBytes > 0 && receivedBytes >= totalBytes)
+        ) {
           lastProgressUpdateRef.current = now;
           setVerifyState({ status: 'downloading', receivedBytes, totalBytes });
         }
@@ -771,9 +784,11 @@ function PortableDownloadSection({
     : null;
   const useEdge = autoStatus === 'ready' && autoRoute === 'edge' && Boolean(edgeHref);
   const primaryHref = useEdge ? edgeHref! : href;
+  const edgeDirectHref = mirrorCandidates(asset, channel)?.edge ?? null;
+  const verifyHref = resolveVerifiedDownloadUrl(primaryHref, useEdge, edgeDirectHref);
   const descriptionId = useId();
   const { verifyState, handlePrimaryClick, startVerifiedDownload, cancelDownload } =
-    useVerifiedDownload(asset, primaryHref, source);
+    useVerifiedDownload(asset, verifyHref, source);
 
   return (
     <div
@@ -842,11 +857,13 @@ function AssetCard({
     : null;
   const useEdge = autoStatus === 'ready' && autoRoute === 'edge' && Boolean(edgeHref);
   const primaryHref = useEdge ? edgeHref! : href;
+  const edgeDirectHref = mirrorCandidates(asset, channel)?.edge ?? null;
+  const verifyHref = resolveVerifiedDownloadUrl(primaryHref, useEdge, edgeDirectHref);
   const title = overrideTitle ?? (asset.kind.startsWith('windows-installer') ? text.windows : text.portable);
   const hint = overrideHint ?? (asset.kind.startsWith('windows-installer') ? text.windowsHint : text.portableHint);
   const showRecommended = Boolean(isRecommended);
   const { verifyState, handlePrimaryClick, startVerifiedDownload, cancelDownload } =
-    useVerifiedDownload(asset, primaryHref, source);
+    useVerifiedDownload(asset, verifyHref, source);
 
   return (
     <article
@@ -937,7 +954,7 @@ function AssetIntegrity({
       resetTimerRef.current = setTimeout(() => {
         setCopyState('idle');
         resetTimerRef.current = null;
-      }, 2500);
+      }, COPY_RESET_DELAY_MS);
     } catch {
       setCopyState('failed');
     }

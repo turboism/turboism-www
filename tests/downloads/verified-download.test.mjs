@@ -7,6 +7,7 @@ import {
   computeSha256Hex,
   fetchAndVerifyAsset,
   isSha256Hex,
+  resolveVerifiedDownloadUrl,
   verifyBlobSha256,
 } from "../../src/lib/releases/verified-download.mjs";
 
@@ -158,4 +159,50 @@ test("verifyBlobSha256 checks local file bytes against expected SHA-256", async 
   assert.equal(bad.expectedSha256, HELLO_SHA256);
   assert.equal(bad.actualSha256, await computeSha256Hex(badBytes));
   assert.equal(bad.bytes, badBytes.byteLength);
+});
+
+test("resolveVerifiedDownloadUrl switches edge downloads from 302 start route to CORS-enabled edge origin", () => {
+  const officialUrl = "https://api.turboism.dev/files/abc/TurboismInstaller-0.70.16.exe";
+  const edgeStartUrl =
+    "https://api.turboism.dev/v1/downloads/start/stable/files/abc/TurboismInstaller-0.70.16.exe";
+  const edgeDirectUrl = "https://dl.turboism.dev/stable/files/abc/TurboismInstaller-0.70.16.exe";
+
+  assert.equal(resolveVerifiedDownloadUrl(edgeStartUrl, true, edgeDirectUrl), edgeDirectUrl);
+  assert.equal(resolveVerifiedDownloadUrl(officialUrl, false, edgeDirectUrl), officialUrl);
+  assert.equal(resolveVerifiedDownloadUrl(edgeStartUrl, true, null), edgeStartUrl);
+});
+
+test("fetchAndVerifyAsset cancels oversized streams before unbounded allocation", async () => {
+  let cancelled = false;
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(8));
+      controller.enqueue(new Uint8Array(8));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+
+  const result = await fetchAndVerifyAsset({
+    url: "https://api.turboism.dev/files/test/asset.exe",
+    expectedSha256: HELLO_SHA256,
+    maxBytes: 10,
+    fetcher: async () => new Response(stream, { status: 200 }),
+  });
+
+  assert.equal(result.status, "network_error");
+  assert.equal(cancelled, true);
+
+  const headerRejected = await fetchAndVerifyAsset({
+    url: "https://api.turboism.dev/files/test/asset.exe",
+    expectedSha256: HELLO_SHA256,
+    maxBytes: 10,
+    fetcher: async () =>
+      new Response(new Uint8Array(12), {
+        status: 200,
+        headers: { "Content-Length": "12" },
+      }),
+  });
+  assert.equal(headerRejected.status, "network_error");
 });

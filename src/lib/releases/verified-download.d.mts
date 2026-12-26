@@ -1,3 +1,9 @@
+export const MAX_VERIFIED_BYTES: number;
+export function resolveVerifiedDownloadUrl(
+  primaryHref: string,
+  useEdge: boolean,
+  edgeDirectHref: string | null | undefined,
+): string;
 export function isSha256Hex(value: unknown): value is string;
 export function bytesToHex(input: ArrayBuffer | Uint8Array): string;
 export function canVerifySha256InBrowser(cryptoImpl?: Crypto): boolean;
@@ -52,6 +58,7 @@ export function fetchAndVerifyAsset(options: {
   url: string;
   expectedSha256: string;
   expectedSize?: number;
+  maxBytes?: number;
   fetcher?: typeof fetch;
   cryptoImpl?: Crypto;
   signal?: AbortSignal;

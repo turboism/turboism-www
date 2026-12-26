@@ -106,4 +106,6 @@ test("download page exposes SHA-256 integrity panel, checksum/fallback links, an
   assert.match(page, /data-digest-bypass-link/);
   assert.match(page, /data-verify-file-input/);
   assert.match(page, /data-safety-link/);
+  assert.match(page, /<PortableDownloadSection\s+key=\{portableAsset\.key\}/);
+  assert.match(page, /resolveVerifiedDownloadUrl\(/);
 });

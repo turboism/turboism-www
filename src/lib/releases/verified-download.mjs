@@ -4,6 +4,21 @@
  */
 
 const SHA256_HEX_RE = /^[a-f0-9]{64}$/i;
+export const MAX_VERIFIED_BYTES = 512 * 1024 * 1024;
+const OBJECT_URL_REVOKE_DELAY_MS = 60_000;
+
+/**
+ * Resolves a CORS-readable download URL for Web Crypto verification.
+ * The counted /v1/downloads/start endpoint emits a 302 without CORS headers,
+ * so edge downloads fetch directly from the CORS-enabled edge origin.
+ * @param {string} primaryHref
+ * @param {boolean} useEdge
+ * @param {string | null | undefined} edgeDirectHref
+ * @returns {string}
+ */
+export function resolveVerifiedDownloadUrl(primaryHref, useEdge, edgeDirectHref) {
+  return useEdge && edgeDirectHref ? edgeDirectHref : primaryHref;
+}
 
 /**
  * Returns true if the given string is a valid 64-character hex SHA-256 digest.
@@ -101,6 +116,7 @@ function isAbortError(error, signal) {
  *   url: string,
  *   expectedSha256: string,
  *   expectedSize?: number,
+ *   maxBytes?: number,
  *   fetcher?: typeof fetch,
  *   cryptoImpl?: Crypto,
  *   signal?: AbortSignal,
@@ -112,6 +128,7 @@ export async function fetchAndVerifyAsset({
   url,
   expectedSha256,
   expectedSize = 0,
+  maxBytes = MAX_VERIFIED_BYTES,
   fetcher = fetch,
   cryptoImpl = globalThis.crypto,
   signal,
@@ -136,6 +153,10 @@ export async function fetchAndVerifyAsset({
     }
 
     const headerLength = Number(response.headers?.get?.("content-length"));
+    if (Number.isFinite(headerLength) && headerLength > maxBytes) {
+      await response.body?.cancel?.().catch?.(() => {});
+      return { status: "network_error", message: "Asset exceeds verification size limit" };
+    }
     const totalBytes =
       Number.isFinite(headerLength) && headerLength > 0
         ? headerLength
@@ -153,8 +174,12 @@ export async function fetchAndVerifyAsset({
           const { done, value } = await reader.read();
           if (done) break;
           if (value && value.byteLength > 0) {
-            chunks.push(value);
             receivedBytes += value.byteLength;
+            if (receivedBytes > maxBytes) {
+              await reader.cancel();
+              return { status: "network_error", message: "Asset exceeds verification size limit" };
+            }
+            chunks.push(value);
             onProgress?.({ receivedBytes, totalBytes });
           }
         }
@@ -165,6 +190,9 @@ export async function fetchAndVerifyAsset({
     } else {
       const buffer = await response.arrayBuffer();
       bytes = new Uint8Array(buffer);
+      if (bytes.byteLength > maxBytes) {
+        return { status: "network_error", message: "Asset exceeds verification size limit" };
+      }
       onProgress?.({ receivedBytes: bytes.byteLength, totalBytes: totalBytes || bytes.byteLength });
     }
 
@@ -223,5 +251,5 @@ export function saveVerifiedBytes(bytes, filename) {
   anchor.remove();
   setTimeout(() => {
     URL.revokeObjectURL(objectUrl);
-  }, 60_000);
+  }, OBJECT_URL_REVOKE_DELAY_MS);
 }
