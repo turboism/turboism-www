@@ -479,6 +479,18 @@
   padding: 11px 18px;
   border-radius: 6px;
   cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    opacity 150ms ease;
+}
+
+.stateActions button:hover:not(:disabled) {
+  background: var(--tb-deep);
+}
+
+.stateActions button:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 .stateActions a {
