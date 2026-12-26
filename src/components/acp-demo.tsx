@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import { Settings } from "lucide-react";
 import type { BrandLocale } from "@/brand/shell";
@@ -115,7 +115,7 @@ const AgentIcon = () => (
   </svg>
 );
 
-export function AcpDemo({ lang, copy }: { lang: BrandLocale; copy: AcpCopy }) {
+export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale; copy: AcpCopy }) {
   const [session, setSession] = useState(0);
   const [draftSession, setDraftSession] = useState(false);
   const [mode, setMode] = useState<"read" | "write">("read");
@@ -839,4 +839,4 @@ export function AcpDemo({ lang, copy }: { lang: BrandLocale; copy: AcpCopy }) {
       </div>
     </div>
   );
-}
+});

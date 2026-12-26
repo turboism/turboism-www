@@ -4,6 +4,14 @@ import { readFileSync } from "node:fs";
 import { highlightCode, type CodeToken } from "../src/components/code-highlight";
 import { panelsCopy } from "../src/components/home-panels-copy";
 
+const highlightSource = readFileSync(
+  new URL("../src/components/code-highlight.ts", import.meta.url),
+  "utf8",
+);
+const acpDemoSource = readFileSync(
+  new URL("../src/components/acp-demo.tsx", import.meta.url),
+  "utf8",
+);
 const panelsSource = readFileSync(
   new URL("../src/components/home-panels.tsx", import.meta.url),
   "utf8",
@@ -98,4 +106,33 @@ test("the code card renders highlight tokens for both languages", () => {
   ]) {
     assert.match(homeCss, new RegExp(`\.vh-code-${kind} \{ color:`), `${kind} token color`);
   }
+});
+
+test("highlightCode reuses precompiled per-language regexes with deterministic output", () => {
+  assert.match(highlightSource, /const TOKEN_PATTERNS: Record<CodeLanguage, RegExp> = \{/);
+  const highlightBody = highlightSource.slice(
+    highlightSource.indexOf("export function highlightCode"),
+  );
+  assert.doesNotMatch(highlightBody, /new RegExp\(/);
+
+  const javaLine = '@TurboismPlugin(id = "hello") // comment';
+  const pythonLine = "def on_enable(self, ctx): # comment";
+  const firstJava = highlightCode(javaLine, "java");
+  const firstPython = highlightCode(pythonLine, "python");
+
+  for (let i = 0; i < 5; i += 1) {
+    assert.deepEqual(highlightCode(javaLine, "java"), firstJava);
+    assert.deepEqual(highlightCode(pythonLine, "python"), firstPython);
+  }
+});
+
+test("homepage showcase panels are memoized and DocPanel caches highlighted lines", () => {
+  assert.match(acpDemoSource, /export const AcpDemo = memo\(/);
+  assert.match(panelsSource, /const PerfPanel = memo\(/);
+  assert.match(panelsSource, /const FeaturesPanel = memo\(/);
+  assert.match(panelsSource, /const DocPanel = memo\(/);
+  assert.match(
+    panelsSource,
+    /const highlightedLines = useMemo\(\s*\(\) => active\.lines\.map\(\(line\) => highlightCode\(line, active\.key\)\),\s*\[active\],\s*\);/,
+  );
 });
