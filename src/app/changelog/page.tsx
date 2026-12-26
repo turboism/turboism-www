@@ -11,6 +11,7 @@ import {
   type ChangelogFilter,
   type PreRenderedReleaseNotes,
 } from "@/components/changelog-page";
+import { changelogCopy } from "@/components/changelog-copy";
 import changelogStyles from "@/components/changelog-page.module.css";
 import { ReleaseNotes } from "@/components/release-notes";
 import { LayoutMotionProvider } from "@/components/motion/layout-motion-provider";
@@ -65,6 +66,8 @@ export default async function ChangelogPage({
   return (
     <LayoutMotionProvider>
       <ChangelogPageView
+        locale={locale}
+        copy={changelogCopy[locale]}
         initialHistory={strippedHistory}
         renderedNotesByTag={renderedNotesByTag}
         initialChannel={initialChannel}

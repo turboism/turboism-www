@@ -107,11 +107,12 @@ test("pre-paint LOCALE_SYNC_SCRIPT resolves cookie, localStorage fallbacks, and 
 test("marketing and download pages use shared useLocale instead of hardcoded DEFAULT_LANGUAGE snapshots", () => {
   const files = [
     "../src/components/marketing-viewport-shell.tsx",
+    "../src/components/site-header.tsx",
     "../src/components/features-page.tsx",
     "../src/components/about-page.tsx",
-    "../src/components/legal-page.tsx",
     "../src/components/sponsor-page.tsx",
     "../src/components/download-page.tsx",
+    "../src/components/changelog-page.tsx",
   ];
   for (const relativePath of files) {
     const source = readFileSync(new URL(relativePath, import.meta.url), "utf8");
@@ -128,10 +129,20 @@ test("marketing and download pages use shared useLocale instead of hardcoded DEF
     );
   }
 
-  const homeRoute = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
-  assert.match(homeRoute, /resolveRequestLocale\(\)/);
-  assert.doesNotMatch(homeRoute, /useSyncExternalStore/);
-  assert.doesNotMatch(homeRoute, /document\.documentElement\.lang/);
+  for (const routePath of [
+    "../src/app/page.tsx",
+    "../src/app/privacy/page.tsx",
+    "../src/app/terms/page.tsx",
+    "../src/app/about/page.tsx",
+    "../src/app/features/page.tsx",
+    "../src/app/sponsor/page.tsx",
+    "../src/app/changelog/page.tsx",
+  ]) {
+    const route = readFileSync(new URL(routePath, import.meta.url), "utf8");
+    assert.match(route, /resolveRequestLocale\(\)/, `${routePath} should resolve locale on server`);
+    assert.doesNotMatch(route, /useSyncExternalStore/);
+    assert.doesNotMatch(route, /document\.documentElement\.lang/);
+  }
 
   const downloadRoute = readFileSync(
     new URL("../src/app/download/page.tsx", import.meta.url),
