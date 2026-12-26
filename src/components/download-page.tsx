@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useId, useRef, useState, useTransition, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useTransition, type ChangeEvent, type MouseEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, m } from 'motion/react';
@@ -23,6 +23,7 @@ import { toHtmlLang, type Language } from '@/lib/i18n';
 import { API_ORIGIN, formatArtifactSize, type ReleaseChannel, type SourceId, type DownloadAsset, type UpdateDocument } from '@/lib/releases/client.mjs';
 import { filterPreviousReleases, GITHUB_RELEASES_PAGE_URL, type ReleaseHistoryResult } from '@/lib/releases/history.mjs';
 import { chooseDownloadRoute, isDownloadRouteInFlight, mirrorCandidates, readCachedDownloadRoute } from '@/lib/releases/automatic-source.mjs';
+import { canVerifySha256InBrowser, fetchAndVerifyAsset, saveVerifiedBytes, verifyBlobSha256 } from '@/lib/releases/verified-download.mjs';
 import type { DownloadCopy } from './download-copy';
 import { unavailableMessage } from './download-copy-utils';
 import styles from './download-page.module.css';
@@ -513,6 +514,242 @@ function renderHeroTitle(title: string, count: number | null) {
   );
 }
 
+type DownloadVerifyState =
+  | { status: 'idle' }
+  | { status: 'downloading'; receivedBytes: number; totalBytes: number }
+  | { status: 'verifying' }
+  | { status: 'verified'; actualSha256: string }
+  | { status: 'mismatch'; expectedSha256: string; actualSha256: string }
+  | { status: 'error'; reason: 'http_error' | 'network_error'; httpStatus?: number };
+
+function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: SourceId) {
+  const [verifyState, setVerifyState] = useState<DownloadVerifyState>({ status: 'idle' });
+  const controllerRef = useRef<AbortController | null>(null);
+  const lastProgressUpdateRef = useRef<number>(0);
+
+  useEffect(() => {
+    return () => {
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+    };
+  }, [asset.key, asset.sha256, primaryHref]);
+
+  const startVerifiedDownload = useCallback(() => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    lastProgressUpdateRef.current = 0;
+    setVerifyState({ status: 'downloading', receivedBytes: 0, totalBytes: asset.size });
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('turboism:download-started'));
+    }
+
+    void fetchAndVerifyAsset({
+      url: primaryHref,
+      expectedSha256: asset.sha256,
+      expectedSize: asset.size,
+      signal: controller.signal,
+      onProgress: ({ receivedBytes, totalBytes }) => {
+        if (controller.signal.aborted) return;
+        const now = Date.now();
+        if (now - lastProgressUpdateRef.current >= 100 || (totalBytes > 0 && receivedBytes >= totalBytes)) {
+          lastProgressUpdateRef.current = now;
+          setVerifyState({ status: 'downloading', receivedBytes, totalBytes });
+        }
+      },
+      onVerifying: () => {
+        if (!controller.signal.aborted) {
+          setVerifyState({ status: 'verifying' });
+        }
+      },
+    }).then((result) => {
+      if (controllerRef.current === controller) {
+        controllerRef.current = null;
+      }
+      if (controller.signal.aborted || result.status === 'aborted') {
+        setVerifyState({ status: 'idle' });
+        return;
+      }
+      if (result.status === 'verified') {
+        saveVerifiedBytes(result.bytes, asset.name);
+        setVerifyState({ status: 'verified', actualSha256: result.actualSha256 });
+        return;
+      }
+      if (result.status === 'mismatch') {
+        setVerifyState({
+          status: 'mismatch',
+          expectedSha256: result.expectedSha256,
+          actualSha256: result.actualSha256,
+        });
+        return;
+      }
+      if (result.status === 'http_error') {
+        setVerifyState({ status: 'error', reason: 'http_error', httpStatus: result.httpStatus });
+        return;
+      }
+      setVerifyState({ status: 'error', reason: 'network_error' });
+    });
+  }, [asset.name, asset.sha256, asset.size, primaryHref]);
+
+  const cancelDownload = useCallback(() => {
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+    setVerifyState({ status: 'idle' });
+  }, []);
+
+  const handlePrimaryClick = useCallback(
+    (event: MouseEvent<HTMLAnchorElement>) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      if (source !== 'official' || !canVerifySha256InBrowser()) {
+        return;
+      }
+      event.preventDefault();
+      if (verifyState.status === 'downloading' || verifyState.status === 'verifying') {
+        return;
+      }
+      startVerifiedDownload();
+    },
+    [source, startVerifiedDownload, verifyState.status],
+  );
+
+  return { verifyState, handlePrimaryClick, startVerifiedDownload, cancelDownload };
+}
+
+function DownloadVerifyStatus({
+  asset,
+  state,
+  text,
+  onRetry,
+  onCancel,
+}: {
+  asset: DownloadAsset;
+  state: DownloadVerifyState;
+  text: DownloadCopy;
+  onRetry: () => void;
+  onCancel: () => void;
+}) {
+  if (state.status === 'idle') return null;
+  const githubSource = asset.sources.find((item) => item.id === 'github') ?? null;
+
+  if (state.status === 'downloading') {
+    const pct =
+      state.totalBytes > 0
+        ? Math.min(100, Math.round((state.receivedBytes / state.totalBytes) * 100))
+        : null;
+    return (
+      <div className={styles.verifyBanner} data-download-verify-state="downloading" role="status">
+        <span className={styles.verifyStatusText}>
+          {text.verifyingDownload}
+          {pct !== null ? ` ${pct}%` : ''}
+        </span>
+        <button type="button" className={styles.verifyActionButton} onClick={onCancel}>
+          {text.verifyCancel}
+        </button>
+      </div>
+    );
+  }
+
+  if (state.status === 'verifying') {
+    return (
+      <div className={styles.verifyBanner} data-download-verify-state="verifying" role="status">
+        <span className={styles.verifyStatusText}>{text.verifyingHash}</span>
+      </div>
+    );
+  }
+
+  if (state.status === 'verified') {
+    return (
+      <div
+        className={`${styles.verifyBanner} ${styles.verifyBannerVerified}`}
+        data-download-verify-state="verified"
+        role="status"
+      >
+        <span className={styles.verifyStatusText}>{text.verifyPassed}</span>
+      </div>
+    );
+  }
+
+  if (state.status === 'mismatch') {
+    return (
+      <div
+        className={`${styles.verifyBanner} ${styles.verifyBannerError}`}
+        data-download-verify-state="mismatch"
+        role="alert"
+      >
+        <p className={styles.verifyErrorTitle}>{text.verifyMismatch}</p>
+        <dl className={styles.verifyDigestList}>
+          <div>
+            <dt>{text.verifyExpected}</dt>
+            <dd>
+              <code data-verify-expected-sha256>{state.expectedSha256}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>{text.verifyActual}</dt>
+            <dd>
+              <code data-verify-actual-sha256>{state.actualSha256}</code>
+            </dd>
+          </div>
+        </dl>
+        <div className={styles.verifyBannerActions}>
+          <button type="button" className={styles.verifyActionButton} onClick={onRetry}>
+            {text.retry} ↻
+          </button>
+          {githubSource && (
+            <a
+              className={styles.verifyBypassLink}
+              href={githubSource.url}
+              data-digest-bypass-link
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {text.githubBypass} ↗
+            </a>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`${styles.verifyBanner} ${styles.verifyBannerError}`}
+      data-download-verify-state="error"
+      role="alert"
+    >
+      <p className={styles.verifyErrorTitle}>
+        {text.verifyError}
+        {state.reason === 'http_error' && state.httpStatus ? ` (HTTP ${state.httpStatus})` : ''}
+      </p>
+      <div className={styles.verifyBannerActions}>
+        <button type="button" className={styles.verifyActionButton} onClick={onRetry}>
+          {text.retry} ↻
+        </button>
+        {githubSource && (
+          <a
+            className={styles.verifyBypassLink}
+            href={githubSource.url}
+            data-digest-bypass-link
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {text.githubBypass} ↗
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function PortableDownloadSection({
   asset,
   channel,
@@ -535,6 +772,8 @@ function PortableDownloadSection({
   const useEdge = autoStatus === 'ready' && autoRoute === 'edge' && Boolean(edgeHref);
   const primaryHref = useEdge ? edgeHref! : href;
   const descriptionId = useId();
+  const { verifyState, handlePrimaryClick, startVerifiedDownload, cancelDownload } =
+    useVerifiedDownload(asset, primaryHref, source);
 
   return (
     <div
@@ -548,6 +787,7 @@ function PortableDownloadSection({
         href={primaryHref}
         aria-describedby={descriptionId}
         data-auto-source={useEdge ? 'edge' : 'official'}
+        onClick={handlePrimaryClick}
       >
         <span className={styles.portableRow}>
           <span className={styles.portableLink}>{text.portable}</span>
@@ -560,6 +800,13 @@ function PortableDownloadSection({
           {`${text.download} ${asset.name}`}
         </span>
       </a>
+      <DownloadVerifyStatus
+        asset={asset}
+        state={verifyState}
+        text={text}
+        onRetry={startVerifiedDownload}
+        onCancel={cancelDownload}
+      />
       <AssetIntegrity asset={asset} source={source} text={text} />
     </div>
   );
@@ -598,6 +845,8 @@ function AssetCard({
   const title = overrideTitle ?? (asset.kind.startsWith('windows-installer') ? text.windows : text.portable);
   const hint = overrideHint ?? (asset.kind.startsWith('windows-installer') ? text.windowsHint : text.portableHint);
   const showRecommended = Boolean(isRecommended);
+  const { verifyState, handlePrimaryClick, startVerifiedDownload, cancelDownload } =
+    useVerifiedDownload(asset, primaryHref, source);
 
   return (
     <article
@@ -616,14 +865,34 @@ function AssetCard({
       </div>
       <h2>{title}</h2>
       <p>{hint}</p>
-      <a className={styles.download} href={primaryHref} aria-label={`${text.download} ${asset.name}`} data-auto-source={useEdge?'edge':'official'}>
+      <a
+        className={styles.download}
+        href={primaryHref}
+        aria-label={`${text.download} ${asset.name}`}
+        data-auto-source={useEdge?'edge':'official'}
+        onClick={handlePrimaryClick}
+      >
         {showRecommended && <BorderBeam variant="primary" />}
         {text.download}
       </a>
+      <DownloadVerifyStatus
+        asset={asset}
+        state={verifyState}
+        text={text}
+        onRetry={startVerifiedDownload}
+        onCancel={cancelDownload}
+      />
       <AssetIntegrity asset={asset} source={source} text={text} />
     </article>
   );
 }
+
+type LocalFileVerifyState =
+  | { status: 'idle' }
+  | { status: 'checking'; fileName: string }
+  | { status: 'match'; fileName: string; actualSha256: string }
+  | { status: 'mismatch'; fileName: string; actualSha256: string }
+  | { status: 'error'; fileName: string };
 
 function AssetIntegrity({
   asset,
@@ -635,7 +904,10 @@ function AssetIntegrity({
   text: DownloadCopy;
 }) {
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [fileVerifyState, setFileVerifyState] = useState<LocalFileVerifyState>({ status: 'idle' });
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fileCheckSeqRef = useRef(0);
+  const fileInputId = useId();
   const githubSource = asset.sources.find((item) => item.id === 'github') ?? null;
 
   useEffect(() => {
@@ -671,6 +943,26 @@ function AssetIntegrity({
     }
   }
 
+  async function handleVerifyFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) return;
+    const seq = ++fileCheckSeqRef.current;
+    setFileVerifyState({ status: 'checking', fileName: file.name });
+    try {
+      const result = await verifyBlobSha256(file, asset.sha256);
+      if (fileCheckSeqRef.current !== seq) return;
+      setFileVerifyState({
+        status: result.status,
+        fileName: file.name,
+        actualSha256: result.actualSha256,
+      });
+    } catch {
+      if (fileCheckSeqRef.current !== seq) return;
+      setFileVerifyState({ status: 'error', fileName: file.name });
+    }
+  }
+
   return (
     <details className={styles.integrity} data-asset-integrity={asset.key}>
       <summary className={styles.integritySummary}>
@@ -679,24 +971,68 @@ function AssetIntegrity({
       <div className={styles.integrityBody}>
         <div className={styles.integrityToolbar}>
           <span className={styles.integrityLabel}>SHA-256</span>
-          <button
-            type="button"
-            className={styles.copyButton}
-            data-copy-sha256
-            data-copy-state={copyState}
-            onClick={handleCopy}
-          >
-            {copyState === 'copied' ? text.copied : text.copy}
-          </button>
+          <div className={styles.integrityToolbarActions}>
+            <label htmlFor={fileInputId} className={styles.verifyFileTrigger}>
+              {text.verifyLocalFile}
+              <input
+                id={fileInputId}
+                type="file"
+                className={styles.verifyFileInput}
+                data-verify-file-input
+                onChange={handleVerifyFile}
+              />
+            </label>
+            <button
+              type="button"
+              className={styles.copyButton}
+              data-copy-sha256
+              data-copy-state={copyState}
+              onClick={handleCopy}
+            >
+              {copyState === 'copied' ? text.copied : text.copy}
+            </button>
+          </div>
         </div>
         {copyState === 'failed' && (
-          <p className={styles.copyFeedback} data-copy-feedback role="status" aria-live="polite">
+          <p className={styles.copyFeedback} data-copy-feedback role="status">
             {text.copyFailed}
           </p>
         )}
         <code className={styles.hashCode} data-sha256-value>
           {asset.sha256}
         </code>
+        {fileVerifyState.status !== 'idle' && (
+          <div
+            className={`${styles.verifyFileResult} ${
+              fileVerifyState.status === 'match'
+                ? styles.verifyFileMatch
+                : fileVerifyState.status === 'mismatch' || fileVerifyState.status === 'error'
+                  ? styles.verifyFileMismatch
+                  : ''
+            }`}
+            data-file-verify-state={fileVerifyState.status}
+            role={
+              fileVerifyState.status === 'mismatch' || fileVerifyState.status === 'error'
+                ? 'alert'
+                : 'status'
+            }
+          >
+            <p className={styles.verifyFileMessage}>
+              {fileVerifyState.status === 'checking'
+                ? `${text.verifyLocalChecking} (${fileVerifyState.fileName})`
+                : fileVerifyState.status === 'match'
+                  ? `${text.verifyLocalMatch} (${fileVerifyState.fileName})`
+                  : fileVerifyState.status === 'mismatch'
+                    ? `${text.verifyLocalMismatch} (${fileVerifyState.fileName})`
+                    : `${text.verifyLocalError} (${fileVerifyState.fileName})`}
+            </p>
+            {fileVerifyState.status === 'mismatch' && (
+              <code className={styles.verifyFileHash} data-file-actual-sha256>
+                {fileVerifyState.actualSha256}
+              </code>
+            )}
+          </div>
+        )}
         <div className={styles.integrityLinks}>
           <a
             className={styles.integrityLink}

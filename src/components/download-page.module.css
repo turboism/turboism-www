@@ -747,12 +747,219 @@
   padding-top: 10px;
 }
 
+.integrityToolbarActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .integrityLabel {
   font:
     600 11px / 1.2 var(--font-mono),
     monospace;
   letter-spacing: 0.06em;
   color: var(--tb-muted);
+}
+
+.verifyFileTrigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  min-height: 28px;
+  border: 1px solid rgba(106, 90, 205, 0.36);
+  border-radius: 4px;
+  background: #fffdf9;
+  color: var(--tb-violet);
+  font: 500 11px / 1.2 var(--tb-sans);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.verifyFileTrigger:hover {
+  background: var(--tb-soft);
+  border-color: var(--tb-violet);
+}
+
+.verifyFileTrigger:has(:focus-visible) {
+  outline: 2px solid var(--tb-violet);
+  outline-offset: 2px;
+}
+
+.verifyFileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.verifyFileResult {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(106, 90, 205, 0.24);
+  border-radius: 4px;
+  background: rgba(255, 253, 249, 0.96);
+  color: var(--tb-ink);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.verifyFileMatch {
+  border-color: rgba(22, 101, 52, 0.35);
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.verifyFileMismatch {
+  border-color: rgba(153, 27, 27, 0.35);
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.verifyFileMessage {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.verifyFileHash {
+  display: block;
+  max-width: 100%;
+  font:
+    500 10px / 1.5 var(--font-mono),
+    monospace;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.verifyBanner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(106, 90, 205, 0.3);
+  border-radius: 6px;
+  background: rgba(241, 238, 249, 0.72);
+  color: var(--tb-ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.portableContainer .verifyBanner {
+  margin-top: 0;
+}
+
+.verifyBannerVerified {
+  border-color: rgba(22, 101, 52, 0.35);
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.verifyBannerError {
+  border-color: rgba(153, 27, 27, 0.38);
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.verifyStatusText {
+  font-weight: 500;
+}
+
+.verifyErrorTitle {
+  margin: 0;
+  font-weight: 600;
+}
+
+.verifyDigestList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+
+.verifyDigestList div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.verifyDigestList dt {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.verifyDigestList dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.verifyDigestList code {
+  display: block;
+  max-width: 100%;
+  font:
+    500 10px / 1.5 var(--font-mono),
+    monospace;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.verifyBannerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.verifyActionButton {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  min-height: 28px;
+  border: 1px solid rgba(106, 90, 205, 0.42);
+  border-radius: 4px;
+  background: #fffdf9;
+  color: var(--tb-deep);
+  font: 500 11px / 1.2 var(--tb-sans);
+  cursor: pointer;
+}
+
+.verifyActionButton:hover {
+  background: var(--tb-soft);
+}
+
+.verifyBypassLink {
+  font-size: 12px;
+  font-weight: 600;
+  color: #991b1b;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.verifyBypassLink:hover {
+  color: #7f1d1d;
 }
 
 .copyButton {

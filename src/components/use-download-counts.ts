@@ -26,6 +26,15 @@ export function useDownloadCounts(version: string|null) {
     function refreshVisible() {
       if(document.visibilityState==='visible')refresh();
     }
+    function scheduleDownloadRefresh() {
+      // Starting a transfer is asynchronous. Reread; never optimistically add one.
+      for(const timer of downloadTimers)clearTimeout(timer);
+      downloadTimers.clear();
+      for(const delay of [1000,3000,10000]) {
+        const timer=setTimeout(()=>{downloadTimers.delete(timer);refreshVisible();},delay);
+        downloadTimers.add(timer);
+      }
+    }
     function downloadStarted(event:MouseEvent) {
       if(event.defaultPrevented || (event.type==='click'?event.button!==0:event.button!==1))return;
       const anchor=event.target instanceof Element?event.target.closest<HTMLAnchorElement>('a[href]'):null;
@@ -35,13 +44,7 @@ export function useDownloadCounts(version: string|null) {
       const official=`${API_ORIGIN}/${key}`;
       const github=`https://github.com/turboism/Turboism/releases/download/v${version}/${name}`;
       if(anchor.href!==official && anchor.href!==github)return;
-      // Starting a transfer is asynchronous. Reread; never optimistically add one.
-      for(const timer of downloadTimers)clearTimeout(timer);
-      downloadTimers.clear();
-      for(const delay of [1000,3000,10000]) {
-        const timer=setTimeout(()=>{downloadTimers.delete(timer);refreshVisible();},delay);
-        downloadTimers.add(timer);
-      }
+      scheduleDownloadRefresh();
     }
     function detailsOpened(event:Event) {
       if(event.target instanceof HTMLDetailsElement && event.target.open && event.target.matches('[data-download-count]'))refreshVisible();
@@ -52,6 +55,7 @@ export function useDownloadCounts(version: string|null) {
     window.addEventListener('focus',refreshVisible);
     window.addEventListener('pageshow',refreshVisible);
     window.addEventListener('online',refreshVisible);
+    window.addEventListener('turboism:download-started',scheduleDownloadRefresh);
     document.addEventListener('visibilitychange',refreshVisible);
     document.addEventListener('click',downloadStarted);
     document.addEventListener('auxclick',downloadStarted);
@@ -63,6 +67,7 @@ export function useDownloadCounts(version: string|null) {
       window.removeEventListener('focus',refreshVisible);
       window.removeEventListener('pageshow',refreshVisible);
       window.removeEventListener('online',refreshVisible);
+      window.removeEventListener('turboism:download-started',scheduleDownloadRefresh);
       document.removeEventListener('visibilitychange',refreshVisible);
       document.removeEventListener('click',downloadStarted);
       document.removeEventListener('auxclick',downloadStarted);

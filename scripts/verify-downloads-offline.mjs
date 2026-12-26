@@ -1,5 +1,6 @@
 /** Isolated UI QA for server-rendered /download navigation, locales, and mirror routing. */
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import {
   API_ORIGIN,
@@ -181,6 +182,22 @@ try {
             `Expected copy feedback state, got ${copyState}`,
           );
 
+          if (locale === "en") {
+            const samplePayload = Buffer.from("corrupted-local-file");
+            const expectedLocalDigest = createHash("sha256").update(samplePayload).digest("hex");
+            await integrityPanel.locator("[data-verify-file-input]").setInputFiles({
+              name: "sample-installer.exe",
+              mimeType: "application/octet-stream",
+              buffer: samplePayload,
+            });
+            const fileResult = integrityPanel.locator('[data-file-verify-state="mismatch"]');
+            await fileResult.waitFor({ state: "visible", timeout: 5000 });
+            assert.equal(
+              (await fileResult.locator("[data-file-actual-sha256]").textContent())?.trim(),
+              expectedLocalDigest,
+            );
+          }
+
           assert.equal(
             await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
             true,
@@ -203,6 +220,66 @@ try {
       [],
       "Browser must not directly fetch /v1/releases/*.json during App Router navigation",
     );
+
+    // Verify client-side SHA-256 digest gate blocks saving tampered bytes and exposes GitHub bypass
+    if ((await page.locator("article[data-asset-key]").count()) > 0) {
+      const primaryCard = page.locator("article[data-asset-key]").first();
+      const expectedSha = await primaryCard.getAttribute("data-asset-sha256");
+      const primaryLink = primaryCard.locator("a[aria-label]").first();
+      const primaryHref = await primaryLink.getAttribute("href");
+      if (primaryHref?.startsWith(`${api}/`)) {
+        const tamperedPayload = Buffer.from("tampered-download-payload");
+        const tamperedDigest = createHash("sha256").update(tamperedPayload).digest("hex");
+        const downloads = [];
+        page.on("download", (download) => downloads.push(download));
+        await page.route(`${api}/files/**`, async (route) => {
+          if (route.request().headers()["range"]) {
+            await route.fallback();
+            return;
+          }
+          await route.fulfill({
+            status: 200,
+            headers: {
+              "Content-Type": "application/octet-stream",
+              "Content-Length": String(tamperedPayload.byteLength),
+              "Access-Control-Allow-Origin": "*",
+            },
+            body: tamperedPayload,
+          });
+        });
+
+        await primaryLink.click();
+        const mismatchBanner = primaryCard.locator('[data-download-verify-state="mismatch"]');
+        await mismatchBanner.waitFor({ state: "visible", timeout: 10000 });
+        assert.equal(
+          downloads.length,
+          0,
+          "Digest gate must not save file when downloaded bytes mismatch expected SHA-256",
+        );
+        assert.equal(
+          (await mismatchBanner.locator("[data-verify-expected-sha256]").textContent())?.trim(),
+          expectedSha,
+        );
+        assert.equal(
+          (await mismatchBanner.locator("[data-verify-actual-sha256]").textContent())?.trim(),
+          tamperedDigest,
+        );
+        const bypassHref = await mismatchBanner
+          .locator("[data-digest-bypass-link]")
+          .getAttribute("href");
+        assert.match(
+          bypassHref ?? "",
+          /^https:\/\/github\.com\/turboism\/Turboism\/releases\/download\//,
+        );
+        assert.equal(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          true,
+          `Digest mismatch banner must not cause horizontal overflow at ${width}px`,
+        );
+        report.checks.push({ test: "client-sha256-digest-gate", width, passed: true });
+      }
+    }
+
     assert.deepEqual(errors, []);
     await context.close();
   }

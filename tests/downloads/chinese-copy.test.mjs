@@ -89,6 +89,10 @@ test("download page exposes SHA-256 integrity panel, checksum/fallback links, an
     assert.ok(downloadCopy[lang].integrity.includes("SHA-256"));
     assert.ok(downloadCopy[lang].checksum.length > 0);
     assert.ok(downloadCopy[lang].githubFallback.includes("GitHub"));
+    assert.ok(downloadCopy[lang].githubBypass.includes("GitHub"));
+    assert.ok(downloadCopy[lang].verifyMismatch.includes("SHA-256"));
+    assert.ok(downloadCopy[lang].verifyPassed.includes("SHA-256"));
+    assert.ok(downloadCopy[lang].verifyLocalFile.length > 0);
   }
 
   const page = readFileSync(
@@ -99,5 +103,7 @@ test("download page exposes SHA-256 integrity panel, checksum/fallback links, an
   assert.match(page, /data-asset-integrity/);
   assert.match(page, /data-checksum-link/);
   assert.match(page, /data-github-fallback-link/);
+  assert.match(page, /data-digest-bypass-link/);
+  assert.match(page, /data-verify-file-input/);
   assert.match(page, /data-safety-link/);
 });
