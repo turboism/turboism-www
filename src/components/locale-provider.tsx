@@ -28,9 +28,11 @@ const LocaleContext = createContext<LocaleContextValue | null>(null);
 function subscribe(callback: () => void) {
   window.addEventListener("turboism:language", callback);
   window.addEventListener("storage", callback);
+  window.addEventListener("pageshow", callback);
   return () => {
     window.removeEventListener("turboism:language", callback);
     window.removeEventListener("storage", callback);
+    window.removeEventListener("pageshow", callback);
   };
 }
 

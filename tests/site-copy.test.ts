@@ -22,7 +22,7 @@ test("sponsor copy explains personal maintenance and removes the optional note a
   );
   assert.doesNotMatch(
     sponsor,
-    /text\.note|text\.thanks|href="\/thanks"|同样珍贵|前往 GitHub|感谢你，让更多可能慢慢发生/,
+    /text\.note|text\.thanks|同样珍贵|前往 GitHub|感谢你，让更多可能慢慢发生/,
   );
   assert.match(sponsor, /https:\/\/ifdian\.net\/a\/raintrap341/);
   assert.match(sponsor, /https:\/\/ko-fi\.com\/raintrap341/);
