@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Star } from 'lucide-react';
 import { m } from 'motion/react';
 import { useLocale } from '@/components/locale-provider';
@@ -13,6 +13,11 @@ import {
   REVEAL_OFFSET_PX,
   VIOLET_EASE,
 } from '@/components/motion/tokens';
+import {
+  CONTRIBUTORS_JSON_URL,
+  parseContributors,
+  type Contributor,
+} from '@/lib/contributors';
 import type { Language } from '@/lib/i18n';
 import { applyTiltVariables, resetTiltVariables } from '@/lib/tilt-3d';
 import type { SponsorCopy, SponsorPlatformId } from './sponsor-copy';
@@ -20,6 +25,8 @@ import styles from './sponsor-page.module.css';
 
 const EXTERNAL_LINK_TARGET = '_blank';
 const EXTERNAL_LINK_REL = 'noopener noreferrer';
+const THANKS_PAGE_HREF = '/thanks';
+const MAX_VISIBLE_SUPPORTERS = 10;
 const SPONSOR_MORE_DELAY_SEC = 0.24;
 const SPONSOR_CARD_BASE_DELAY_SEC = 0.12;
 const SPONSOR_CARD_STEP_SEC = 0.08;
@@ -68,11 +75,31 @@ export function SponsorPage({ lang, copy }: { lang: Language; copy: SponsorCopy 
   const { setLang } = useLocale();
   const text = copy;
   const featuresReady = useMotionFeaturesReady();
+  const [contributors, setContributors] = useState<Contributor[]>([]);
   const headlineSegments = [
     text.first,
     <em key="mark">{text.mark}</em>,
     text.end,
   ].filter((segment) => segment !== '');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadContributors() {
+      try {
+        const response = await fetch(CONTRIBUTORS_JSON_URL, {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const payload: unknown = await response.json();
+        setContributors(parseContributors(payload));
+      } catch {
+        /* Supporter list failures must never block sponsorship links. */
+      }
+    }
+    void loadContributors();
+    return () => controller.abort();
+  }, []);
 
   return (
     <MarketingViewportShell
@@ -180,6 +207,35 @@ export function SponsorPage({ lang, copy }: { lang: Language; copy: SponsorCopy 
               })}
             </ul>
           </div>
+
+          {contributors.length > 0 && (
+            <aside className={styles.supporters} aria-labelledby="sponsor-supporters-title">
+              <h2 id="sponsor-supporters-title" className={styles.supportersTitle}>
+                {text.supportersTitle}
+              </h2>
+              <ul className={styles.supportersList}>
+                {contributors.slice(0, MAX_VISIBLE_SUPPORTERS).map((contributor) => (
+                  <li key={contributor.name} className={styles.supporterItem}>
+                    {contributor.profileUrl ? (
+                      <a
+                        className={styles.supporterLink}
+                        href={contributor.profileUrl}
+                        target={EXTERNAL_LINK_TARGET}
+                        rel={EXTERNAL_LINK_REL}
+                      >
+                        {contributor.name}
+                      </a>
+                    ) : (
+                      <span className={styles.supporterName}>{contributor.name}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <a className={styles.supportersViewAll} href={THANKS_PAGE_HREF}>
+                {text.viewAllSupporters}
+              </a>
+            </aside>
+          )}
       </div>
     </MarketingViewportShell>
   );

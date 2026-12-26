@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { sponsorCopy } from "../src/components/sponsor-copy";
+import { parseContributors } from "../src/lib/contributors";
 
 const hero = readFileSync(new URL("../src/components/violet-hero.tsx", import.meta.url), "utf8");
 const sponsor = readFileSync(
@@ -33,7 +34,7 @@ test("sponsor page explains personal maintenance and omits secondary support lin
   assert.doesNotMatch(sponsorCopySource, /自愿支持，金额由你决定/);
   assert.doesNotMatch(sponsorCopySource, /看看一起走来的人/);
   assert.doesNotMatch(sponsor, /className=\{styles\.note\}/);
-  assert.doesNotMatch(sponsor, /href="\/thanks"/);
+  assert.match(sponsor, /THANKS_PAGE_HREF = '\/thanks'/);
 });
 
 for (const language of ["zh", "en", "ja", "ko"] as const) {
@@ -51,6 +52,8 @@ for (const language of ["zh", "en", "ja", "ko"] as const) {
       "githubStar",
       "other",
       "contribute",
+      "supportersTitle",
+      "viewAllSupporters",
     ] as const) {
       assert.ok(sponsorCopy[language][key].trim(), `${language} ${key} must be retained`);
     }
@@ -76,4 +79,20 @@ test("sponsor page omits the tagline paragraph and retired copy while retaining 
   assert.match(sponsor, /https:\/\/ko-fi\.com\/raintrap341/);
   assert.match(sponsor, /https:\/\/app\.unifans\.io\/c\/raintrap341/);
   assert.match(sponsor, /https:\/\/github\.com\/turboism\/Turboism/);
+});
+
+test("parseContributors deduplicates entries and keeps only safe HTTP(S) profile URLs", () => {
+  const parsed = parseContributors([
+    { name: "Alice", profileUrl: "https://example.com/alice" },
+    { name: "Alice", profileUrl: "https://example.com/duplicate" },
+    { name: "Bob" },
+    { name: "Mallory", profileUrl: "javascript:alert(1)" },
+    { name: "  " },
+    null,
+  ]);
+  assert.deepEqual(parsed, [
+    { name: "Alice", profileUrl: "https://example.com/alice" },
+    { name: "Bob" },
+    { name: "Mallory" },
+  ]);
 });

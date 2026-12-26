@@ -150,4 +150,10 @@ test("marketing and download pages use shared useLocale instead of hardcoded DEF
   );
   assert.match(downloadRoute, /resolveRequestLocale\(\)/);
   assert.doesNotMatch(downloadRoute, /initialLocale/);
+
+  const localeProvider = readFileSync(
+    new URL("../src/components/locale-provider.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(localeProvider, /window\.addEventListener\("pageshow", callback\)/);
 });

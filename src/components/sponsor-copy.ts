@@ -14,6 +14,8 @@ export type SponsorCopy = {
   platforms: Record<SponsorPlatformId, { name: string; hint: string }>;
   other: string;
   contribute: string;
+  supportersTitle: string;
+  viewAllSupporters: string;
 };
 
 export const sponsorCopy: Record<Language, SponsorCopy> = {
@@ -33,6 +35,8 @@ export const sponsorCopy: Record<Language, SponsorCopy> = {
     },
     other: "다양한 방법으로 함께할 수 있어요",
     contribute: "문제 제보, 아이디어 공유, 코드 기여",
+    supportersTitle: "Turboism을 후원해 주신 분들:",
+    viewAllSupporters: "모두 보기",
   },
   zh: {
     first: "",
@@ -50,6 +54,8 @@ export const sponsorCopy: Record<Language, SponsorCopy> = {
     },
     other: "不止一种支持方式",
     contribute: "报告问题、分享想法，或贡献代码",
+    supportersTitle: "这些人都支持过 Turboism:",
+    viewAllSupporters: "查看所有",
   },
   en: {
     first: "",
@@ -67,6 +73,8 @@ export const sponsorCopy: Record<Language, SponsorCopy> = {
     },
     other: "More than one way to help",
     contribute: "Report a bug, share an idea, or contribute code",
+    supportersTitle: "People who have supported Turboism:",
+    viewAllSupporters: "View all",
   },
   ja: {
     first: "",
@@ -84,5 +92,7 @@ export const sponsorCopy: Record<Language, SponsorCopy> = {
     },
     other: "支援のかたちは、ひとつではありません",
     contribute: "不具合の報告、アイデアの共有、コードの貢献",
+    supportersTitle: "Turboism を支援してくださった方々:",
+    viewAllSupporters: "すべて見る",
   },
 };
