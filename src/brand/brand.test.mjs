@@ -440,7 +440,7 @@ test("staticHeaderScript compiles cleanly and wires attachMenu, localized docs/l
 
   const shell = read("shell.tsx");
   const reactGitHubMatch = shell.match(
-    /function BrandGitHubLink[\s\S]*?\n\}(?=\nexport function BrandSocials)/,
+    /function BrandGitHubLink[\s\S]*?\r?\n\}(?=\r?\nexport function BrandSocials)/,
   );
   assert.ok(reactGitHubMatch, "shell.tsx should define BrandGitHubLink");
   const reactGitHub = reactGitHubMatch[0];
