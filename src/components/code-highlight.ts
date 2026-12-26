@@ -131,13 +131,21 @@ function classify(word: string, rest: string, language: CodeLanguage): CodeToken
   return "plain";
 }
 
-export function highlightCode(line: string, language: CodeLanguage): CodeToken[] {
-  if (!line) return [];
-  const comment = language === "java" ? "\\/\\/[^\\n]*" : "#[^\\n]*";
-  const pattern = new RegExp(
+function createTokenPattern(comment: string): RegExp {
+  return new RegExp(
     `${comment}|"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|@[A-Za-z_][\\w.]*|\\d[\\w.]*|[A-Za-z_$][\\w$]*|\\s+|.`,
     "g",
   );
+}
+
+const TOKEN_PATTERNS: Record<CodeLanguage, RegExp> = {
+  java: createTokenPattern("\\/\\/[^\\n]*"),
+  python: createTokenPattern("#[^\\n]*"),
+};
+
+export function highlightCode(line: string, language: CodeLanguage): CodeToken[] {
+  if (!line) return [];
+  const pattern = TOKEN_PATTERNS[language];
   const tokens: CodeToken[] = [];
   let cursor = 0;
   for (const match of line.matchAll(pattern)) {

@@ -22,7 +22,8 @@ import {
   selectReleaseCompatibility,
   type ReleaseNotesMeta,
 } from "@/lib/releases/release-details.mjs";
-import { CHANGELOG_PAGE_SIZE, changelogCopy } from "./changelog-copy";
+import { CHANGELOG_PAGE_SIZE } from "./changelog-constants";
+import type { ChangelogCopy } from "./changelog-copy";
 import styles from "./changelog-page.module.css";
 
 export type ChangelogFilter = "all" | ReleaseChannel;
@@ -34,18 +35,23 @@ export { CHANGELOG_PAGE_SIZE };
 const FILTERS: readonly ChangelogFilter[] = ["all", "stable", "beta", "nightly"];
 
 export function ChangelogPageView({
+  locale,
+  copy,
   initialHistory,
   renderedNotesByTag = {},
   initialChannel = "all",
   initialHistoryLocale,
 }: {
+  locale: Language;
+  copy: ChangelogCopy;
   initialHistory: ReleaseHistoryResult;
   renderedNotesByTag?: Record<string, PreRenderedReleaseNotes>;
   initialChannel?: ChangelogFilter;
   initialHistoryLocale?: Language;
 }) {
   void initialHistoryLocale;
-  const { lang, setLang } = useLocale();
+  const { setLang } = useLocale();
+  const lang = locale;
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const featuresReady = useMotionFeaturesReady();
@@ -54,7 +60,7 @@ export function ChangelogPageView({
   const [switchDirection, setSwitchDirection] = useState<"forward" | "backward" | null>(null);
   const pendingFocusIndexRef = useRef<number | null>(null);
   const entryHeadingRefs = useRef<Map<number, HTMLHeadingElement>>(new Map());
-  const text = changelogCopy[lang];
+  const text = copy;
   const dateFormatter = useMemo(
     () =>
       new Intl.DateTimeFormat(toHtmlLang(lang), {

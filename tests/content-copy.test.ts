@@ -1,11 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { runInNewContext } from "node:vm";
+import { sponsorCopy } from "../src/components/sponsor-copy";
+import { parseContributors } from "../src/lib/contributors";
 
 const hero = readFileSync(new URL("../src/components/violet-hero.tsx", import.meta.url), "utf8");
 const sponsor = readFileSync(
   new URL("../src/components/sponsor-page.tsx", import.meta.url),
+  "utf8",
+);
+const sponsorCopySource = readFileSync(
+  new URL("../src/components/sponsor-copy.ts", import.meta.url),
   "utf8",
 );
 
@@ -24,24 +29,19 @@ test("homepage supporting copy is intentionally reduced in every locale", () => 
 });
 
 test("sponsor page explains personal maintenance and omits secondary support links", () => {
-  assert.match(sponsor, /And I do appreciate you being round\./);
-  assert.doesNotMatch(sponsor, /MADE POSSIBLE BY YOU|여러분 덕분에 가능합니다|eyebrow/);
-  assert.doesNotMatch(sponsor, /自愿支持，金额由你决定/);
-  assert.doesNotMatch(sponsor, /看看一起走来的人/);
+  assert.match(sponsorCopySource, /And I do appreciate you being round\./);
+  assert.doesNotMatch(sponsorCopySource, /MADE POSSIBLE BY YOU|여러분 덕분에 가능합니다|eyebrow/);
+  assert.doesNotMatch(sponsorCopySource, /自愿支持，金额由你决定/);
+  assert.doesNotMatch(sponsorCopySource, /看看一起走来的人/);
   assert.doesNotMatch(sponsor, /className=\{styles\.note\}/);
-  assert.doesNotMatch(sponsor, /href="\/thanks"/);
+  assert.match(sponsor, /THANKS_PAGE_HREF = '\/thanks'/);
 });
 
-// Read the actual localized data without importing the client component or CSS.
-const sponsorMatch = sponsor.match(/const copy = (\{[\s\S]*?\n\});/);
-assert.ok(sponsorMatch, "Sponsor localization data must be present");
-const sponsorCopy = JSON.parse(
-  JSON.stringify(runInNewContext(`(${sponsorMatch[1]})`, {}, { timeout: 1000 })),
-);
-for (const language of ["zh", "en", "ja", "ko"]) {
+for (const language of ["zh", "en", "ja", "ko"] as const) {
   test(`${language} sponsor page removes only the introductory tagline and eyebrow`, () => {
-    assert.equal(sponsorCopy[language].lead, undefined);
-    assert.equal(sponsorCopy[language].eyebrow, undefined);
+    const entry = sponsorCopy[language] as Record<string, unknown>;
+    assert.equal(entry.lead, undefined);
+    assert.equal(entry.eyebrow, undefined);
     assert.equal(sponsorCopy[language].mark, "Help!");
     for (const key of [
       "mark",
@@ -52,12 +52,14 @@ for (const language of ["zh", "en", "ja", "ko"]) {
       "githubStar",
       "other",
       "contribute",
-    ]) {
+      "supportersTitle",
+      "viewAllSupporters",
+    ] as const) {
       assert.ok(sponsorCopy[language][key].trim(), `${language} ${key} must be retained`);
     }
-    assert.equal(sponsorCopy[language].github, undefined);
-    assert.equal(sponsorCopy[language].footer, undefined);
-    for (const platform of ["afdian", "kofi", "unifans"]) {
+    assert.equal(entry.github, undefined);
+    assert.equal(entry.footer, undefined);
+    for (const platform of ["afdian", "kofi", "unifans"] as const) {
       assert.ok(
         sponsorCopy[language].platforms[platform].name.trim(),
         `${language} ${platform} name must be retained`,
@@ -77,4 +79,20 @@ test("sponsor page omits the tagline paragraph and retired copy while retaining 
   assert.match(sponsor, /https:\/\/ko-fi\.com\/raintrap341/);
   assert.match(sponsor, /https:\/\/app\.unifans\.io\/c\/raintrap341/);
   assert.match(sponsor, /https:\/\/github\.com\/turboism\/Turboism/);
+});
+
+test("parseContributors deduplicates entries and keeps only safe HTTP(S) profile URLs", () => {
+  const parsed = parseContributors([
+    { name: "Alice", profileUrl: "https://example.com/alice" },
+    { name: "Alice", profileUrl: "https://example.com/duplicate" },
+    { name: "Bob" },
+    { name: "Mallory", profileUrl: "javascript:alert(1)" },
+    { name: "  " },
+    null,
+  ]);
+  assert.deepEqual(parsed, [
+    { name: "Alice", profileUrl: "https://example.com/alice" },
+    { name: "Bob" },
+    { name: "Mallory" },
+  ]);
 });

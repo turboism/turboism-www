@@ -43,10 +43,12 @@ test("errorCopy provides complete localized 404 and runtime copy across all four
   assert.match(errorCopy.ko.runtime.title, /[가-힣]/);
 });
 
-test("ErrorBoundaryView reuses PageShell with a single h1 and recovery links", () => {
+test("ErrorBoundaryView renders SiteHeader, SiteFooter, single main, single h1, and recovery links", () => {
   const source = readFileSync("src/components/error-boundary-view.tsx", "utf8");
   assert.match(source, /"use client";/);
-  assert.match(source, /<PageShell\b/);
+  assert.match(source, /<SiteHeader\b/);
+  assert.match(source, /<SiteFooter\b/);
+  assert.equal(countMatches(source, /<main\b/g), 1, "ErrorBoundaryView must render one <main>");
   assert.equal(countMatches(source, /<h1\b/g), 1, "ErrorBoundaryView must render one <h1>");
   assert.match(source, /href="\/"/);
   assert.match(source, /href="\/download"/);

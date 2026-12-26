@@ -22,14 +22,6 @@ test("root layout defines a default and templated page title", () => {
   );
 });
 
-test("PageShell renders SiteHeader, a single main landmark, and SiteFooter", () => {
-  const shell = readFileSync("src/components/page-shell.tsx", "utf8");
-  assert.match(shell, /<SiteHeader\b/);
-  assert.match(shell, /<SiteFooter\b/);
-  assert.equal(countMatches(shell, /<main\b/g), 1);
-  assert.equal(countMatches(shell, /<\/main>/g), 1);
-});
-
 test("/roadmap redirects permanently to /changelog and /changelog delegates to ChangelogPageView with unique titles and single h1", () => {
   const nextConfig = readFileSync("next.config.mjs", "utf8");
   assert.match(
@@ -76,9 +68,10 @@ test("/features renders a screen-reader-only localized h1 without a visible page
   const h1Index = features.indexOf("<h1");
   assert.ok(mainStart !== -1 && h1Index > mainStart, "<h1> must appear inside <main>");
 
+  const featuresCopy = readFileSync("src/components/features-copy.ts", "utf8");
   for (const locale of ["en", "zh", "ja", "ko"]) {
     assert.match(
-      features,
+      featuresCopy,
       new RegExp(`${locale}:\\s*\\{\\s*title:`),
       `FeaturesPage copy must define a title for ${locale}`,
     );

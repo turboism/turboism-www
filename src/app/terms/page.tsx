@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal-page";
+import { resolveRequestLocale } from "@/lib/request-locale";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -9,6 +10,7 @@ export const metadata: Metadata = buildPageMetadata({
   path: "/terms",
 });
 
-export default function Page() {
-  return <LegalPage kind="terms" />;
+export default async function Page() {
+  const lang = await resolveRequestLocale();
+  return <LegalPage kind="terms" lang={lang} />;
 }
