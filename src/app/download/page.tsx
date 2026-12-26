@@ -8,6 +8,7 @@ import { compactUpdateDocumentForLocale } from "@/lib/releases/release-details.m
 import { hasOwnerAccess } from "@/lib/auth/owner-session.mjs";
 import { resolveRequestLocale } from "@/lib/request-locale";
 import { DownloadPageView } from "@/components/download-page";
+import { downloadCopy } from "@/components/download-copy";
 import downloadStyles from "@/components/download-page.module.css";
 import { ReleaseNotes } from "@/components/release-notes";
 import { LayoutMotionProvider } from "@/components/motion/layout-motion-provider";
@@ -62,6 +63,8 @@ export default async function DownloadPage({
   return (
     <LayoutMotionProvider>
       <DownloadPageView
+        locale={locale}
+        copy={downloadCopy[locale]}
         initial={release}
         releaseNotes={renderedReleaseNotes}
         releaseNotesMeta={releaseNotesMeta}

@@ -1,6 +1,6 @@
 import type { Language } from "@/lib/i18n";
 
-export const CHANGELOG_PAGE_SIZE = 15;
+export { CHANGELOG_PAGE_SIZE } from "./changelog-constants";
 
 const en = {
   eyebrow: "RELEASE HISTORY",

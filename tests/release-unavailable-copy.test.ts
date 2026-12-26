@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { downloadCopy, unavailableMessage } from "@/components/download-copy";
+import { downloadCopy } from "@/components/download-copy";
+import { unavailableMessage } from "@/components/download-copy-utils";
 
 test("each release failure code maps to a matching explanation in every locale", () => {
   for (const text of Object.values(downloadCopy)) {

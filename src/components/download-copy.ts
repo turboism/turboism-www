@@ -63,6 +63,9 @@ const en = {
   build: "Build",
   notes: "Release notes",
   notesFallback: "Read the notes for this exact version",
+  fullChanges: "Full changes",
+  notesFallbackNotice:
+    "Localized release notes are not available for this version yet. Showing the English original.",
   install: "Getting started",
   step1: "Close Cubism and back up your project",
   step2: "Download the installer or a portable archive",
@@ -91,15 +94,6 @@ const en = {
 };
 
 export type DownloadCopy = typeof en;
-
-/** Picks the explanation that matches why the release feed could not be used. */
-export function unavailableMessage(text: DownloadCopy, code: string): string {
-  if (code === "BLOCKED") return text.blocked;
-  if (code === "TIMEOUT" || code === "NETWORK" || code === "HTTP_ERROR")
-    return text.unreachableText;
-  if (code === "INVALID_RESPONSE") return text.invalidText;
-  return text.unavailableText;
-}
 
 export const downloadCopy: Record<Language, DownloadCopy> = {
   en,
@@ -167,6 +161,8 @@ export const downloadCopy: Record<Language, DownloadCopy> = {
     build: "빌드",
     notes: "변경 사항",
     notesFallback: "이 버전의 변경 사항 보기",
+    fullChanges: "전체 변경 사항",
+    notesFallbackNotice: "이 버전의 한국어 변경 사항이 아직 없어 영어 원문을 표시합니다.",
     install: "시작하기",
     step1: "Cubism을 종료하고 프로젝트를 백업하세요",
     step2: "설치 프로그램이나 포터블 패키지를 다운로드하세요",
@@ -250,6 +246,8 @@ export const downloadCopy: Record<Language, DownloadCopy> = {
     build: "构建",
     notes: "更新说明",
     notesFallback: "阅读这个版本的更新说明",
+    fullChanges: "完整变更",
+    notesFallbackNotice: "此版本暂无中文说明，显示英文原文",
     install: "开始使用",
     step1: "关闭 Cubism，并备份你的工程",
     step2: "下载安装器或便携压缩包",
@@ -337,6 +335,8 @@ export const downloadCopy: Record<Language, DownloadCopy> = {
     build: "ビルド",
     notes: "更新内容",
     notesFallback: "このバージョンの更新内容を読む",
+    fullChanges: "すべての変更",
+    notesFallbackNotice: "このバージョンの日本語訳は未提供のため、英語の原文を表示しています",
     install: "使い始める",
     step1: "Cubism を閉じ、プロジェクトをバックアップ",
     step2: "インストーラーかアーカイブをダウンロード",
