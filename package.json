@@ -14,7 +14,7 @@
     "test:brand": "node --test src/brand/brand.test.mjs src/brand/qq.test.mjs src/brand/qq-explicit.test.mjs src/brand/qq-rerender.test.mjs src/brand/retirement.test.mjs",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "release:check": "node --test tests/language-preference.test.mjs tests/downloads/*.test.mjs src/lib/releases/client.test.mjs && npm run test:brand && npm test && npm run typecheck && npm run lint && npm run format:check",
+    "release:check": "node --test tests/githooks.test.mjs tests/language-preference.test.mjs tests/downloads/*.test.mjs src/lib/releases/client.test.mjs && npm run test:brand && npm test && npm run typecheck && npm run lint && npm run format:check",
     "verify:deployment": "node scripts/verify-production.mjs",
     "verify:production": "SITE_ORIGIN=https://turboism.dev UPDATES_ORIGIN=https://updates.turboism.dev npm run verify:deployment"
   },
