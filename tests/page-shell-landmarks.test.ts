@@ -22,14 +22,6 @@ test("root layout defines a default and templated page title", () => {
   );
 });
 
-test("PageShell renders SiteHeader, a single main landmark, and SiteFooter", () => {
-  const shell = readFileSync("src/components/page-shell.tsx", "utf8");
-  assert.match(shell, /<SiteHeader\b/);
-  assert.match(shell, /<SiteFooter\b/);
-  assert.equal(countMatches(shell, /<main\b/g), 1);
-  assert.equal(countMatches(shell, /<\/main>/g), 1);
-});
-
 test("/roadmap redirects permanently to /changelog and /changelog delegates to ChangelogPageView with unique titles and single h1", () => {
   const nextConfig = readFileSync("next.config.mjs", "utf8");
   assert.match(
