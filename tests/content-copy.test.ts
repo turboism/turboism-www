@@ -2,7 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { sponsorCopy } from "../src/components/sponsor-copy";
-import { parseContributors } from "../src/lib/contributors";
+import {
+  formatLocalTicketDate,
+  formatSupporterTicketNumber,
+  parseContributors,
+  pickRandomContributors,
+} from "../src/lib/contributors";
 
 const hero = readFileSync(new URL("../src/components/violet-hero.tsx", import.meta.url), "utf8");
 const sponsor = readFileSync(
@@ -95,4 +100,41 @@ test("parseContributors deduplicates entries and keeps only safe HTTP(S) profile
     { name: "Bob" },
     { name: "Mallory" },
   ]);
+});
+
+test("pickRandomContributors samples unique contributors without mutating the source list", () => {
+  const roster = ["A", "B", "C", "D", "E"].map((name) => ({ name }));
+  const snapshot = roster.map((entry) => entry.name);
+  const picked = pickRandomContributors(roster, 3, () => 0.5);
+
+  assert.equal(picked.length, 3);
+  assert.equal(new Set(picked.map((entry) => entry.name)).size, 3);
+  for (const entry of picked) assert.ok(snapshot.includes(entry.name));
+  assert.deepEqual(
+    roster.map((entry) => entry.name),
+    snapshot,
+  );
+  assert.deepEqual(
+    pickRandomContributors(roster, 3, () => 0).map((entry) => entry.name),
+    ["A", "B", "C"],
+  );
+  assert.equal(pickRandomContributors(roster, 10, () => 0.5).length, roster.length);
+  assert.deepEqual(pickRandomContributors([], 3), []);
+  assert.match(sponsor, /const parsed = parseContributors\(payload\);/);
+  assert.match(sponsor, /pickRandomContributors\(parsed, MAX_VISIBLE_SUPPORTERS\)/);
+  assert.doesNotMatch(sponsor, /contributors\.slice\(0, MAX_VISIBLE_SUPPORTERS\)/);
+});
+
+test("sponsor ticket stub formats next supporter number and user local date", () => {
+  const sponsorTicketStub = readFileSync(
+    new URL("../src/components/sponsor-ticket-stub.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.equal(formatSupporterTicketNumber(0), "#1");
+  assert.equal(formatSupporterTicketNumber(41), "#42");
+  assert.equal(formatSupporterTicketNumber(-3), "#1");
+  assert.equal(formatLocalTicketDate(new Date(2026, 0, 5)), "2026.01.05");
+  assert.equal(formatLocalTicketDate(new Date(2026, 11, 26)), "2026.12.26");
+  assert.match(sponsor, /formatSupporterTicketNumber\(totalSupporters\)/);
+  assert.match(sponsorTicketStub, /formatLocalTicketDate\(\)/);
 });

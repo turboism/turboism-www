@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from 'react';
 import { Star } from 'lucide-react';
 import { m } from 'motion/react';
 import { useLocale } from '@/components/locale-provider';
@@ -15,12 +22,15 @@ import {
 } from '@/components/motion/tokens';
 import {
   CONTRIBUTORS_JSON_URL,
+  formatSupporterTicketNumber,
   parseContributors,
+  pickRandomContributors,
   type Contributor,
 } from '@/lib/contributors';
 import type { Language } from '@/lib/i18n';
 import { applyTiltVariables, resetTiltVariables } from '@/lib/tilt-3d';
 import type { SponsorCopy, SponsorPlatformId } from './sponsor-copy';
+import { SponsorTicketStub } from './sponsor-ticket-stub';
 import styles from './sponsor-page.module.css';
 
 const EXTERNAL_LINK_TARGET = '_blank';
@@ -31,6 +41,7 @@ const SPONSOR_MORE_DELAY_SEC = 0.24;
 const SPONSOR_CARD_BASE_DELAY_SEC = 0.12;
 const SPONSOR_CARD_STEP_SEC = 0.08;
 const SPONSOR_CARD_SHIFT_PX = 18;
+const DEFAULT_POINTER_NORM = 0.5;
 
 const SPONSOR_URLS = {
   afdian: 'https://ifdian.net/a/raintrap341',
@@ -67,6 +78,100 @@ function getPlatformAriaLabel(
   return text.unifans;
 }
 
+interface SponsorTicketCardProps {
+  readonly platform: PlatformMeta;
+  readonly labelName: string;
+  readonly descriptionId: string;
+  readonly ticketNumber: string;
+}
+
+/**
+ * Renders one interactive holographic sponsorship ticket with a Canvas curved-peel stub.
+ */
+function SponsorTicketCard({
+  platform,
+  labelName,
+  descriptionId,
+  ticketNumber,
+}: SponsorTicketCardProps) {
+  const cardRef = useRef<HTMLAnchorElement>(null);
+  const pointerXNormRef = useRef(DEFAULT_POINTER_NORM);
+  const [isHovered, setIsHovered] = useState(false);
+
+  const handlePointerMove = (event: PointerEvent<HTMLAnchorElement>) => {
+    const element = event.currentTarget;
+    applyTiltVariables(element, event);
+    const rect = element.getBoundingClientRect();
+    if (rect.width > 0) {
+      pointerXNormRef.current = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    }
+  };
+
+  const handlePointerLeave = (event: PointerEvent<HTMLAnchorElement>) => {
+    resetTiltVariables(event.currentTarget);
+    pointerXNormRef.current = DEFAULT_POINTER_NORM;
+    setIsHovered(false);
+  };
+
+  const handlePullChange = useCallback((pullX: number, pullY: number, pullRot: number) => {
+    const card = cardRef.current;
+    if (!card) return;
+    card.style.setProperty('--main-pull-x', `${pullX.toFixed(2)}px`);
+    card.style.setProperty('--main-pull-y', `${pullY.toFixed(2)}px`);
+    card.style.setProperty('--main-pull-rot', `${pullRot.toFixed(2)}deg`);
+  }, []);
+
+  return (
+    <a
+      ref={cardRef}
+      className={styles.card}
+      data-platform={platform.id}
+      href={platform.href}
+      target={EXTERNAL_LINK_TARGET}
+      rel={EXTERNAL_LINK_REL}
+      aria-describedby={descriptionId}
+      onPointerEnter={() => setIsHovered(true)}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      onFocus={() => setIsHovered(true)}
+      onBlur={() => setIsHovered(false)}
+    >
+      <span className={styles.cardSurface}>
+        <span className={styles.cardPaperGrain} aria-hidden="true" />
+        <span className={styles.cardArtFog} aria-hidden="true" />
+        <span className={styles.cardArt} aria-hidden="true" />
+        <span className={styles.cardFogVeil} aria-hidden="true" />
+        <span className={styles.cardDotGrid} aria-hidden="true" />
+        <span className={styles.cardHolo} aria-hidden="true" />
+        <span className={styles.cardSparkle} aria-hidden="true" />
+        <span className={styles.cardSheen} aria-hidden="true" />
+        <span className={styles.cardInnerFrame} aria-hidden="true" />
+        <span className={styles.cardAccentBar} aria-hidden="true" />
+        <span className={styles.ticketDivider} aria-hidden="true" />
+        <span className={styles.ticketBody}>
+          <span className={styles.cardWatermark} aria-hidden="true">
+            {platform.watermark}
+          </span>
+          <span className={styles.cardText}>
+            <span className={styles.cardTitleRow}>
+              <span className={styles.cardSlashMark} aria-hidden="true" />
+              <span className={styles.cardTitle}>{labelName}</span>
+            </span>
+          </span>
+        </span>
+      </span>
+      <SponsorTicketStub
+        platformId={platform.id}
+        index={platform.index}
+        ticketNumber={ticketNumber}
+        isHovered={isHovered}
+        pointerXNormRef={pointerXNormRef}
+        onPullChange={handlePullChange}
+      />
+    </a>
+  );
+}
+
 /**
  * Renders the single-viewport sponsorship page with a two-column editorial
  * layout and holographic 3D ticket-stub sponsorship cards.
@@ -75,7 +180,8 @@ export function SponsorPage({ lang, copy }: { lang: Language; copy: SponsorCopy 
   const { setLang } = useLocale();
   const text = copy;
   const featuresReady = useMotionFeaturesReady();
-  const [contributors, setContributors] = useState<Contributor[]>([]);
+  const [supporters, setSupporters] = useState<Contributor[]>([]);
+  const [totalSupporters, setTotalSupporters] = useState<number | null>(null);
   const headlineSegments = [
     text.first,
     <em key="mark">{text.mark}</em>,
@@ -92,7 +198,9 @@ export function SponsorPage({ lang, copy }: { lang: Language; copy: SponsorCopy 
         });
         if (!response.ok) return;
         const payload: unknown = await response.json();
-        setContributors(parseContributors(payload));
+        const parsed = parseContributors(payload);
+        setTotalSupporters(parsed.length);
+        setSupporters(pickRandomContributors(parsed, MAX_VISIBLE_SUPPORTERS));
       } catch {
         /* Supporter list failures must never block sponsorship links. */
       }
@@ -100,6 +208,8 @@ export function SponsorPage({ lang, copy }: { lang: Language; copy: SponsorCopy 
     void loadContributors();
     return () => controller.abort();
   }, []);
+
+  const ticketNumber = totalSupporters !== null ? formatSupporterTicketNumber(totalSupporters) : '';
 
   return (
     <MarketingViewportShell
@@ -159,46 +269,12 @@ export function SponsorPage({ lang, copy }: { lang: Language; copy: SponsorCopy 
                       ease: VIOLET_EASE,
                     }}
                   >
-                    <a
-                      className={styles.card}
-                      data-platform={platform.id}
-                      href={platform.href}
-                      target={EXTERNAL_LINK_TARGET}
-                      rel={EXTERNAL_LINK_REL}
-                      aria-describedby={descriptionId}
-                      onPointerMove={(event) => applyTiltVariables(event.currentTarget, event)}
-                      onPointerLeave={(event) => resetTiltVariables(event.currentTarget)}
-                    >
-                      <span className={styles.cardSurface}>
-                        <span className={styles.cardPaperGrain} aria-hidden="true" />
-                        <span className={styles.cardArtFog} aria-hidden="true" />
-                        <span className={styles.cardArt} aria-hidden="true" />
-                        <span className={styles.cardFogVeil} aria-hidden="true" />
-                        <span className={styles.cardDotGrid} aria-hidden="true" />
-                        <span className={styles.cardHolo} aria-hidden="true" />
-                        <span className={styles.cardSparkle} aria-hidden="true" />
-                        <span className={styles.cardSheen} aria-hidden="true" />
-                        <span className={styles.cardInnerFrame} aria-hidden="true" />
-                        <span className={styles.cardAccentBar} aria-hidden="true" />
-                        <span className={styles.ticketStub} aria-hidden="true">
-                          <span className={styles.cardIndex}>{platform.index}</span>
-                          <span className={styles.stubBarcode} />
-                        </span>
-                        <span className={styles.ticketDivider} aria-hidden="true" />
-                        <span className={styles.ticketBody}>
-                          <span className={styles.cardWatermark} aria-hidden="true">
-                            {platform.watermark}
-                          </span>
-                          <span className={styles.cardText}>
-                            <span className={styles.cardTitleRow}>
-                              <span className={styles.cardSlashMark} aria-hidden="true" />
-                              <span className={styles.cardTitle}>{label.name}</span>
-                            </span>
-                            <span className={styles.cardHint}>{label.hint}</span>
-                          </span>
-                        </span>
-                      </span>
-                    </a>
+                    <SponsorTicketCard
+                      platform={platform}
+                      labelName={label.name}
+                      descriptionId={descriptionId}
+                      ticketNumber={ticketNumber}
+                    />
                     <span id={descriptionId} className="sr-only">
                       {getPlatformAriaLabel(platform.id, text)}
                     </span>
@@ -208,13 +284,13 @@ export function SponsorPage({ lang, copy }: { lang: Language; copy: SponsorCopy 
             </ul>
           </div>
 
-          {contributors.length > 0 && (
+          {supporters.length > 0 && (
             <aside className={styles.supporters} aria-labelledby="sponsor-supporters-title">
               <h2 id="sponsor-supporters-title" className={styles.supportersTitle}>
                 {text.supportersTitle}
               </h2>
               <ul className={styles.supportersList}>
-                {contributors.slice(0, MAX_VISIBLE_SUPPORTERS).map((contributor) => (
+                {supporters.map((contributor) => (
                   <li key={contributor.name} className={styles.supporterItem}>
                     {contributor.profileUrl ? (
                       <a

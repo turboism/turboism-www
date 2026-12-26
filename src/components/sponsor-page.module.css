@@ -164,8 +164,28 @@
 
 .platformItem:hover,
 .platformItem:focus-within {
-  filter: drop-shadow(0 3px 6px rgba(106, 90, 205, 0.16))
+  filter: drop-shadow(0 0 0.4px rgba(255, 224, 130, 0.85))
+    drop-shadow(0 0 0.4px rgba(255, 214, 100, 0.7)) drop-shadow(0 0 0.5px rgba(255, 205, 90, 0.6))
+    drop-shadow(0 0 1px rgba(255, 196, 64, 0.4)) drop-shadow(0 0 1.5px rgba(255, 184, 48, 0.22))
     drop-shadow(0 18px 28px rgba(48, 41, 75, 0.18));
+  animation: goldRimShimmer 1.8s ease-in-out infinite;
+}
+
+@keyframes goldRimShimmer {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 0.4px rgba(255, 224, 130, 0.85))
+      drop-shadow(0 0 0.4px rgba(255, 214, 100, 0.7)) drop-shadow(0 0 0.5px rgba(255, 205, 90, 0.6))
+      drop-shadow(0 0 1px rgba(255, 196, 64, 0.4)) drop-shadow(0 0 1.5px rgba(255, 184, 48, 0.22))
+      drop-shadow(0 18px 28px rgba(48, 41, 75, 0.18));
+  }
+  50% {
+    filter: drop-shadow(0 0 0.5px rgba(255, 240, 190, 0.95))
+      drop-shadow(0 0 0.5px rgba(255, 230, 150, 0.85))
+      drop-shadow(0 0 0.6px rgba(255, 220, 120, 0.8))
+      drop-shadow(0 0 1.5px rgba(255, 206, 84, 0.55)) drop-shadow(0 0 2.5px rgba(255, 190, 56, 0.3))
+      drop-shadow(0 18px 28px rgba(48, 41, 75, 0.18));
+  }
 }
 
 .card {
@@ -173,6 +193,9 @@
   --ry: 0deg;
   --mx: 50%;
   --my: 50%;
+  --main-pull-x: 0px;
+  --main-pull-y: 0px;
+  --main-pull-rot: 0deg;
   --stub-width: 88px;
   --notch-r: 7px;
   --art-image: url("/sponsor/ticket-art.webp");
@@ -185,52 +208,27 @@
   display: flex;
   align-items: stretch;
   min-height: 110px;
-  overflow: hidden;
   border-radius: 0;
   color: var(--tb-ink);
   text-decoration: none !important;
   box-sizing: border-box;
   transform-style: preserve-3d;
   transform: rotateX(var(--rx)) rotateY(var(--ry)) translateZ(0);
-  -webkit-mask-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='10' viewBox='0 0 6 10'%3E%3Cpolygon points='6,0 0,5 6,10' fill='%23000'/%3E%3C/svg%3E"),
-    linear-gradient(#000, #000),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='10' viewBox='0 0 6 10'%3E%3Cpolygon points='0,0 6,5 0,10' fill='%23000'/%3E%3C/svg%3E");
-  -webkit-mask-position:
-    left top,
-    center top,
-    right top;
-  -webkit-mask-size:
-    6px 10px,
-    calc(100% - 11px) 100%,
-    6px 10px;
-  -webkit-mask-repeat: repeat-y, no-repeat, repeat-y;
-  mask-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='10' viewBox='0 0 6 10'%3E%3Cpolygon points='6,0 0,5 6,10' fill='%23000'/%3E%3C/svg%3E"),
-    linear-gradient(#000, #000),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='10' viewBox='0 0 6 10'%3E%3Cpolygon points='0,0 6,5 0,10' fill='%23000'/%3E%3C/svg%3E");
-  mask-position:
-    left top,
-    center top,
-    right top;
-  mask-size:
-    6px 10px,
-    calc(100% - 11px) 100%,
-    6px 10px;
-  mask-repeat: repeat-y, no-repeat, repeat-y;
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 
-/* Inner ticket surface with semicircular cutouts aligned to the tear line */
+/* Ticket body surface with tear-line notches on the left and serrated right edge */
 .cardSurface {
   position: relative;
   display: flex;
   align-items: stretch;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   min-height: inherit;
+  margin-left: var(--stub-width);
   overflow: hidden;
-  background: linear-gradient(90deg, #fbf9f4 0%, #fbf9f4 54%, var(--edge-color) 100%);
+  background: linear-gradient(90deg, #fbf9f4 0%, #fbf9f4 46%, var(--edge-color) 100%);
   border-top: 1px solid rgba(106, 90, 205, 0.24);
   border-bottom: 1px solid rgba(106, 90, 205, 0.24);
   box-sizing: border-box;
@@ -239,30 +237,62 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     inset 0 -1px 0 rgba(106, 90, 205, 0.12);
   -webkit-mask-image:
+    linear-gradient(#000, #000),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='10' viewBox='0 0 6 10'%3E%3Cpolygon points='0,0 6,5 0,10' fill='%23000'/%3E%3C/svg%3E"),
     radial-gradient(
-      circle var(--notch-r) at var(--stub-width) 0,
+      circle var(--notch-r) at 0 0,
       transparent var(--notch-r),
       #000 calc(var(--notch-r) + 0.5px)
     ),
     radial-gradient(
-      circle var(--notch-r) at var(--stub-width) 100%,
+      circle var(--notch-r) at 0 100%,
       transparent var(--notch-r),
       #000 calc(var(--notch-r) + 0.5px)
     );
-  -webkit-mask-composite: source-in;
+  -webkit-mask-position:
+    left top,
+    right top,
+    left top,
+    left bottom;
+  -webkit-mask-size:
+    calc(100% - 5.5px) 100%,
+    6px 10px,
+    100% 100%,
+    100% 100%;
+  -webkit-mask-repeat: no-repeat, repeat-y, no-repeat, no-repeat;
+  -webkit-mask-composite: source-over, source-over, source-in, source-in;
   mask-image:
+    linear-gradient(#000, #000),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='10' viewBox='0 0 6 10'%3E%3Cpolygon points='0,0 6,5 0,10' fill='%23000'/%3E%3C/svg%3E"),
     radial-gradient(
-      circle var(--notch-r) at var(--stub-width) 0,
+      circle var(--notch-r) at 0 0,
       transparent var(--notch-r),
       #000 calc(var(--notch-r) + 0.5px)
     ),
     radial-gradient(
-      circle var(--notch-r) at var(--stub-width) 100%,
+      circle var(--notch-r) at 0 100%,
       transparent var(--notch-r),
       #000 calc(var(--notch-r) + 0.5px)
     );
-  mask-composite: intersect;
-  transition: border-color 0.22s ease;
+  mask-position:
+    left top,
+    right top,
+    left top,
+    left bottom;
+  mask-size:
+    calc(100% - 5.5px) 100%,
+    6px 10px,
+    100% 100%,
+    100% 100%;
+  mask-repeat: no-repeat, repeat-y, no-repeat, no-repeat;
+  mask-composite: add, add, intersect, intersect;
+  transform-origin: center center;
+  transform: translate3d(var(--main-pull-x), var(--main-pull-y), 0) rotate(var(--main-pull-rot));
+  will-change: transform;
+  transition:
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    transform 0.08s linear;
 }
 
 .card[data-platform="afdian"] {
@@ -293,8 +323,11 @@
 }
 
 .card:hover .cardSurface {
-  border-top-color: rgba(106, 90, 205, 0.54);
-  border-bottom-color: rgba(106, 90, 205, 0.54);
+  border-top-color: rgba(255, 212, 110, 0.62);
+  border-bottom-color: rgba(255, 212, 110, 0.62);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 224, 0.72),
+    inset 0 -1px 0 rgba(255, 224, 138, 0.42);
 }
 
 .card:active {
@@ -338,7 +371,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  width: 68%;
+  width: 80%;
   z-index: 0;
   pointer-events: none;
   background-image: var(--art-image);
@@ -476,15 +509,15 @@
     linear-gradient(
       118deg,
       transparent 28%,
-      rgba(255, 255, 255, 0.58) 46%,
-      rgba(238, 232, 170, 0.3) 51%,
+      rgba(255, 255, 255, 0.48) 46%,
+      rgba(220, 214, 248, 0.22) 52%,
       transparent 66%
     ),
     radial-gradient(
       260px circle at var(--mx) var(--my),
-      rgba(255, 255, 255, 0.64),
-      rgba(238, 232, 170, 0.22) 38%,
-      rgba(106, 90, 205, 0.14) 64%,
+      rgba(255, 255, 255, 0.52),
+      rgba(220, 214, 248, 0.16) 38%,
+      rgba(106, 90, 205, 0.1) 64%,
       transparent 82%
     );
   background-size:
@@ -506,7 +539,7 @@
 .cardDotGrid {
   position: absolute;
   top: 10px;
-  left: calc(var(--stub-width) + 12px);
+  left: 12px;
   width: 140px;
   height: 44px;
   z-index: 1;
@@ -535,8 +568,8 @@
 }
 
 .card:hover .cardInnerFrame {
-  border-top-color: rgba(106, 90, 205, 0.3);
-  border-bottom-color: rgba(106, 90, 205, 0.3);
+  border-top-color: rgba(106, 90, 205, 0.2);
+  border-bottom-color: rgba(106, 90, 205, 0.2);
 }
 
 /* Razor-thin graphic registration color bar along the bottom edge */
@@ -552,12 +585,12 @@
   background: linear-gradient(
     90deg,
     var(--tb-yellow) 0%,
-    var(--tb-yellow) 36%,
-    var(--edition-accent) 36%,
-    var(--edition-accent) 56%,
-    var(--tb-violet) 56%,
-    var(--tb-violet) 68%,
-    transparent 68%
+    var(--tb-yellow) 25%,
+    var(--edition-accent) 25%,
+    var(--edition-accent) 48%,
+    var(--tb-violet) 48%,
+    var(--tb-violet) 62%,
+    transparent 62%
   );
   transition: opacity 0.24s ease;
 }
@@ -566,72 +599,25 @@
   opacity: 1;
 }
 
-/* Frosted left ticket stub with minimal index and micro barcode */
-.ticketStub {
-  position: relative;
-  z-index: 3;
+/* Left ticket stub stage hosting the out-expanded Retina Canvas deformation mesh */
+.ticketStubStage {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
   width: var(--stub-width);
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 12px 8px 12px 14px;
-  box-sizing: border-box;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(241, 238, 249, 0.44) 100%);
+  pointer-events: none;
+  overflow: visible;
   transform: translateZ(10px);
 }
 
-.cardIndex {
-  font-family: var(--tb-display);
-  font-size: clamp(28px, 3vw, 34px);
-  font-weight: 700;
-  line-height: 0.9;
-  letter-spacing: -0.04em;
-  background: linear-gradient(150deg, var(--tb-ink) 8%, var(--tb-violet) 58%, #9c86d8 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  user-select: none;
-  transition:
-    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.24s ease;
-}
-
-.card:hover .cardIndex {
-  transform: scale(1.06);
-  filter: saturate(1.22);
-}
-
-.stubBarcode {
-  width: 40px;
-  height: 9px;
-  opacity: 0.52;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--tb-ink) 0px,
-    var(--tb-ink) 1.5px,
-    transparent 1.5px,
-    transparent 3px,
-    var(--tb-ink) 3px,
-    var(--tb-ink) 4px,
-    transparent 4px,
-    transparent 6.5px,
-    var(--tb-ink) 6.5px,
-    var(--tb-ink) 8.5px,
-    transparent 8.5px,
-    transparent 10px,
-    var(--tb-ink) 10px,
-    var(--tb-ink) 11px,
-    transparent 11px,
-    transparent 13px
-  );
-  transition: opacity 0.22s ease;
-}
-
-.card:hover .stubBarcode {
-  opacity: 0.85;
+.ticketStubCanvas {
+  position: absolute;
+  top: -32px;
+  left: -48px;
+  display: block;
+  pointer-events: none;
 }
 
 /* Punched micro-perforation seam spanning between the semicircular cutouts */
@@ -641,23 +627,12 @@
   width: 2px;
   flex-shrink: 0;
   margin: calc(var(--notch-r) + 3px) 0;
-  background:
-    repeating-linear-gradient(
-        180deg,
-        rgba(106, 90, 205, 0.38) 0px,
-        rgba(106, 90, 205, 0.38) 4px,
-        transparent 4px,
-        transparent 7px
-      )
-      left / 1px 100% no-repeat,
-    repeating-linear-gradient(
-        180deg,
-        rgba(255, 255, 255, 0.8) 0px,
-        rgba(255, 255, 255, 0.8) 4px,
-        transparent 4px,
-        transparent 7px
-      )
-      right / 1px 100% no-repeat;
+  background: radial-gradient(
+      circle 1px at 50% 50%,
+      rgba(106, 90, 205, 0.5) 0 1px,
+      transparent 1.5px
+    )
+    center calc((var(--notch-r) + 3px) * -1) / 2px 7px repeat-y;
   transition: opacity 0.22s ease;
 }
 
@@ -761,15 +736,6 @@
   transform: translateX(2px);
 }
 
-.cardHint {
-  padding-left: 19px;
-  font-size: 11.5px;
-  letter-spacing: 0.04em;
-  line-height: 1.4;
-  color: #635b78;
-  text-shadow: 0 1px 8px rgba(252, 251, 247, 0.96);
-}
-
 /* Rightmost column: plain-text supporter roster */
 .supporters {
   align-self: stretch;
@@ -784,9 +750,9 @@
 
 .supportersTitle {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 700;
   line-height: 1.5;
-  color: var(--tb-muted);
+  color: var(--tb-violet);
   margin: 0 0 10px;
 }
 
@@ -959,20 +925,6 @@
     inset: 4px 0;
   }
 
-  .ticketStub {
-    padding: 6px 4px 6px 10px;
-    gap: 3px;
-  }
-
-  .stubBarcode {
-    width: 30px;
-    height: 6px;
-  }
-
-  .cardIndex {
-    font-size: 24px;
-  }
-
   .ticketBody {
     padding: 10px 16px 10px 16px;
   }
@@ -989,11 +941,6 @@
 
   .cardTitle {
     font-size: 18px;
-  }
-
-  .cardHint {
-    padding-left: 17px;
-    font-size: 10.5px;
   }
 
   .more h2 {
@@ -1032,10 +979,6 @@
     --stub-width: 72px;
     --notch-r: 6px;
     min-height: 84px;
-  }
-
-  .cardIndex {
-    font-size: 24px;
   }
 
   .ticketBody {
@@ -1078,6 +1021,11 @@
     animation: none;
   }
 
+  .platformItem:hover,
+  .platformItem:focus-within {
+    animation: none;
+  }
+
   .body {
     animation: none;
   }
@@ -1085,6 +1033,7 @@
   .hero em,
   .starButton,
   .card,
+  .cardSurface,
   .cardArt,
   .cardArtFog,
   .cardFogVeil,
@@ -1092,7 +1041,6 @@
   .cardSparkle,
   .cardSheen,
   .cardInnerFrame,
-  .cardIndex,
   .cardIcon,
   .cardTitle {
     transition: none;
@@ -1101,8 +1049,8 @@
   .hero em:hover,
   .starButton:hover,
   .card:hover,
+  .cardSurface,
   .card:hover .cardArt,
-  .card:hover .cardIndex,
   .card:hover .cardIcon {
     transform: none;
   }
