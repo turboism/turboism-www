@@ -170,6 +170,11 @@ try {
 
           const copyBtn = integrityPanel.locator("[data-copy-sha256]");
           await copyBtn.click();
+          await integrityPanel
+            .locator(
+              '[data-copy-sha256][data-copy-state="copied"], [data-copy-sha256][data-copy-state="failed"]',
+            )
+            .waitFor({ timeout: 5000 });
           const copyState = await copyBtn.getAttribute("data-copy-state");
           assert.ok(
             copyState === "copied" || copyState === "failed",
