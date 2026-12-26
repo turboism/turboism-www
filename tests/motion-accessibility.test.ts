@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const bannerSource = readFileSync(
-  new URL("../src/components/announcement-banner.tsx", import.meta.url),
+  new URL("../src/brand/announcement-banner.tsx", import.meta.url),
   "utf8",
 );
 const violetHomeCss = readFileSync(new URL("../src/app/violet-home.css", import.meta.url), "utf8");
@@ -18,8 +18,11 @@ const sponsorCss = readFileSync(
 
 test('AnnouncementBanner renders a keyboard-operable pause toggle separated from role="status" with localized labels', () => {
   assert.match(bannerSource, /type="button"/);
-  assert.match(bannerSource, /aria-pressed=\{paused\}/);
+  assert.doesNotMatch(bannerSource, /aria-pressed/);
+  assert.match(bannerSource, /aria-label=\{toggleLabel\}/);
+  assert.match(bannerSource, /title=\{toggleLabel\}/);
   assert.match(bannerSource, /data-paused=\{paused\}/);
+  assert.match(bannerSource, /\.tb-announcement\[data-paused=true\] \.tb-announcement-toggle/);
   assert.match(bannerSource, /\.tb-announcement\[data-paused=true\] \.tb-announcement-track/);
   assert.match(bannerSource, /animation-play-state:paused/);
   assert.match(bannerSource, /\.tb-announcement-toggle:focus-visible\{outline:/);
@@ -38,12 +41,20 @@ test('AnnouncementBanner renders a keyboard-operable pause toggle separated from
   for (const locale of ["en", "zh", "ja", "ko"]) {
     assert.match(
       bannerSource,
-      new RegExp(`${locale}:\\s*\\{\\s*pause:\\s*'[^']+',\\s*resume:\\s*'[^']+'\\s*\\}`),
+      new RegExp(
+        `${locale}:\\s*\\{\\s*pause:\\s*["'][^"']+["'],\\s*resume:\\s*["'][^"']+["']\\s*\\}`,
+      ),
     );
   }
 
-  // Preserves reduced-motion handling.
+  // Preserves reduced-motion handling with multi-line wrapping and dynamic height sync.
   assert.match(bannerSource, /@media\(prefers-reduced-motion:reduce\)/);
+  assert.doesNotMatch(bannerSource, /overflow-x:\s*auto/);
+  assert.match(bannerSource, /white-space:normal;overflow-wrap:anywhere/);
+  assert.match(
+    bannerSource,
+    /body:has\(\.tb-announcement\)\{padding-top:var\(--tb-announcement-height,\$\{HEIGHT\}px\)\}/,
+  );
 });
 
 test("VioletHero renders immediately visible on SSR without infinite animations and respects prefers-reduced-motion", () => {
