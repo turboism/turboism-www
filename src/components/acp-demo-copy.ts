@@ -85,8 +85,6 @@ export type AcpCopy = {
   };
 };
 
-const sdks = ["5.0", "5.3", "Auto"];
-
 const quickBody = {
   en: [
     "Inspect the model and complete the head and body nine-point grids, facial features, physics for the chest, hair, eyelashes and clothing, and effects.",
@@ -341,7 +339,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       agent: "Agent",
       sdk: "Target SDK",
       manageAgents: "Manage agents…",
-      sdks,
+      sdks: ["5.0", "5.3", "Auto"],
     },
     status: {
       connected: "Connected (preview)",
@@ -356,7 +354,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       title: "Agent Settings",
       agent: "Agent",
       detect: "Detect",
-      detected: "Detected: C:\\Users\\Tan\\pi\\agent\\bin\\pi.cmd (version 1.10.0)",
+      detected: "Detected: C:\\Users\\<user>\\pi\\agent\\bin\\pi.cmd (version 1.10.0)",
       custom: "Custom agent command (advanced)",
       customHint: "An absolute executable path plus optional arguments.",
       install: "Install: https://pi.dev",
@@ -519,7 +517,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
           blocks: [{ kind: "text", text: "九组从 #6051CF 渐变到 #B3AAF6，越靠上越浅。" }],
         },
         {
-          title: "Session 10",
+          title: "会话 10",
           date: "2026-12-10 02:51",
           meta: "Pi · 02:52",
           prompt: "继续上一个会话。",
@@ -559,7 +557,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       agent: "智能体",
       sdk: "目标 SDK",
       manageAgents: "管理智能体…",
-      sdks,
+      sdks: ["5.0", "5.3", "自动"],
     },
     status: {
       connected: "已连接（界面示意）",
@@ -574,7 +572,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       title: "Agent 设置",
       agent: "智能体",
       detect: "检测",
-      detected: "已检测到：C:\\Users\\Tan\\pi\\agent\\bin\\pi.cmd（版本 1.10.0）",
+      detected: "已检测到：C:\\Users\\<user>\\pi\\agent\\bin\\pi.cmd（版本 1.10.0）",
       custom: "自定义 Agent 命令（高级）",
       customHint: "绝对可执行路径，可附加可选参数。",
       install: "安装：https://pi.dev",
@@ -584,7 +582,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       signOut: "退出登录",
       initial: "初始提示词",
       initialValue:
-        "You are an Agent assisting users with Live2D modeling. You can operate Live2D Cubism Editor through MCP.",
+        "你是一个协助用户进行 Live2D 建模的 Agent，可以通过 MCP 操作 Live2D Cubism Editor。",
       preview: "仅界面预览 — 未连接任何 Agent。",
       save: "保存设置",
       reconnect: "重新连接",
@@ -758,7 +756,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
           blocks: [{ kind: "text", text: "9グループを #6051CF から #B3AAF6 へ、上ほど淡く。" }],
         },
         {
-          title: "Session 10",
+          title: "セッション 10",
           date: "2026-12-10 02:51",
           meta: "Pi · 02:52",
           prompt: "前回のセッションを続けて。",
@@ -805,7 +803,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       agent: "エージェント",
       sdk: "ターゲット SDK",
       manageAgents: "エージェントを管理…",
-      sdks,
+      sdks: ["5.0", "5.3", "自動"],
     },
     status: {
       connected: "接続済み（プレビュー）",
@@ -820,7 +818,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       title: "エージェント設定",
       agent: "エージェント",
       detect: "検出",
-      detected: "検出済み: C:\\Users\\Tan\\pi\\agent\\bin\\pi.cmd（バージョン 1.10.0）",
+      detected: "検出済み: C:\\Users\\<user>\\pi\\agent\\bin\\pi.cmd（バージョン 1.10.0）",
       custom: "カスタムエージェントコマンド（上級者向け）",
       customHint: "絶対パスの実行ファイルと任意の引数。",
       install: "インストール: https://pi.dev",
@@ -830,7 +828,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       signOut: "サインアウト",
       initial: "初期プロンプト",
       initialValue:
-        "You are an Agent assisting users with Live2D modeling. You can operate Live2D Cubism Editor through MCP.",
+        "あなたはユーザーの Live2D モデリングを支援するエージェントです。MCP を通じて Live2D Cubism Editor を操作できます。",
       preview: "プレビューのみ — エージェントには接続していません。",
       save: "設定を保存",
       reconnect: "再接続",
@@ -1013,7 +1011,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
           ],
         },
         {
-          title: "Session 10",
+          title: "세션 10",
           date: "2026-12-10 02:51",
           meta: "Pi · 02:52",
           prompt: "이전 세션을 이어서 진행해 줘.",
@@ -1062,7 +1060,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       agent: "에이전트",
       sdk: "대상 SDK",
       manageAgents: "에이전트 관리…",
-      sdks,
+      sdks: ["5.0", "5.3", "자동"],
     },
     status: {
       connected: "연결됨 (미리보기)",
@@ -1077,7 +1075,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       title: "에이전트 설정",
       agent: "에이전트",
       detect: "감지",
-      detected: "감지됨: C:\\Users\\Tan\\pi\\agent\\bin\\pi.cmd (버전 1.10.0)",
+      detected: "감지됨: C:\\Users\\<user>\\pi\\agent\\bin\\pi.cmd (버전 1.10.0)",
       custom: "사용자 지정 에이전트 명령 (고급)",
       customHint: "절대 실행 경로와 선택적 인수.",
       install: "설치: https://pi.dev",
@@ -1087,7 +1085,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       signOut: "로그아웃",
       initial: "초기 프롬프트",
       initialValue:
-        "You are an Agent assisting users with Live2D modeling. You can operate Live2D Cubism Editor through MCP.",
+        "당신은 사용자의 Live2D 모델링을 돕는 에이전트입니다. MCP를 통해 Live2D Cubism Editor를 조작할 수 있습니다.",
       preview: "미리보기 전용 — 에이전트에 연결되지 않았습니다.",
       save: "설정 저장",
       reconnect: "다시 연결",

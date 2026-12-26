@@ -118,7 +118,7 @@ const AgentIcon = () => (
 export function AcpDemo({ lang, copy }: { lang: BrandLocale; copy: AcpCopy }) {
   const [session, setSession] = useState(0);
   const [draftSession, setDraftSession] = useState(false);
-  const [mode, setMode] = useState<"read" | "write">("write");
+  const [mode, setMode] = useState<"read" | "write">("read");
   const [approval, setApproval] = useState<"auto" | "ask">("auto");
   const [sdk, setSdk] = useState(0);
   const [menu, setMenu] = useState<MenuKey | null>(null);
@@ -805,7 +805,7 @@ export function AcpDemo({ lang, copy }: { lang: BrandLocale; copy: AcpCopy }) {
                     </div>
                     <label className="vh-acp-field vh-acp-field-prompt">
                       <span>{copy.settings.initial}</span>
-                      <textarea rows={3} defaultValue={copy.settings.initialValue} />
+                      <textarea key={lang} rows={3} defaultValue={copy.settings.initialValue} />
                     </label>
                   </div>
                   <div className="vh-acp-dialog-foot">
