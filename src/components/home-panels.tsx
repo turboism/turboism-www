@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import type { KeyboardEvent } from "react";
 import type { BrandLocale } from "@/brand/shell";
@@ -43,7 +43,7 @@ function onRotateControl(target: EventTarget | null) {
   return target instanceof Element && Boolean(target.closest(".vh-acp-rotate"));
 }
 
-function PerfPanel({ copy }: { copy: PanelsCopy["perf"] }) {
+const PerfPanel = memo(function PerfPanel({ copy }: { copy: PanelsCopy["perf"] }) {
   const columns = `repeat(${copy.rows.length}, minmax(0, 172px))`;
   return (
     <div className="vh-panel-frame">
@@ -136,9 +136,9 @@ function PerfPanel({ copy }: { copy: PanelsCopy["perf"] }) {
       </div>
     </div>
   );
-}
+});
 
-function FeaturesPanel({ copy }: { copy: PanelsCopy["features"] }) {
+const FeaturesPanel = memo(function FeaturesPanel({ copy }: { copy: PanelsCopy["features"] }) {
   return (
     <div className="vh-panel-frame">
       <div className="vh-panel-paper">
@@ -162,11 +162,21 @@ function FeaturesPanel({ copy }: { copy: PanelsCopy["features"] }) {
       </div>
     </div>
   );
-}
+});
 
-function DocPanel({ lang, copy }: { lang: BrandLocale; copy: PanelsCopy["sdk"] }) {
+const DocPanel = memo(function DocPanel({
+  lang,
+  copy,
+}: {
+  lang: BrandLocale;
+  copy: PanelsCopy["sdk"];
+}) {
   const [sample, setSample] = useState(copy.code.langs[0].key);
   const active = copy.code.langs.find((item) => item.key === sample) ?? copy.code.langs[0];
+  const highlightedLines = useMemo(
+    () => active.lines.map((line) => highlightCode(line, active.key)),
+    [active],
+  );
   return (
     <div className="vh-panel-frame">
       <div className="vh-panel-paper">
@@ -211,9 +221,9 @@ function DocPanel({ lang, copy }: { lang: BrandLocale; copy: PanelsCopy["sdk"] }
             role="region"
             aria-labelledby="vh-sdk-code-caption"
           >
-            {active.lines.map((line, lineIndex) => (
+            {highlightedLines.map((tokens, lineIndex) => (
               <span className="vh-code-line" key={lineIndex}>
-                {highlightCode(line, active.key).map((token, tokenIndex) =>
+                {tokens.map((token, tokenIndex) =>
                   token.kind === "plain" ? (
                     token.text
                   ) : (
@@ -222,7 +232,7 @@ function DocPanel({ lang, copy }: { lang: BrandLocale; copy: PanelsCopy["sdk"] }
                     </span>
                   ),
                 )}
-                {lineIndex < active.lines.length - 1 ? "\n" : null}
+                {lineIndex < highlightedLines.length - 1 ? "\n" : null}
               </span>
             ))}
           </pre>
@@ -230,7 +240,7 @@ function DocPanel({ lang, copy }: { lang: BrandLocale; copy: PanelsCopy["sdk"] }
       </div>
     </div>
   );
-}
+});
 
 export function HomePanels({
   lang,

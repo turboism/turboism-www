@@ -67,7 +67,7 @@ jobs:
             run_qq=true
           fi
 
-          if printf '%s\n' "$changed" | grep -Eq '^(src/data/releases\.ts$|src/lib/releases/|src/app/api/v1/releases/|src/app/download/|src/components/.*download|tests/downloads/|scripts/verify-download|scripts/verify-count-refresh\.mjs$|\.github/workflows/ci\.yml$)'; then
+          if printf '%s\n' "$changed" | grep -Eq '^(src/data/releases\.ts$|src/lib/releases/|src/app/api/v1/releases/|src/app/download/|src/components/.*download|tests/downloads/|scripts/download-playwright-helper\.mjs$|scripts/verify-download|scripts/verify-count-refresh\.mjs$|\.github/workflows/ci\.yml$)'; then
             run_download=true
           fi
 
@@ -152,6 +152,7 @@ jobs:
 
           if [ "$RUN_DOWNLOAD_CHECKS" = "true" ]; then
             node scripts/verify-downloads-offline.mjs
+            node scripts/verify-downloads-browser.mjs
             node scripts/verify-download-counts.mjs
             node scripts/verify-count-refresh.mjs
           fi

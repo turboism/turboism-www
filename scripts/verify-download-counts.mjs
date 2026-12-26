@@ -1,37 +1,22 @@
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
 import { validateDownloadCounts } from "../src/lib/releases/download-counts.mjs";
+import {
+  API_ORIGIN,
+  DEFAULT_ORIGIN,
+  launchDownloadBrowser,
+  switchDownloadLocale,
+  waitForDownloadPageReady,
+} from "./download-playwright-helper.mjs";
 import { ownerSessionCookies } from "./owner-session-cookie.mjs";
-import { existsSync } from "node:fs";
 
-let playwrightModule = process.env.PLAYWRIGHT_MODULE || "playwright";
-try {
-  createRequire(import.meta.url)(playwrightModule);
-} catch {
-  if (existsSync("/tmp/download-qa/node_modules/playwright")) {
-    playwrightModule = "/tmp/download-qa/node_modules/playwright";
-  } else if (existsSync("/opt/dev/projects/turboism.dev/chat/node_modules/playwright")) {
-    playwrightModule = "/opt/dev/projects/turboism.dev/chat/node_modules/playwright";
-  }
-}
-const { chromium } = createRequire(import.meta.url)(playwrightModule);
-const defaultChromium = ["/usr/bin/chromium", "/usr/bin/google-chrome"].find((p) => existsSync(p));
-const origin = process.env.SITE_ORIGIN || "http://127.0.0.1:3000",
-  api = "https://api.turboism.dev";
+const origin = process.env.SITE_ORIGIN || DEFAULT_ORIGIN,
+  api = API_ORIGIN;
 const live = process.env.COUNTS_LIVE_ONLY === "1",
   dir = "artifacts/counts",
   report = [];
 await mkdir(dir, { recursive: true });
-for (let i = 0; i < 45; i++) {
-  try {
-    const r = await fetch(origin + "/download", { signal: AbortSignal.timeout(25000) });
-    await r.body?.cancel();
-    if (r.ok) break;
-  } catch {}
-  if (i === 44) throw new Error("Download page did not start");
-  await new Promise((r) => setTimeout(r, 1000));
-}
+await waitForDownloadPageReady(origin);
 const versions = { stable: "1.2.3", beta: "1.3.0-beta.1", nightly: "1.3.0-0.nightly.9" };
 async function loadChannelVersions() {
   for (const channel of ["stable", "beta"]) {
@@ -61,10 +46,7 @@ function stats(version, total = 1234) {
     asOf: "2026-09-11T00:01:00.000Z",
   };
 }
-const browser = await chromium.launch({
-  headless: true,
-  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || defaultChromium,
-});
+const browser = await launchDownloadBrowser();
 const ownerCookies = ownerSessionCookies(origin);
 // Visitors must never see statistics regardless of configuration; owner checks need the secret.
 const ownerEnabled = ownerCookies.length > 0;
@@ -191,18 +173,8 @@ try {
         .evaluate((n) => n.previousElementSibling?.getAttribute("href")?.includes("/commit/")),
       true,
     );
-    const header = page.locator("header.tb-header");
     for (const lang of ["zh", "en", "ja"]) {
-      const desktop = header.locator(".tb-header-row > .tb-language .tb-locale"),
-        language = lang === "zh" ? "zh-CN" : lang;
-      if (await desktop.isVisible()) await desktop.locator(`button[lang="${language}"]`).click();
-      else {
-        await header.locator(".tb-menu > summary").click();
-        await header.locator(`.tb-menu-panel button[lang="${language}"]`).click();
-        await header.locator(".tb-menu > summary").click();
-      }
-      await page.waitForFunction((l) => document.documentElement.lang === l, language);
-      await page.evaluate(() => document.fonts.ready);
+      await switchDownloadLocale(page, lang);
       const control = page.locator("[data-download-count] summary");
       await control.click();
       await page.locator("[data-count-details]").waitFor({ state: "visible" });

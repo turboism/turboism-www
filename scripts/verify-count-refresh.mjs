@@ -1,23 +1,16 @@
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import {
+  API_ORIGIN,
+  DEFAULT_ORIGIN,
+  DOWNLOAD_VIEWPORT_WIDTHS,
+  launchDownloadBrowser,
+  waitForDownloadPageReady,
+} from "./download-playwright-helper.mjs";
 import { ownerSessionCookies } from "./owner-session-cookie.mjs";
 
-let playwrightModule = process.env.PLAYWRIGHT_MODULE || "playwright";
-try {
-  createRequire(import.meta.url)(playwrightModule);
-} catch {
-  if (existsSync("/tmp/download-qa/node_modules/playwright")) {
-    playwrightModule = "/tmp/download-qa/node_modules/playwright";
-  } else if (existsSync("/opt/dev/projects/turboism.dev/chat/node_modules/playwright")) {
-    playwrightModule = "/opt/dev/projects/turboism.dev/chat/node_modules/playwright";
-  }
-}
-const { chromium } = createRequire(import.meta.url)(playwrightModule);
-const defaultChromium = ["/usr/bin/chromium", "/usr/bin/google-chrome"].find((p) => existsSync(p));
-const origin = process.env.SITE_ORIGIN || "http://127.0.0.1:3000";
-const api = "https://api.turboism.dev";
+const origin = process.env.SITE_ORIGIN || DEFAULT_ORIGIN;
+const api = API_ORIGIN;
 const date = "2026-09-11T00:00:00Z";
 const stableResponse = await fetch(`${api}/v1/releases/stable.json`, {
   signal: AbortSignal.timeout(10000),
@@ -42,19 +35,8 @@ assert.equal(assets.length, 2, "Stable release must expose installer and portabl
 const dir = "artifacts/count-refresh",
   report = [];
 await mkdir(dir, { recursive: true });
-for (let i = 0; i < 45; i++) {
-  try {
-    const r = await fetch(origin + "/download", { signal: AbortSignal.timeout(25000) });
-    await r.body?.cancel();
-    if (r.ok) break;
-  } catch {}
-  if (i === 44) throw new Error("Download page did not start");
-  await new Promise((resolve) => setTimeout(resolve, 1000));
-}
-const browser = await chromium.launch({
-  headless: true,
-  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || defaultChromium,
-});
+await waitForDownloadPageReady(origin);
+const browser = await launchDownloadBrowser();
 const ownerCookies = ownerSessionCookies(origin);
 // Statistics are owner-only, so this script needs the sealing secret. Without it the
 // visitor-hidden guarantee is still asserted by verify-download-counts.mjs.
@@ -64,7 +46,7 @@ if (ownerCookies.length === 0) {
   process.exit(0);
 }
 try {
-  for (const width of [1440, 375]) {
+  for (const width of DOWNLOAD_VIEWPORT_WIDTHS) {
     const context = await browser.newContext({
       viewport: { width, height: 1000 },
       reducedMotion: "reduce",

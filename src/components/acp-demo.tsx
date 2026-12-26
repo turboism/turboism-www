@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import { Settings } from "lucide-react";
 import type { BrandLocale } from "@/brand/shell";
@@ -116,10 +116,10 @@ const AgentIcon = () => (
   </svg>
 );
 
-export function AcpDemo({ lang, copy }: { lang: BrandLocale; copy: AcpCopy }) {
+export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale; copy: AcpCopy }) {
   const [session, setSession] = useState(0);
   const [draftSession, setDraftSession] = useState(false);
-  const [mode, setMode] = useState<"read" | "write">("write");
+  const [mode, setMode] = useState<"read" | "write">("read");
   const [approval, setApproval] = useState<"auto" | "ask">("auto");
   const [sdk, setSdk] = useState(0);
   const [menu, setMenu] = useState<MenuKey | null>(null);
@@ -806,7 +806,7 @@ export function AcpDemo({ lang, copy }: { lang: BrandLocale; copy: AcpCopy }) {
                     </div>
                     <label className="vh-acp-field vh-acp-field-prompt">
                       <span>{copy.settings.initial}</span>
-                      <textarea rows={3} defaultValue={copy.settings.initialValue} />
+                      <textarea key={lang} rows={3} defaultValue={copy.settings.initialValue} />
                     </label>
                   </div>
                   <div className="vh-acp-dialog-foot">
@@ -840,4 +840,4 @@ export function AcpDemo({ lang, copy }: { lang: BrandLocale; copy: AcpCopy }) {
       </div>
     </div>
   );
-}
+});

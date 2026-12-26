@@ -13,6 +13,12 @@ const panelsSource = readFileSync(
 );
 
 test("ACP preview ships localized sessions and interface copy in every locale", () => {
+  const expectedSdks = {
+    en: ["5.0", "5.3", "Auto"],
+    zh: ["5.0", "5.3", "自动"],
+    ja: ["5.0", "5.3", "自動"],
+    ko: ["5.0", "5.3", "자동"],
+  } as const;
   for (const locale of ["en", "zh", "ja", "ko"] as const) {
     const copy = acpCopy[locale];
     assert.equal(copy.sessions.items.length, 10, `${locale} sessions`);
@@ -22,7 +28,13 @@ test("ACP preview ships localized sessions and interface copy in every locale", 
     assert.ok(copy.notice.length > 0);
     assert.equal(copy.quick.items.length, 4);
     assert.ok(copy.composer.manageAgents.length > 0);
-    assert.deepEqual(copy.composer.sdks, ["5.0", "5.3", "Auto"]);
+    assert.deepEqual(copy.composer.sdks, expectedSdks[locale], `${locale} sdks`);
+    const titles = new Set(copy.sessions.items.map((sessionCopy) => sessionCopy.title));
+    assert.equal(
+      titles.size,
+      copy.sessions.items.length,
+      `${locale} session titles must be unique`,
+    );
     for (const sessionCopy of copy.sessions.items) {
       assert.ok(sessionCopy.title.length > 0);
       assert.ok(sessionCopy.prompt.length > 0);
@@ -164,4 +176,33 @@ test("ACP preview caption and connection status clearly communicate preview boun
   assert.match(acpCopy.zh.status.connected, /示意|预览/);
   assert.match(acpCopy.ja.status.connected, /プレビュー/);
   assert.match(acpCopy.ko.status.connected, /미리보기/);
+});
+
+test("ACP preview defaults to read-only mode, localizes non-English copy, and avoids personal paths", () => {
+  assert.match(source, /useState<"read" \| "write">\("read"\)/);
+  assert.match(
+    source,
+    /<textarea\s+key=\{lang\}\s+rows=\{3\}\s+defaultValue=\{copy\.settings\.initialValue\}\s*\/>/,
+  );
+
+  const serialized = JSON.stringify(acpCopy);
+  assert.ok(!serialized.includes("C:\\\\Users\\\\Tan\\\\"), "must not ship personal Windows path");
+
+  for (const locale of ["zh", "ja", "ko"] as const) {
+    const copy = acpCopy[locale];
+    assert.ok(
+      copy.sessions.items.every((item) => item.title !== "Session 10"),
+      `${locale} must localize "Session 10"`,
+    );
+    assert.notEqual(
+      copy.settings.initialValue,
+      acpCopy.en.settings.initialValue,
+      `${locale} must localize settings.initialValue`,
+    );
+    assert.doesNotMatch(
+      copy.settings.initialValue,
+      /^You are an Agent assisting users/,
+      `${locale} settings.initialValue must not remain in English`,
+    );
+  }
 });
