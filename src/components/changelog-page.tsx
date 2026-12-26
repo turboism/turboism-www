@@ -1,7 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { m } from "motion/react";
 import { loadChangelogBatch } from "@/app/changelog/actions";
 import { useLocale } from "@/components/locale-provider";
@@ -93,6 +102,8 @@ export function ChangelogPageView({
 }) {
   const { setLang } = useLocale();
   const lang = locale;
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
   const featuresReady = useMotionFeaturesReady();
   const serverLocale = initialHistoryLocale ?? lang;
   const initialCacheKey = makeCacheKey(serverLocale, initialChannel);
@@ -289,6 +300,13 @@ export function ChangelogPageView({
   const effectiveStatus: ReleaseHistoryStatus =
     currentChannelState?.status ?? initialHistory.status;
 
+  function retry() {
+    setSwitchDirection(null);
+    startTransition(() => {
+      router.refresh();
+    });
+  }
+
   return (
     <div className={styles.site}>
       <SiteHeader lang={lang} setLang={setLang} />
@@ -354,7 +372,7 @@ export function ChangelogPageView({
               <p>{text.loadError}</p>
               <div className={styles.stateActions}>
                 <button type="button" onClick={() => setLoadError(null)}>
-                  {text.retry}
+                  {text.retryLoad}
                 </button>
                 <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
                   {text.githubReleases} ↗
@@ -366,6 +384,15 @@ export function ChangelogPageView({
               <h2>{text.unavailable}</h2>
               <p>{text.unavailableText}</p>
               <div className={styles.stateActions}>
+                <button
+                  type="button"
+                  onClick={retry}
+                  disabled={isPending}
+                  aria-busy={isPending}
+                  data-changelog-retry
+                >
+                  {isPending ? text.retrying : `${text.retry} ↻`}
+                </button>
                 <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
                   {text.githubReleases} ↗
                 </a>
@@ -525,7 +552,7 @@ export function ChangelogPageView({
                     {isLoadingMore
                       ? text.loadingMore
                       : loadError?.kind === "more"
-                        ? `${text.retry} (${remainingCount})`
+                        ? `${text.retryLoad} (${remainingCount})`
                         : `${text.loadMore} (${remainingCount})`}
                   </button>
                 </div>

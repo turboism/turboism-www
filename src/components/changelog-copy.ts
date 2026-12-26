@@ -27,13 +27,15 @@ const en = {
   loadingMore: "Loading more releases...",
   loadingChannel: "Loading releases...",
   loadError: "Could not load additional releases right now.",
-  retry: "Retry",
+  retryLoad: "Retry",
   empty: "No releases in this channel",
   emptyText:
     "No published releases matched this channel filter. Switch channels or browse all releases on GitHub.",
   unavailable: "Release history is temporarily unavailable",
   unavailableText:
     "Could not load published releases from GitHub right now. You can browse all releases directly on GitHub or visit the download page.",
+  retry: "Try again",
+  retrying: "Retrying…",
 };
 
 export type ChangelogCopy = typeof en;
@@ -63,13 +65,15 @@ export const changelogCopy: Record<Language, ChangelogCopy> = {
     loadingMore: "릴리스를 더 불러오는 중...",
     loadingChannel: "릴리스를 불러오는 중...",
     loadError: "추가 릴리스를 불러오지 못했습니다.",
-    retry: "다시 시도",
+    retryLoad: "다시 시도",
     empty: "이 채널의 릴리스가 없습니다",
     emptyText:
       "선택한 채널에 해당하는 게시된 릴리스가 없습니다. 다른 채널을 선택하거나 GitHub에서 전체 릴리스를 확인하세요.",
     unavailable: "릴리스 기록을 일시적으로 불러올 수 없습니다",
     unavailableText:
       "지금은 GitHub에서 게시된 릴리스 목록을 불러올 수 없습니다. GitHub 릴리스 페이지나 다운로드 페이지를 이용해 주세요.",
+    retry: "다시 시도",
+    retrying: "다시 불러오는 중…",
   },
   zh: {
     eyebrow: "发布历史",
@@ -94,12 +98,14 @@ export const changelogCopy: Record<Language, ChangelogCopy> = {
     loadingMore: "正在加载更多版本...",
     loadingChannel: "正在加载版本记录...",
     loadError: "暂时无法加载更多版本记录。",
-    retry: "重试",
+    retryLoad: "重试",
     empty: "当前通道暂无已发布版本",
     emptyText: "当前筛选条件下没有匹配的历史版本，请切换其他通道或前往 GitHub 查看全部发行版。",
     unavailable: "暂时无法加载更新日志",
     unavailableText:
       "暂时无法从 GitHub 获取已发布版本列表，请直接访问 GitHub Releases 或前往下载页。",
+    retry: "重试",
+    retrying: "正在重试…",
   },
   ja: {
     eyebrow: "リリース履歴",
@@ -125,12 +131,14 @@ export const changelogCopy: Record<Language, ChangelogCopy> = {
     loadingMore: "さらに読み込み中...",
     loadingChannel: "リリースを読み込み中...",
     loadError: "追加のリリースを読み込めませんでした。",
-    retry: "再試行",
+    retryLoad: "再試行",
     empty: "このチャンネルのリリースはありません",
     emptyText:
       "選択したチャンネルに一致する公開済みリリースはありません。別のチャンネルを選ぶか、GitHub で全履歴を確認してください。",
     unavailable: "リリース履歴を一時的に取得できません",
     unavailableText:
       "現在 GitHub から公開済みリリースを読み込めません。GitHub Releases またはダウンロードページをご利用ください。",
+    retry: "再試行",
+    retrying: "再読み込み中…",
   },
 };

@@ -86,6 +86,7 @@ test('route metadata titles do not duplicate the root "· Turboism" template suf
     "src/app/privacy/page.tsx",
     "src/app/terms/page.tsx",
     "src/app/changelog/page.tsx",
+    "src/app/not-found.tsx",
   ];
 
   for (const file of routePages) {
