@@ -49,7 +49,7 @@ export const sponsorCopy: Record<Language, SponsorCopy> = {
     githubStar: "通过 GitHub Star 支持",
     platforms: {
       afdian: { name: "爱发电", hint: "微信 · 支付宝" },
-      kofi: { name: "Ko-fi", hint: "PayPal · 国际银行卡" },
+      kofi: { name: "Ko-fi", hint: "PayPal" },
       unifans: { name: "引力圈", hint: "订阅 · 单次赞助" },
     },
     other: "不止一种支持方式",
