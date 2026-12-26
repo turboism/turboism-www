@@ -133,6 +133,56 @@ try {
             await page.locator("[data-compatibility-link]").getAttribute("href"),
             `/docs/${locale}/use/compatibility`,
           );
+
+          assert.equal(await page.locator("[data-safety-note]").count(), 1);
+          assert.equal(
+            await page.locator("[data-safety-link]").getAttribute("href"),
+            `/docs/${locale}/troubleshooting`,
+          );
+
+          const primaryCard = page.locator("article[data-asset-key]").first();
+          const expectedSha = await primaryCard.getAttribute("data-asset-sha256");
+          assert.match(expectedSha ?? "", /^[a-f0-9]{64}$/);
+          const primaryHref = await primaryCard
+            .locator("a[aria-label]")
+            .first()
+            .getAttribute("href");
+          const integrityPanel = primaryCard.locator("details[data-asset-integrity]");
+          await integrityPanel.locator("summary").click();
+          const shaNode = integrityPanel.locator("[data-sha256-value]");
+          await shaNode.waitFor({ state: "visible" });
+          assert.equal((await shaNode.textContent())?.trim(), expectedSha);
+
+          const checksumHref = await integrityPanel
+            .locator("[data-checksum-link]")
+            .getAttribute("href");
+          assert.match(checksumHref ?? "", /\.sha256$/);
+
+          if (primaryHref?.startsWith(`${api}/`)) {
+            const fallbackHref = await integrityPanel
+              .locator("[data-github-fallback-link]")
+              .getAttribute("href");
+            assert.match(
+              fallbackHref ?? "",
+              /^https:\/\/github\.com\/turboism\/Turboism\/releases\/download\//,
+            );
+          }
+
+          const copyBtn = integrityPanel.locator("[data-copy-sha256]");
+          await copyBtn.click();
+          const copyState = await copyBtn.getAttribute("data-copy-state");
+          assert.ok(
+            copyState === "copied" || copyState === "failed",
+            `Expected copy feedback state, got ${copyState}`,
+          );
+
+          assert.equal(
+            await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+            true,
+            `Expanded integrity panel must not cause horizontal overflow at ${width}px (${locale})`,
+          );
+
+          await integrityPanel.locator("summary").click();
         }
 
         await page.screenshot({ path: `${dir}/fixture-${locale}-${width}.png`, fullPage: true });

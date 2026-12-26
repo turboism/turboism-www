@@ -209,6 +209,7 @@ export function DownloadPageView({
     return ()=>{clearTimeout(timer);controller.abort();};
   },[sampleAsset,channel,probeKey]);
   const guide = channel === 'beta' ? `/docs/${lang}/beta/use/overview` : `/docs/${lang}/use/overview`;
+  const troubleshooting = channel === 'beta' ? `/docs/${lang}/beta/troubleshooting` : `/docs/${lang}/troubleshooting`;
   const archiveHeadingId = useId();
   const archiveBodyId = useId();
   const notesBodyId = useId();
@@ -309,6 +310,13 @@ export function DownloadPageView({
                 text={text}
               />
             )}
+
+            <div className={styles.safetyNote} data-safety-note>
+              <p>{text.safety}</p>
+              <a href={troubleshooting} data-safety-link>
+                {text.safetyHelp} →
+              </a>
+            </div>
           </div>
 
           <div className={styles.notesCol}>
@@ -547,11 +555,12 @@ function PortableDownloadSection({
             {formatArtifactSize(asset.size)}
           </span>
         </span>
+        <span className={styles.portableHint}>{text.portableHint}</span>
         <span id={descriptionId} className="sr-only">
           {`${text.download} ${asset.name}`}
         </span>
-        <span hidden aria-hidden="true">{asset.sha256} {text.portableHint}</span>
       </a>
+      <AssetIntegrity asset={asset} source={source} text={text} />
     </div>
   );
 }
@@ -611,7 +620,106 @@ function AssetCard({
         {showRecommended && <BorderBeam variant="primary" />}
         {text.download}
       </a>
-      <span hidden aria-hidden="true">{asset.sha256}</span>
+      <AssetIntegrity asset={asset} source={source} text={text} />
     </article>
+  );
+}
+
+function AssetIntegrity({
+  asset,
+  source,
+  text,
+}: {
+  asset: DownloadAsset;
+  source: SourceId;
+  text: DownloadCopy;
+}) {
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const githubSource = asset.sources.find((item) => item.id === 'github') ?? null;
+
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current !== null) {
+        clearTimeout(resetTimerRef.current);
+      }
+    };
+  }, []);
+
+  async function handleCopy() {
+    if (resetTimerRef.current !== null) {
+      clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
+    }
+    try {
+      if (
+        typeof navigator === 'undefined' ||
+        !navigator.clipboard ||
+        typeof navigator.clipboard.writeText !== 'function'
+      ) {
+        setCopyState('failed');
+        return;
+      }
+      await navigator.clipboard.writeText(asset.sha256);
+      setCopyState('copied');
+      resetTimerRef.current = setTimeout(() => {
+        setCopyState('idle');
+        resetTimerRef.current = null;
+      }, 2500);
+    } catch {
+      setCopyState('failed');
+    }
+  }
+
+  return (
+    <details className={styles.integrity} data-asset-integrity={asset.key}>
+      <summary className={styles.integritySummary}>
+        <span>{text.integrity}</span>
+      </summary>
+      <div className={styles.integrityBody}>
+        <div className={styles.integrityToolbar}>
+          <span className={styles.integrityLabel}>SHA-256</span>
+          <button
+            type="button"
+            className={styles.copyButton}
+            data-copy-sha256
+            data-copy-state={copyState}
+            onClick={handleCopy}
+          >
+            {copyState === 'copied' ? text.copied : text.copy}
+          </button>
+        </div>
+        {copyState === 'failed' && (
+          <p className={styles.copyFeedback} data-copy-feedback role="status" aria-live="polite">
+            {text.copyFailed}
+          </p>
+        )}
+        <code className={styles.hashCode} data-sha256-value>
+          {asset.sha256}
+        </code>
+        <div className={styles.integrityLinks}>
+          <a
+            className={styles.integrityLink}
+            href={asset.checksum.url}
+            data-checksum-link
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {text.checksum} ↗
+          </a>
+          {source === 'official' && githubSource && (
+            <a
+              className={styles.integrityLink}
+              href={githubSource.url}
+              data-github-fallback-link
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {text.githubFallback} ↗
+            </a>
+          )}
+        </div>
+      </div>
+    </details>
   );
 }
