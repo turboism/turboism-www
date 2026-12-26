@@ -1,4 +1,10 @@
 import { loadUpdateDocument } from "../src/lib/releases/client.mjs";
+const CANONICAL_ORIGIN = "https://turboism.dev";
+const CANONICAL_HOME_NAV_TARGETS = [
+  { label: "/docs", hrefs: ["/docs/en", "/docs"] },
+  { label: "/sdk/index.html", hrefs: ["/sdk/index.html"] },
+  { label: "/plugins", hrefs: ["/plugins"] },
+];
 const SITE_ORIGIN = requireOrigin("SITE_ORIGIN");
 const TIMEOUT_MS = 20_000;
 const RETRY_ATTEMPTS = 18;
@@ -29,12 +35,14 @@ async function verifyPublicSite() {
   requireIncludes(home.text, "Turboism", "home page");
   requireIncludes(home.text, "/download", "home page download link");
   rejectIncludes(home.text, "Full site coming soon", "retired placeholder");
-  for (const href of ["/docs", "/sdk/index.html", "/plugins"]) {
-    if (
-      !home.text.includes(`href="${href}"`) &&
-      !home.text.includes(`href="https://turboism.dev${href}"`)
-    ) {
-      throw new Error(`Missing canonical home navigation link ${href}`);
+  for (const target of CANONICAL_HOME_NAV_TARGETS) {
+    const found = target.hrefs.some(
+      (href) =>
+        home.text.includes(`href="${href}"`) ||
+        home.text.includes(`href="${CANONICAL_ORIGIN}${href}"`),
+    );
+    if (!found) {
+      throw new Error(`Missing canonical home navigation link ${target.label}`);
     }
   }
 

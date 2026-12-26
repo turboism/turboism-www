@@ -96,9 +96,15 @@ try {
           ),
         ["Discord", "QQ", "GitHub"],
       );
+      const githubTitlePattern = {
+        en: /^GitHub(?: \([\d,]+ stars?\))?$/,
+        zh: /^GitHub(?: 仓库|（[\d,]+ 个星标）)$/,
+        ja: /^GitHub(?: リポジトリ|（[\d,]+ スター）)$/,
+        ko: /^GitHub(?: 저장소| \([\d,]+ 스타\))$/,
+      }[locale];
       assert.match(
         (await page.locator(".tb-socials [data-tb-github]").getAttribute("title")) || "",
-        /^GitHub(?: \([\d,]+ stars\))?$/,
+        githubTitlePattern,
       );
       assert.equal(await page.locator(".tb-socials [data-qq-trigger]").count(), 1);
       await page.screenshot({ path: `artifacts/violet/${locale}-${width}.png`, fullPage: true });

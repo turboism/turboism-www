@@ -20,6 +20,8 @@ for (const root of roots) {
     "typography.css",
     "fonts.ts",
     "navigation.json",
+    "navigation.mjs",
+    "navigation.d.mts",
     "shell.tsx",
     "menu.mjs",
     "menu.d.mts",

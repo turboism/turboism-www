@@ -3,6 +3,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import { Settings } from "lucide-react";
 import type { BrandLocale } from "@/brand/shell";
+import { docsPath } from "@/data/home-copy";
 import type { AcpCopy } from "./acp-demo-copy";
 
 type MenuKey = "approval" | "quick" | "agent" | "sdk";
@@ -726,7 +727,7 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
                           {copy.status.reconnect}
                         </button>
                       )}
-                      <a href="https://turboism.dev/docs">{copy.status.guide}</a>
+                      <a href={docsPath(lang)}>{copy.status.guide}</a>
                     </span>
                   </div>
                 </div>
