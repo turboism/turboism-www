@@ -30,6 +30,8 @@ const en = {
   unavailable: "Release history is temporarily unavailable",
   unavailableText:
     "Could not load published releases from GitHub right now. You can browse all releases directly on GitHub or visit the download page.",
+  retry: "Try again",
+  retrying: "Retrying…",
 };
 
 export type ChangelogCopy = typeof en;
@@ -62,6 +64,8 @@ export const changelogCopy: Record<Language, ChangelogCopy> = {
     unavailable: "릴리스 기록을 일시적으로 불러올 수 없습니다",
     unavailableText:
       "지금은 GitHub에서 게시된 릴리스 목록을 불러올 수 없습니다. GitHub 릴리스 페이지나 다운로드 페이지를 이용해 주세요.",
+    retry: "다시 시도",
+    retrying: "다시 불러오는 중…",
   },
   zh: {
     eyebrow: "发布历史",
@@ -88,6 +92,8 @@ export const changelogCopy: Record<Language, ChangelogCopy> = {
     unavailable: "暂时无法加载更新日志",
     unavailableText:
       "暂时无法从 GitHub 获取已发布版本列表，请直接访问 GitHub Releases 或前往下载页。",
+    retry: "重试",
+    retrying: "正在重试…",
   },
   ja: {
     eyebrow: "リリース履歴",
@@ -116,5 +122,7 @@ export const changelogCopy: Record<Language, ChangelogCopy> = {
     unavailable: "リリース履歴を一時的に取得できません",
     unavailableText:
       "現在 GitHub から公開済みリリースを読み込めません。GitHub Releases またはダウンロードページをご利用ください。",
+    retry: "再試行",
+    retrying: "再読み込み中…",
   },
 };

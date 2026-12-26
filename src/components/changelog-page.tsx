@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { m } from "motion/react";
 import { useLocale } from "@/components/locale-provider";
 import { useMotionFeaturesReady } from "@/components/motion/features-ready";
@@ -45,6 +46,8 @@ export function ChangelogPageView({
 }) {
   void initialHistoryLocale;
   const { lang, setLang } = useLocale();
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
   const featuresReady = useMotionFeaturesReady();
   const [filter, setFilter] = useState<ChangelogFilter>(initialChannel);
   const [visibleCount, setVisibleCount] = useState<number>(CHANGELOG_PAGE_SIZE);
@@ -105,6 +108,13 @@ export function ChangelogPageView({
     setVisibleCount((count) => count + CHANGELOG_PAGE_SIZE);
   }
 
+  function retry() {
+    setSwitchDirection(null);
+    startTransition(() => {
+      router.refresh();
+    });
+  }
+
   return (
     <div className={styles.site}>
       <SiteHeader lang={lang} setLang={setLang} />
@@ -160,6 +170,15 @@ export function ChangelogPageView({
               <h2>{text.unavailable}</h2>
               <p>{text.unavailableText}</p>
               <div className={styles.stateActions}>
+                <button
+                  type="button"
+                  onClick={retry}
+                  disabled={isPending}
+                  aria-busy={isPending}
+                  data-changelog-retry
+                >
+                  {isPending ? text.retrying : `${text.retry} ↻`}
+                </button>
                 <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
                   {text.githubReleases} ↗
                 </a>
