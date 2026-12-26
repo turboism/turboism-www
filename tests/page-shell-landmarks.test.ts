@@ -68,9 +68,10 @@ test("/features renders a screen-reader-only localized h1 without a visible page
   const h1Index = features.indexOf("<h1");
   assert.ok(mainStart !== -1 && h1Index > mainStart, "<h1> must appear inside <main>");
 
+  const featuresCopy = readFileSync("src/components/features-copy.ts", "utf8");
   for (const locale of ["en", "zh", "ja", "ko"]) {
     assert.match(
-      features,
+      featuresCopy,
       new RegExp(`${locale}:\\s*\\{\\s*title:`),
       `FeaturesPage copy must define a title for ${locale}`,
     );
@@ -85,6 +86,7 @@ test('route metadata titles do not duplicate the root "· Turboism" template suf
     "src/app/privacy/page.tsx",
     "src/app/terms/page.tsx",
     "src/app/changelog/page.tsx",
+    "src/app/not-found.tsx",
   ];
 
   for (const file of routePages) {

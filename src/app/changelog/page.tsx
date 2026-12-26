@@ -6,15 +6,13 @@ import {
 import { getSharedReleaseHistory } from "@/lib/releases/cached-history";
 import { selectReleaseNotes } from "@/lib/releases/release-details.mjs";
 import { resolveRequestLocale } from "@/lib/request-locale";
-import {
-  ChangelogPageView,
-  type ChangelogFilter,
-  type PreRenderedReleaseNotes,
-} from "@/components/changelog-page";
+import { CHANGELOG_PAGE_SIZE, changelogCopy } from "@/components/changelog-copy";
+import { ChangelogPageView, type PreRenderedReleaseNotes } from "@/components/changelog-page";
 import changelogStyles from "@/components/changelog-page.module.css";
 import { ReleaseNotes } from "@/components/release-notes";
 import { LayoutMotionProvider } from "@/components/motion/layout-motion-provider";
 import { buildPageMetadata } from "@/lib/seo";
+import { parseChannelFilter, sliceChangelogHistory } from "./batch";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Changelog",
@@ -22,13 +20,6 @@ export const metadata: Metadata = buildPageMetadata({
     "Live release history and localized release notes for Turboism Stable, Beta, and Nightly builds.",
   path: "/changelog",
 });
-
-function parseChannelFilter(value?: string): ChangelogFilter {
-  if (value === "stable" || value === "beta" || value === "nightly") {
-    return value;
-  }
-  return "all";
-}
 
 export default async function ChangelogPage({
   searchParams,
@@ -41,7 +32,12 @@ export default async function ChangelogPage({
     getSharedReleaseHistory(),
   ]);
   const initialChannel = parseChannelFilter(requested);
-  const localizedHistory = compactReleaseHistoryForLocale(history, locale);
+  const initialBatch = sliceChangelogHistory(history, {
+    channel: initialChannel,
+    offset: 0,
+    limit: CHANGELOG_PAGE_SIZE,
+  });
+  const localizedHistory = compactReleaseHistoryForLocale(initialBatch.slicedHistory, locale);
   const renderedNotesByTag: Record<string, PreRenderedReleaseNotes> = {};
   if (localizedHistory.status === "ready") {
     for (const entry of localizedHistory.releases) {
@@ -65,10 +61,13 @@ export default async function ChangelogPage({
   return (
     <LayoutMotionProvider>
       <ChangelogPageView
+        locale={locale}
+        copy={changelogCopy[locale]}
         initialHistory={strippedHistory}
         renderedNotesByTag={renderedNotesByTag}
         initialChannel={initialChannel}
         initialHistoryLocale={locale}
+        initialTotalCount={initialBatch.totalCount}
       />
     </LayoutMotionProvider>
   );

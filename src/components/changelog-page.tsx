@@ -1,8 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { m } from "motion/react";
+import { loadChangelogBatch } from "@/app/changelog/actions";
 import { useLocale } from "@/components/locale-provider";
 import { useMotionFeaturesReady } from "@/components/motion/features-ready";
 import { ChannelTransition, Reveal } from "@/components/motion/reveal";
@@ -16,12 +26,18 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { toHtmlLang, type Language } from "@/lib/i18n";
 import { formatArtifactSize, type ReleaseChannel } from "@/lib/releases/client.mjs";
-import { GITHUB_RELEASES_PAGE_URL, type ReleaseHistoryResult } from "@/lib/releases/history.mjs";
+import {
+  GITHUB_RELEASES_PAGE_URL,
+  type HistoricalRelease,
+  type ReleaseHistoryResult,
+  type ReleaseHistoryStatus,
+} from "@/lib/releases/history.mjs";
 import {
   selectReleaseCompatibility,
   type ReleaseNotesMeta,
 } from "@/lib/releases/release-details.mjs";
-import { CHANGELOG_PAGE_SIZE, changelogCopy } from "./changelog-copy";
+import { CHANGELOG_PAGE_SIZE } from "./changelog-constants";
+import type { ChangelogCopy } from "./changelog-copy";
 import styles from "./changelog-page.module.css";
 
 export type ChangelogFilter = "all" | ReleaseChannel;
@@ -32,26 +48,96 @@ export { CHANGELOG_PAGE_SIZE };
 
 const FILTERS: readonly ChangelogFilter[] = ["all", "stable", "beta", "nightly"];
 
+interface CachedChannelState {
+  status: ReleaseHistoryStatus;
+  entries: HistoricalRelease[];
+  renderedNotesByTag: Record<string, PreRenderedReleaseNotes>;
+  totalCount: number;
+  hasMore: boolean;
+}
+
+interface LoadErrorState {
+  kind: "channel" | "more";
+  channel: ChangelogFilter;
+  locale: Language;
+}
+
+function makeCacheKey(locale: Language, channel: ChangelogFilter): string {
+  return `${locale}:${channel}`;
+}
+
+function buildInitialChannelState(
+  history: ReleaseHistoryResult,
+  notesByTag: Record<string, PreRenderedReleaseNotes>,
+  totalCount?: number,
+): CachedChannelState {
+  const entries = history.status === "ready" ? history.releases : [];
+  const resolvedTotalCount =
+    history.status === "ready" ? Math.max(entries.length, totalCount ?? entries.length) : 0;
+  return {
+    status: history.status,
+    entries,
+    renderedNotesByTag: notesByTag,
+    totalCount: resolvedTotalCount,
+    hasMore: entries.length < resolvedTotalCount,
+  };
+}
+
 export function ChangelogPageView({
+  locale,
+  copy,
   initialHistory,
   renderedNotesByTag = {},
   initialChannel = "all",
   initialHistoryLocale,
+  initialTotalCount,
 }: {
+  locale: Language;
+  copy: ChangelogCopy;
   initialHistory: ReleaseHistoryResult;
   renderedNotesByTag?: Record<string, PreRenderedReleaseNotes>;
   initialChannel?: ChangelogFilter;
   initialHistoryLocale?: Language;
+  initialTotalCount?: number;
 }) {
-  void initialHistoryLocale;
-  const { lang, setLang } = useLocale();
+  const { setLang } = useLocale();
+  const lang = locale;
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
   const featuresReady = useMotionFeaturesReady();
+  const serverLocale = initialHistoryLocale ?? lang;
+  const initialCacheKey = makeCacheKey(serverLocale, initialChannel);
+  const initialChannelState = useMemo(
+    () => buildInitialChannelState(initialHistory, renderedNotesByTag, initialTotalCount),
+    [initialHistory, renderedNotesByTag, initialTotalCount],
+  );
+
   const [filter, setFilter] = useState<ChangelogFilter>(initialChannel);
   const [visibleCount, setVisibleCount] = useState<number>(CHANGELOG_PAGE_SIZE);
   const [switchDirection, setSwitchDirection] = useState<"forward" | "backward" | null>(null);
+  const [channelCache, setChannelCache] = useState<Record<string, CachedChannelState>>(() => ({
+    [initialCacheKey]: initialChannelState,
+  }));
+  const [syncedServer, setSyncedServer] = useState({
+    key: initialCacheKey,
+    history: initialHistory,
+  });
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState<LoadErrorState | null>(null);
+
+  if (syncedServer.key !== initialCacheKey || syncedServer.history !== initialHistory) {
+    setSyncedServer({ key: initialCacheKey, history: initialHistory });
+    setChannelCache({ [initialCacheKey]: initialChannelState });
+    setVisibleCount(CHANGELOG_PAGE_SIZE);
+    setIsLoadingMore(false);
+    setLoadError(null);
+  }
+
   const pendingFocusIndexRef = useRef<number | null>(null);
   const entryHeadingRefs = useRef<Map<number, HTMLHeadingElement>>(new Map());
-  const text = changelogCopy[lang];
+  const requestIdRef = useRef(0);
+
+  const text = copy;
   const dateFormatter = useMemo(
     () =>
       new Intl.DateTimeFormat(toHtmlLang(lang), {
@@ -61,20 +147,117 @@ export function ChangelogPageView({
     [lang],
   );
 
-  const filteredReleases = useMemo(
-    () =>
-      filter === "all"
-        ? initialHistory.releases
-        : initialHistory.releases.filter((item) => item.channel === filter),
-    [initialHistory.releases, filter],
+  const activeCacheKey = makeCacheKey(serverLocale, filter);
+  const currentChannelState =
+    channelCache[activeCacheKey] ??
+    (activeCacheKey === initialCacheKey ? initialChannelState : null);
+  const isLoadingChannel = !currentChannelState && loadError?.kind !== "channel";
+
+  useEffect(() => {
+    if (currentChannelState || loadError?.kind === "channel") {
+      return;
+    }
+    let cancelled = false;
+    const requestId = ++requestIdRef.current;
+    void loadChangelogBatch({
+      channel: filter,
+      offset: 0,
+      limit: CHANGELOG_PAGE_SIZE,
+      locale: serverLocale,
+    })
+      .then((result) => {
+        if (cancelled || requestId !== requestIdRef.current) return;
+        if (result.status !== "ready") {
+          setLoadError({ kind: "channel", channel: filter, locale: serverLocale });
+          return;
+        }
+        const key = makeCacheKey(serverLocale, filter);
+        setChannelCache((prev) => ({
+          ...prev,
+          [key]: {
+            status: result.status,
+            entries: result.entries,
+            renderedNotesByTag: result.renderedNotesByTag,
+            totalCount: result.totalCount,
+            hasMore: result.hasMore,
+          },
+        }));
+      })
+      .catch(() => {
+        if (cancelled || requestId !== requestIdRef.current) return;
+        setLoadError({ kind: "channel", channel: filter, locale: serverLocale });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentChannelState, filter, loadError?.kind, serverLocale]);
+
+  const fetchNextBatch = useCallback(
+    async (channel: ChangelogFilter, locale: Language, offset: number, nextTarget: number) => {
+      const requestId = ++requestIdRef.current;
+      setIsLoadingMore(true);
+      setLoadError(null);
+      try {
+        const result = await loadChangelogBatch({
+          channel,
+          offset,
+          limit: CHANGELOG_PAGE_SIZE,
+          locale,
+        });
+        if (requestId !== requestIdRef.current) return;
+        if (result.status !== "ready") {
+          pendingFocusIndexRef.current = null;
+          setLoadError({ kind: "more", channel, locale });
+          return;
+        }
+        const key = makeCacheKey(locale, channel);
+        setChannelCache((prev) => {
+          const existing = prev[key] ?? {
+            status: "ready" as const,
+            entries: [],
+            renderedNotesByTag: {},
+            totalCount: result.totalCount,
+            hasMore: result.hasMore,
+          };
+          const seenTags = new Set(existing.entries.map((item) => item.tag));
+          const appended = result.entries.filter((item) => !seenTags.has(item.tag));
+          return {
+            ...prev,
+            [key]: {
+              status: "ready",
+              entries: [...existing.entries, ...appended],
+              renderedNotesByTag: {
+                ...existing.renderedNotesByTag,
+                ...result.renderedNotesByTag,
+              },
+              totalCount: result.totalCount,
+              hasMore: result.hasMore,
+            },
+          };
+        });
+        setVisibleCount(nextTarget);
+      } catch {
+        if (requestId !== requestIdRef.current) return;
+        pendingFocusIndexRef.current = null;
+        setLoadError({ kind: "more", channel, locale });
+      } finally {
+        if (requestId === requestIdRef.current) {
+          setIsLoadingMore(false);
+        }
+      }
+    },
+    [],
   );
 
   const visibleReleases = useMemo(
-    () => filteredReleases.slice(0, visibleCount),
-    [filteredReleases, visibleCount],
+    () => (currentChannelState ? currentChannelState.entries.slice(0, visibleCount) : []),
+    [currentChannelState, visibleCount],
   );
 
-  const remainingCount = Math.max(0, filteredReleases.length - visibleReleases.length);
+  const currentRenderedNotesByTag = currentChannelState?.renderedNotesByTag ?? renderedNotesByTag;
+  const remainingCount = currentChannelState
+    ? Math.max(0, currentChannelState.totalCount - visibleReleases.length)
+    : 0;
 
   useEffect(() => {
     const targetIndex = pendingFocusIndexRef.current;
@@ -89,11 +272,14 @@ export function ChangelogPageView({
     const currentIndex = FILTERS.indexOf(filter);
     const nextIndex = FILTERS.indexOf(next);
     pendingFocusIndexRef.current = null;
+    requestIdRef.current += 1;
     setSwitchDirection(
       nextIndex === currentIndex ? null : nextIndex > currentIndex ? "forward" : "backward",
     );
     setFilter(next);
     setVisibleCount(CHANGELOG_PAGE_SIZE);
+    setIsLoadingMore(false);
+    setLoadError(null);
     if (typeof window !== "undefined") {
       const target = next === "all" ? "/changelog" : `/changelog?channel=${next}`;
       window.history.replaceState(null, "", target);
@@ -101,8 +287,24 @@ export function ChangelogPageView({
   }
 
   function loadMore() {
+    if (isLoadingMore || isLoadingChannel || !currentChannelState || remainingCount <= 0) return;
     pendingFocusIndexRef.current = visibleReleases.length;
-    setVisibleCount((count) => count + CHANGELOG_PAGE_SIZE);
+    const nextTarget = visibleReleases.length + CHANGELOG_PAGE_SIZE;
+    if (currentChannelState.entries.length >= nextTarget || !currentChannelState.hasMore) {
+      setVisibleCount(nextTarget);
+      return;
+    }
+    void fetchNextBatch(filter, serverLocale, currentChannelState.entries.length, nextTarget);
+  }
+
+  const effectiveStatus: ReleaseHistoryStatus =
+    currentChannelState?.status ?? initialHistory.status;
+
+  function retry() {
+    setSwitchDirection(null);
+    startTransition(() => {
+      router.refresh();
+    });
   }
 
   return (
@@ -152,14 +354,45 @@ export function ChangelogPageView({
         </div>
 
         <ChannelTransition
-          transitionKey={`${initialHistory.status}-${filter}`}
+          transitionKey={`${effectiveStatus}-${filter}`}
           direction={switchDirection}
         >
-          {initialHistory.status === "unavailable" ? (
+          {isLoadingChannel && !currentChannelState ? (
+            <section
+              className={styles.state}
+              data-changelog-status="loading"
+              aria-live="polite"
+              aria-busy="true"
+            >
+              <p>{text.loadingChannel}</p>
+            </section>
+          ) : !currentChannelState && loadError?.kind === "channel" ? (
+            <section className={styles.state} data-changelog-status="error" role="alert">
+              <h2>{text.unavailable}</h2>
+              <p>{text.loadError}</p>
+              <div className={styles.stateActions}>
+                <button type="button" onClick={() => setLoadError(null)}>
+                  {text.retryLoad}
+                </button>
+                <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
+                  {text.githubReleases} ↗
+                </a>
+              </div>
+            </section>
+          ) : effectiveStatus === "unavailable" ? (
             <section className={styles.state} data-changelog-status="unavailable">
               <h2>{text.unavailable}</h2>
               <p>{text.unavailableText}</p>
               <div className={styles.stateActions}>
+                <button
+                  type="button"
+                  onClick={retry}
+                  disabled={isPending}
+                  aria-busy={isPending}
+                  data-changelog-retry
+                >
+                  {isPending ? text.retrying : `${text.retry} ↻`}
+                </button>
                 <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
                   {text.githubReleases} ↗
                 </a>
@@ -184,7 +417,7 @@ export function ChangelogPageView({
           ) : (
             <div className={styles.timeline} data-changelog-status="ready">
               {visibleReleases.map((entry, index) => {
-                const preRenderedNotes = renderedNotesByTag[entry.tag] ?? null;
+                const preRenderedNotes = currentRenderedNotesByTag[entry.tag] ?? null;
                 const compatibility = selectReleaseCompatibility(entry, lang);
 
                 return (
@@ -303,13 +536,24 @@ export function ChangelogPageView({
               })}
               {remainingCount > 0 && (
                 <div className={styles.pagination}>
+                  {loadError?.kind === "more" && (
+                    <p className={styles.loadError} role="alert">
+                      {text.loadError}
+                    </p>
+                  )}
                   <button
                     type="button"
                     className={styles.loadMoreButton}
                     data-changelog-load-more
+                    disabled={isLoadingMore}
+                    aria-busy={isLoadingMore || undefined}
                     onClick={loadMore}
                   >
-                    {text.loadMore} ({remainingCount})
+                    {isLoadingMore
+                      ? text.loadingMore
+                      : loadError?.kind === "more"
+                        ? `${text.retryLoad} (${remainingCount})`
+                        : `${text.loadMore} (${remainingCount})`}
                   </button>
                 </div>
               )}

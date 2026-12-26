@@ -11,6 +11,13 @@ import {
   selectReleaseNotesForLoadedLocale,
 } from "../src/lib/releases/release-details.mjs";
 import { CHANGELOG_PAGE_SIZE, changelogCopy } from "../src/components/changelog-copy";
+import {
+  clampChangelogLimit,
+  clampChangelogOffset,
+  parseChannelFilter,
+  renderChangelogBatch,
+  sliceChangelogHistory,
+} from "../src/app/changelog/batch";
 
 function build100ReleaseFixture() {
   const rev = "c".repeat(40);
@@ -199,4 +206,159 @@ test("switching locale on compacted changelog history holds loaded notes instead
     language: "en",
     fallback: true,
   });
+});
+
+test("100-release benchmark: server pre-renders and serializes at most 15 entries per batch", () => {
+  const rawFixture = build100ReleaseFixture();
+  const parsed = parseGitHubReleasesHistory(rawFixture);
+  const history = {
+    status: "ready" as const,
+    releases: parsed,
+    fetchedAt: "2026-10-01T12:00:00Z",
+  };
+
+  // Initial 'all' batch must invoke ReleaseNotes at most CHANGELOG_PAGE_SIZE (15) times
+  let allRenderCalls = 0;
+  const firstAllBatch = renderChangelogBatch(history, {
+    channel: "all",
+    offset: 0,
+    limit: CHANGELOG_PAGE_SIZE,
+    locale: "zh",
+    renderReleaseNotes: ({ text, language }) => {
+      allRenderCalls += 1;
+      return `${language}:${text.slice(0, 24)}`;
+    },
+  });
+
+  assert.equal(firstAllBatch.status, "ready");
+  assert.equal(firstAllBatch.entries.length, CHANGELOG_PAGE_SIZE);
+  assert.equal(Object.keys(firstAllBatch.renderedNotesByTag).length, CHANGELOG_PAGE_SIZE);
+  assert.equal(allRenderCalls, CHANGELOG_PAGE_SIZE);
+  assert.equal(firstAllBatch.totalCount, 100);
+  assert.equal(firstAllBatch.hasMore, true);
+
+  for (const entry of firstAllBatch.entries) {
+    assert.equal(entry.notes, "");
+    assert.equal("notesByLanguage" in entry, false);
+    const noteSlot = firstAllBatch.renderedNotesByTag[entry.tag];
+    assert.ok(noteSlot);
+    assert.equal(noteSlot.language, "zh");
+    assert.equal(noteSlot.fallback, false);
+    assert.equal(noteSlot.hasNotes, true);
+    assert.ok(noteSlot.content);
+  }
+
+  // Initial channel-filtered ('beta') batch only renders 15 matching beta entries
+  const expectedBetaCount = parsed.filter((item) => item.channel === "beta").length;
+  let betaRenderCalls = 0;
+  const firstBetaBatch = renderChangelogBatch(history, {
+    channel: "beta",
+    offset: 0,
+    limit: CHANGELOG_PAGE_SIZE,
+    locale: "ja",
+    renderReleaseNotes: ({ text, language }) => {
+      betaRenderCalls += 1;
+      return `${language}:${text.slice(0, 24)}`;
+    },
+  });
+
+  assert.equal(firstBetaBatch.status, "ready");
+  assert.equal(firstBetaBatch.entries.length, CHANGELOG_PAGE_SIZE);
+  assert.equal(betaRenderCalls, CHANGELOG_PAGE_SIZE);
+  assert.equal(firstBetaBatch.totalCount, expectedBetaCount);
+  assert.equal(firstBetaBatch.hasMore, expectedBetaCount > CHANGELOG_PAGE_SIZE);
+  assert.ok(firstBetaBatch.entries.every((entry) => entry.channel === "beta"));
+
+  // Sequential pagination across all 100 releases covers every entry without duplicates
+  const collectedTags: string[] = [];
+  let offset = 0;
+  let hasMore = true;
+  let batchCount = 0;
+  while (hasMore) {
+    const batch = renderChangelogBatch(history, {
+      channel: "all",
+      offset,
+      limit: CHANGELOG_PAGE_SIZE,
+      locale: "en",
+      renderReleaseNotes: ({ text }) => text.slice(0, 16),
+    });
+    assert.ok(batch.entries.length <= CHANGELOG_PAGE_SIZE);
+    collectedTags.push(...batch.entries.map((entry) => entry.tag));
+    offset += batch.entries.length;
+    hasMore = batch.hasMore;
+    batchCount += 1;
+  }
+  assert.equal(batchCount, Math.ceil(100 / CHANGELOG_PAGE_SIZE));
+  assert.equal(collectedTags.length, 100);
+  assert.equal(new Set(collectedTags).size, 100);
+  assert.deepEqual(
+    collectedTags,
+    parsed.map((entry) => entry.tag),
+  );
+});
+
+test("changelog batch helpers validate channel, offset, limit, and unavailable history", () => {
+  assert.equal(parseChannelFilter("stable"), "stable");
+  assert.equal(parseChannelFilter("beta"), "beta");
+  assert.equal(parseChannelFilter("nightly"), "nightly");
+  assert.equal(parseChannelFilter("all"), "all");
+  assert.equal(parseChannelFilter("invalid"), "all");
+  assert.equal(parseChannelFilter(undefined), "all");
+
+  assert.equal(clampChangelogOffset(-10), 0);
+  assert.equal(clampChangelogOffset(Number.NaN), 0);
+  assert.equal(clampChangelogOffset(15.9), 15);
+  assert.equal(clampChangelogOffset("30"), 30);
+
+  assert.equal(clampChangelogLimit(undefined), CHANGELOG_PAGE_SIZE);
+  assert.equal(clampChangelogLimit(999), CHANGELOG_PAGE_SIZE);
+  assert.equal(clampChangelogLimit(0), 1);
+  assert.equal(clampChangelogLimit(-5), 1);
+  assert.equal(clampChangelogLimit(Number.POSITIVE_INFINITY), CHANGELOG_PAGE_SIZE);
+  assert.equal(clampChangelogLimit(7), 7);
+
+  const unavailable = { status: "unavailable" as const, releases: [], fetchedAt: "" };
+  let renders = 0;
+  const unavailableBatch = renderChangelogBatch(unavailable, {
+    channel: "all",
+    offset: 0,
+    limit: CHANGELOG_PAGE_SIZE,
+    locale: "en",
+    renderReleaseNotes: () => {
+      renders += 1;
+      return "should-not-render";
+    },
+  });
+  assert.equal(unavailableBatch.status, "unavailable");
+  assert.equal(unavailableBatch.entries.length, 0);
+  assert.equal(unavailableBatch.totalCount, 0);
+  assert.equal(unavailableBatch.hasMore, false);
+  assert.equal(renders, 0);
+
+  const parsed = parseGitHubReleasesHistory(build100ReleaseFixture());
+  const ready = { status: "ready" as const, releases: parsed, fetchedAt: "2026-10-01T12:00:00Z" };
+  const clamped = sliceChangelogHistory(ready, { channel: "unknown", offset: 200, limit: 999 });
+  assert.equal(clamped.slicedHistory.releases.length, 0);
+  assert.equal(clamped.totalCount, 100);
+  assert.equal(clamped.hasMore, false);
+});
+
+test("changelog route slices initial batch before rendering and Server Action reuses shared cache", () => {
+  const changelogRoute = readFileSync(
+    new URL("../src/app/changelog/page.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(changelogRoute, /sliceChangelogHistory\(/);
+  assert.match(changelogRoute, /limit:\s*CHANGELOG_PAGE_SIZE/);
+  assert.match(changelogRoute, /initialTotalCount=\{initialBatch\.totalCount\}/);
+
+  const actionsSource = readFileSync(
+    new URL("../src/app/changelog/actions.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(actionsSource, /^["']use server["'];/m);
+  assert.match(actionsSource, /from ["']@\/lib\/releases\/cached-history["']/);
+  assert.match(actionsSource, /getSharedReleaseHistory\(\)/);
+  assert.doesNotMatch(actionsSource, /\bloadReleaseHistory\b/);
+  assert.match(actionsSource, /renderChangelogBatch\(/);
 });

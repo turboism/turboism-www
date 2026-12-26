@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { aboutCopy } from "@/components/about-copy";
 import { AboutPage } from "@/components/about-page";
 import { MotionProvider } from "@/components/motion/motion-provider";
+import { resolveRequestLocale } from "@/lib/request-locale";
 import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -9,10 +11,11 @@ export const metadata: Metadata = buildPageMetadata({
   path: "/about",
 });
 
-export default function Page() {
+export default async function Page() {
+  const lang = await resolveRequestLocale();
   return (
     <MotionProvider>
-      <AboutPage />
+      <AboutPage lang={lang} copy={aboutCopy[lang]} />
     </MotionProvider>
   );
 }
