@@ -6,7 +6,7 @@ import {
 import { getSharedReleaseHistory } from "@/lib/releases/cached-history";
 import { selectReleaseNotes } from "@/lib/releases/release-details.mjs";
 import { resolveRequestLocale } from "@/lib/request-locale";
-import { CHANGELOG_PAGE_SIZE } from "@/components/changelog-copy";
+import { CHANGELOG_PAGE_SIZE, changelogCopy } from "@/components/changelog-copy";
 import { ChangelogPageView, type PreRenderedReleaseNotes } from "@/components/changelog-page";
 import changelogStyles from "@/components/changelog-page.module.css";
 import { ReleaseNotes } from "@/components/release-notes";
@@ -61,6 +61,8 @@ export default async function ChangelogPage({
   return (
     <LayoutMotionProvider>
       <ChangelogPageView
+        locale={locale}
+        copy={changelogCopy[locale]}
         initialHistory={strippedHistory}
         renderedNotesByTag={renderedNotesByTag}
         initialChannel={initialChannel}

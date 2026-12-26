@@ -1,9 +1,6 @@
-"use client";
-
 import Link from "next/link";
 import { Fragment } from "react";
-import { useLocale } from "@/components/locale-provider";
-import { toHtmlLang } from "@/lib/i18n";
+import { toHtmlLang, type Language } from "@/lib/i18n";
 import { legalCopy, type LegalDocument, type LegalSegment } from "./legal-copy";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
@@ -11,14 +8,13 @@ import styles from "./about-page.module.css";
 
 type LegalKind = "privacy" | "terms";
 
-export function LegalPage({ kind }: { kind: LegalKind }) {
-  const { lang, setLang } = useLocale();
+export function LegalPage({ kind, lang }: { kind: LegalKind; lang: Language }) {
   const text = legalCopy[lang];
   const doc = text[kind];
 
   return (
     <div className={styles.site}>
-      <SiteHeader lang={lang} setLang={setLang} />
+      <SiteHeader lang={lang} />
       <main id="main-content" tabIndex={-1} className={styles.main} lang={toHtmlLang(lang)}>
         <LegalArticle doc={doc} titleId={`${kind}-title`} />
         <div className={styles.actions}>

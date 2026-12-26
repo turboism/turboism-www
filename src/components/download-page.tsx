@@ -19,11 +19,12 @@ import {
 } from '@/components/motion/tokens';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
-import { toHtmlLang } from '@/lib/i18n';
+import { toHtmlLang, type Language } from '@/lib/i18n';
 import { API_ORIGIN, formatArtifactSize, type ReleaseChannel, type SourceId, type DownloadAsset, type UpdateDocument } from '@/lib/releases/client.mjs';
 import { filterPreviousReleases, GITHUB_RELEASES_PAGE_URL, type ReleaseHistoryResult } from '@/lib/releases/history.mjs';
 import { chooseDownloadRoute, isDownloadRouteInFlight, mirrorCandidates, readCachedDownloadRoute } from '@/lib/releases/automatic-source.mjs';
-import { downloadCopy, unavailableMessage, type DownloadCopy } from './download-copy';
+import type { DownloadCopy } from './download-copy';
+import { unavailableMessage } from './download-copy-utils';
 import styles from './download-page.module.css';
 import { DownloadCount } from './download-counts';
 import { useDownloadCounts } from './use-download-counts';
@@ -35,6 +36,8 @@ const DOWNLOAD_CARD_MAX_TILT_DEG = 3;
 const EMPTY_HISTORY: ReleaseHistoryResult = { status: 'unavailable', releases: [], fetchedAt: '' };
 
 export function DownloadPageView({
+  locale,
+  copy,
   initial,
   releaseNotes = null,
   releaseNotesMeta = null,
@@ -42,6 +45,8 @@ export function DownloadPageView({
   initialCumulative,
   showDownloadCounts = false,
 }: {
+  locale: Language;
+  copy: DownloadCopy;
   initial: UpdateDocument;
   releaseNotes?: ReactNode;
   releaseNotesMeta?: ReleaseNotesMeta | null;
@@ -49,7 +54,8 @@ export function DownloadPageView({
   initialCumulative?: number | null;
   showDownloadCounts?: boolean;
 }) {
-  const { lang, setLang } = useLocale();
+  const { setLang } = useLocale();
+  const lang = locale;
   const router = useRouter();
   const featuresReady = useMotionFeaturesReady();
   const [isPending, startTransition] = useTransition();
@@ -66,7 +72,7 @@ export function DownloadPageView({
   const notesRef = useRef<HTMLElement>(null);
   const notesContentRef = useRef<HTMLDivElement>(null);
   const [routeResult, setRouteResult] = useState<{key:string;route:'official'|'edge';status:'ready'|'skipped'}|null>(null);
-  const text = downloadCopy[lang];
+  const text = copy;
 
   useEffect(() => {
     if (!showDownloadCounts) return;
@@ -320,14 +326,14 @@ export function DownloadPageView({
                 {release.notesCompareUrl && (
                   <div className={styles.notesLinks}>
                     <a data-notes-compare href={release.notesCompareUrl} target="_blank" rel="noopener noreferrer">
-                      {lang==='zh'?'完整变更':lang==='ja'?'すべての変更':lang==='ko'?'전체 변경 사항':'Full changes'} ↗
+                      {text.fullChanges} ↗
                     </a>
                   </div>
                 )}
               </div>
               <div id={notesBodyId} ref={notesContentRef} className={styles.notesBody}>
                 {releaseNotesMeta?.fallback && lang !== 'en' && (
-                  <p data-notes-fallback>{lang==='zh'?'此版本暂无中文说明，显示英文原文':lang==='ko'?'이 버전의 한국어 변경 사항이 아직 없어 영어 원문을 표시합니다.':'このバージョンの日本語訳は未提供のため、英語の原文を表示しています'}</p>
+                  <p data-notes-fallback>{text.notesFallbackNotice}</p>
                 )}
                 {releaseNotesMeta?.hasNotes && releaseNotes ? (
                   releaseNotes
