@@ -140,16 +140,23 @@ try {
       [0, 22],
       [1, 23],
     ]) {
+      const container =
+        position === 0
+          ? page.locator("article[data-asset-key]").first()
+          : page.locator("[data-portable-section]").first();
       const primary =
         position === 0
-          ? page.locator("article a[aria-label]").first()
-          : page.locator("[data-portable-section] a[data-auto-source]").first();
+          ? container.locator("a[aria-label]").first()
+          : container.locator("a[data-auto-source]").first();
       assert.equal(
         await primary.getAttribute("href"),
         assets[position].url,
         "Original official download remains primary",
       );
-      await Promise.all([page.waitForEvent("download"), primary.click()]);
+      await primary.click();
+      await container
+        .locator('[data-download-verify-state="mismatch"]')
+        .waitFor({ timeout: 10000 });
       await waitTotal(expected);
     }
     assert.ok(reads > readsBefore);

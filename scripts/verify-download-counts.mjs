@@ -141,7 +141,17 @@ try {
         false,
         "No arrow glyph in the main button",
       );
-      assert.equal(await card.locator("a").count(), 1, "Only the main download link remains");
+      const integrityLinks = card.locator("details[data-asset-integrity] a");
+      const integrityLinkCount = await integrityLinks.count();
+      assert.ok(
+        integrityLinkCount === 1 || integrityLinkCount === 2,
+        "Integrity disclosure contains only checksum and optional GitHub fallback links",
+      );
+      assert.equal(
+        await card.locator("a").count(),
+        1 + integrityLinkCount,
+        "Only the main download link and integrity disclosure links remain",
+      );
       assert.equal(
         await card.locator('[aria-live="polite"]').count(),
         0,

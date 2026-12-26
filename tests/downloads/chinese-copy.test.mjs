@@ -82,3 +82,30 @@ test("download page localizes eyebrows and build labels across all four language
   assert.match(page, /\{text\.build\}\s+\{release\.buildNumber\}/);
   assert.doesNotMatch(page, /<span>Build \{release\.buildNumber\}<\/span>/);
 });
+
+test("download page exposes SHA-256 integrity panel, checksum/fallback links, and localized SmartScreen help", () => {
+  for (const lang of ["en", "zh", "ja", "ko"]) {
+    assert.ok(downloadCopy[lang].safetyHelp.includes("SmartScreen"));
+    assert.ok(downloadCopy[lang].integrity.includes("SHA-256"));
+    assert.ok(downloadCopy[lang].checksum.length > 0);
+    assert.ok(downloadCopy[lang].githubFallback.includes("GitHub"));
+    assert.ok(downloadCopy[lang].githubBypass.includes("GitHub"));
+    assert.ok(downloadCopy[lang].verifyMismatch.includes("SHA-256"));
+    assert.ok(downloadCopy[lang].verifyPassed.includes("SHA-256"));
+    assert.ok(downloadCopy[lang].verifyLocalFile.length > 0);
+  }
+
+  const page = readFileSync(
+    new URL("../../src/components/download-page.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(page, /<span hidden aria-hidden="true">\{asset\.sha256\}/);
+  assert.match(page, /data-asset-integrity/);
+  assert.match(page, /data-checksum-link/);
+  assert.match(page, /data-github-fallback-link/);
+  assert.match(page, /data-digest-bypass-link/);
+  assert.match(page, /data-verify-file-input/);
+  assert.match(page, /data-safety-link/);
+  assert.match(page, /<PortableDownloadSection\s+key=\{portableAsset\.key\}/);
+  assert.match(page, /resolveVerifiedDownloadUrl\(/);
+});
