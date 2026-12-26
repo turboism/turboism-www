@@ -98,7 +98,6 @@ test("homepage panel tabs ship ACP, performance and features copy in every local
     for (const doc of [copy.sdk]) {
       assert.equal(doc.rows.length, 4);
       assert.match(doc.subtitle, /Python/);
-      assert.ok(doc.href.startsWith("https://"));
       assert.deepEqual(
         doc.code.langs.map((sample) => sample.key),
         ["java", "python"],
@@ -108,6 +107,10 @@ test("homepage panel tabs ship ACP, performance and features copy in every local
       for (const row of doc.rows) assert.ok(row.title.length > 0 && row.detail.length > 0);
     }
   }
+  assert.match(panelsSource, /href=\{docsPath\(lang\)\}/);
+  assert.doesNotMatch(panelsSource, /https:\/\/turboism\.dev\/docs/);
+  assert.match(source, /href=\{docsPath\(lang\)\}/);
+  assert.doesNotMatch(source, /https:\/\/turboism\.dev\/docs/);
   assert.match(panelsSource, /role="tablist"/);
   assert.match(panelsSource, /role="tabpanel"/);
   assert.match(panelsSource, /useState<PanelsTabKey>\(["']acp["']\)/);

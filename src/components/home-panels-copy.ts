@@ -28,7 +28,6 @@ type DocCopy = {
   title: string;
   subtitle: string;
   more: string;
-  href: string;
   rows: { title: string; detail: string }[];
   code: { label: string; langs: DocSample[] };
 };
@@ -51,7 +50,6 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
       title: "Plugin SDK",
       subtitle: "One plugin SDK for Python and Java",
       more: "Read the docs",
-      href: "https://turboism.dev/docs",
       rows: [
         { title: "Python and Java", detail: "Scripts or plugins, both on the same API" },
         { title: "Plugin template", detail: "Scaffold a project and package it in one command" },
@@ -188,7 +186,6 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
       title: "插件 SDK",
       subtitle: "Python 与 Java 共用一套插件 SDK",
       more: "阅读文档",
-      href: "https://turboism.dev/docs",
       rows: [
         { title: "Python 与 Java", detail: "脚本与插件两种写法，共用同一套 API" },
         { title: "插件模板", detail: "从模板创建工程，一条命令完成打包" },
@@ -280,7 +277,6 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
       title: "プラグイン SDK",
       subtitle: "Python と Java に対応したプラグイン SDK",
       more: "ドキュメントを読む",
-      href: "https://turboism.dev/docs",
       rows: [
         { title: "Python と Java", detail: "スクリプトとプラグイン、どちらも同じ API" },
         {
@@ -408,7 +404,6 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
       title: "플러그인 SDK",
       subtitle: "Python과 Java를 지원하는 플러그인 SDK",
       more: "문서 읽기",
-      href: "https://turboism.dev/docs",
       rows: [
         { title: "Python과 Java", detail: "스크립트와 플러그인, 같은 API로 작성" },
         { title: "플러그인 템플릿", detail: "템플릿으로 시작하고 한 번의 명령으로 패키징" },

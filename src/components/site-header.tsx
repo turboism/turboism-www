@@ -23,7 +23,9 @@ export function SiteHeader({
                 ? "sponsor"
                 : pathname === "/download"
                   ? "download"
-                  : undefined
+                  : pathname === "/changelog"
+                    ? "changelog"
+                    : undefined
       }
       locale={lang}
       languageControl={<BrandLanguage locale={lang} onChange={setLang} />}

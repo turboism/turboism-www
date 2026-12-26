@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import type { KeyboardEvent } from "react";
 import type { BrandLocale } from "@/brand/shell";
+import { docsPath } from "@/data/home-copy";
 import { AcpDemo } from "./acp-demo";
 import { highlightCode } from "./code-highlight";
 import { optimizedShare, PERF_AXIS_MAX, PERF_AXIS_TICKS } from "./perf-chart";
@@ -163,7 +164,7 @@ function FeaturesPanel({ copy }: { copy: PanelsCopy["features"] }) {
   );
 }
 
-function DocPanel({ copy }: { copy: PanelsCopy["sdk"] }) {
+function DocPanel({ lang, copy }: { lang: BrandLocale; copy: PanelsCopy["sdk"] }) {
   const [sample, setSample] = useState(copy.code.langs[0].key);
   const active = copy.code.langs.find((item) => item.key === sample) ?? copy.code.langs[0];
   return (
@@ -171,7 +172,7 @@ function DocPanel({ copy }: { copy: PanelsCopy["sdk"] }) {
       <div className="vh-panel-paper">
         <header className="vh-panel-head">
           <h3>{copy.title}</h3>
-          <a className="vh-panel-link" href={copy.href}>
+          <a className="vh-panel-link" href={docsPath(lang)}>
             {copy.more}
             <span aria-hidden="true"> →</span>
           </a>
@@ -381,7 +382,7 @@ export function HomePanels({
         aria-labelledby="vh-tab-sdk"
         hidden={tab !== "sdk"}
       >
-        <DocPanel copy={copy.sdk} />
+        <DocPanel lang={lang} copy={copy.sdk} />
       </div>
       <p className="vh-acp-caption">
         <span className="vh-acp-caption-mark" aria-hidden="true" />
