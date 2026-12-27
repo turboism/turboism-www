@@ -91,10 +91,13 @@ export async function verifyBlobSha256(file, expectedSha256, cryptoImpl = global
 function concatChunks(chunks, totalLength) {
   const merged = new Uint8Array(totalLength);
   let offset = 0;
-  for (const chunk of chunks) {
+  for (let i = 0; i < chunks.length; i++) {
+    const chunk = chunks[i];
     merged.set(chunk, offset);
     offset += chunk.byteLength;
+    chunks[i] = undefined;
   }
+  chunks.length = 0;
   return merged;
 }
 
@@ -167,6 +170,10 @@ export async function fetchAndVerifyAsset({
     let bytes;
     if (response.body && typeof response.body.getReader === "function") {
       const reader = response.body.getReader();
+      let preallocated =
+        Number.isSafeInteger(totalBytes) && totalBytes > 0 && totalBytes <= maxBytes
+          ? new Uint8Array(totalBytes)
+          : null;
       const chunks = [];
       let receivedBytes = 0;
       try {
@@ -174,19 +181,42 @@ export async function fetchAndVerifyAsset({
           const { done, value } = await reader.read();
           if (done) break;
           if (value && value.byteLength > 0) {
+            const offset = receivedBytes;
             receivedBytes += value.byteLength;
             if (receivedBytes > maxBytes) {
+              preallocated = null;
+              chunks.length = 0;
               await reader.cancel();
               return { status: "network_error", message: "Asset exceeds verification size limit" };
             }
-            chunks.push(value);
+            if (preallocated) {
+              if (receivedBytes <= preallocated.byteLength) {
+                preallocated.set(value, offset);
+              } else {
+                if (offset > 0) {
+                  chunks.push(preallocated.subarray(0, offset));
+                }
+                preallocated = null;
+                chunks.push(value);
+              }
+            } else {
+              chunks.push(value);
+            }
             onProgress?.({ receivedBytes, totalBytes });
           }
         }
       } finally {
         reader.releaseLock();
       }
-      bytes = concatChunks(chunks, receivedBytes);
+      if (preallocated) {
+        bytes =
+          receivedBytes === preallocated.byteLength
+            ? preallocated
+            : preallocated.subarray(0, receivedBytes);
+        preallocated = null;
+      } else {
+        bytes = concatChunks(chunks, receivedBytes);
+      }
     } else {
       const buffer = await response.arrayBuffer();
       bytes = new Uint8Array(buffer);
