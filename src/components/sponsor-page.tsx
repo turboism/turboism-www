@@ -96,14 +96,13 @@ function SponsorTicketCard({
 }: SponsorTicketCardProps) {
   const cardRef = useRef<HTMLAnchorElement>(null);
   const pointerXNormRef = useRef(DEFAULT_POINTER_NORM);
+  const lastPullRef = useRef({ x: '', y: '', rot: '' });
   const [isHovered, setIsHovered] = useState(false);
 
   const handlePointerMove = (event: PointerEvent<HTMLAnchorElement>) => {
-    const element = event.currentTarget;
-    applyTiltVariables(element, event);
-    const rect = element.getBoundingClientRect();
-    if (rect.width > 0) {
-      pointerXNormRef.current = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    const sample = applyTiltVariables(event.currentTarget, event);
+    if (sample) {
+      pointerXNormRef.current = Math.min(1, Math.max(0, sample.ratioX));
     }
   };
 
@@ -116,9 +115,25 @@ function SponsorTicketCard({
   const handlePullChange = useCallback((pullX: number, pullY: number, pullRot: number) => {
     const card = cardRef.current;
     if (!card) return;
-    card.style.setProperty('--main-pull-x', `${pullX.toFixed(2)}px`);
-    card.style.setProperty('--main-pull-y', `${pullY.toFixed(2)}px`);
-    card.style.setProperty('--main-pull-rot', `${pullRot.toFixed(2)}deg`);
+    const nextX = `${pullX.toFixed(2)}px`;
+    const nextY = `${pullY.toFixed(2)}px`;
+    const nextRot = `${pullRot.toFixed(2)}deg`;
+    const prev = lastPullRef.current;
+    if (prev.x === nextX && prev.y === nextY && prev.rot === nextRot) {
+      return;
+    }
+    if (prev.x !== nextX) {
+      card.style.setProperty('--main-pull-x', nextX);
+      prev.x = nextX;
+    }
+    if (prev.y !== nextY) {
+      card.style.setProperty('--main-pull-y', nextY);
+      prev.y = nextY;
+    }
+    if (prev.rot !== nextRot) {
+      card.style.setProperty('--main-pull-rot', nextRot);
+      prev.rot = nextRot;
+    }
   }, []);
 
   return (

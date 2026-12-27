@@ -2,16 +2,21 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 import { formatLocalTicketDate } from "@/lib/contributors";
+import { prefersReducedMotion } from "@/lib/tilt-3d";
 import type { SponsorPlatformId } from "./sponsor-copy";
+import {
+  drawStubFrame,
+  getStubStripTextures,
+  PAD_BOTTOM_PX,
+  PAD_LEFT_PX,
+  PAD_RIGHT_PX,
+  PAD_TOP_PX,
+  PLATFORM_PALETTES,
+  STATIC_PROGRESS_EPSILON,
+} from "./sponsor-ticket-stub-renderer";
 import styles from "./sponsor-page.module.css";
 
 const MIN_DPR = 2;
-const SAMPLE_ROWS = 96;
-const ROW_OVERLAP_PX = 1.4;
-const PAD_LEFT_PX = 48;
-const PAD_TOP_PX = 32;
-const PAD_RIGHT_PX = 24;
-const PAD_BOTTOM_PX = 40;
 
 const SERRATION_WIDTH_PX = 5.5;
 const SERRATION_PITCH_PX = 10;
@@ -31,28 +36,9 @@ const HOVER_SETTLE_EPSILON = 0.002;
 const BREATH_FREQUENCY = 0.0042;
 const BREATH_AMPLITUDE = 0.022;
 
-const CURL_SMOOTHSTEP_SCALE = 3;
-const CURL_SMOOTHSTEP_FACTOR = 2;
-const DEEP_CURL_EXPONENT = 1.55;
-const MAX_BEND_DEG = 64;
-const MIN_SCALE_X = 0.56;
-const CURL_OFFSET_X_PX = 28;
-const DEEP_CURL_OFFSET_X_PX = 16;
-const CURL_OFFSET_Y_PX = 14;
-const DEEP_CURL_OFFSET_Y_PX = 10;
-const SKEW_Y_FACTOR = 0.16;
-const NORMAL_CURVE_FREQ = 1.15;
-const LIGHT_ALPHA_MAX = 0.24;
-const SHADOW_ALPHA_EXP = 1.25;
-const SHADOW_ALPHA_MAX = 0.22;
-const TENSION_FALLOFF = 4.2;
-const TENSION_OFFSET_X_PX = 1.6;
-const TENSION_SHADOW_ALPHA = 0.08;
-
 const MAIN_PULL_X_PX = 2.4;
 const MAIN_PULL_Y_PX = 1.4;
 const MAIN_PULL_ROT_DEG = 0.45;
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 const PAPER_BASE_COLOR = "#fbf9f4";
 const PAPER_TOP_TINT = "rgba(255, 255, 255, 0.56)";
@@ -75,26 +61,6 @@ const MONO_FONT_STACK =
 
 const BARCODE_PATTERN = [2, 2, 1, 3, 2, 1, 1, 2, 3, 1, 2, 2, 1, 3, 1, 1, 2, 2, 3, 1, 2] as const;
 
-interface PlatformPalette {
-  readonly holo: readonly [string, string, string];
-  readonly accent: string;
-}
-
-const PLATFORM_PALETTES: Record<SponsorPlatformId, PlatformPalette> = {
-  afdian: {
-    holo: ["rgba(106, 90, 205, 0.1)", "rgba(255, 255, 255, 0.22)", "rgba(130, 212, 255, 0.12)"],
-    accent: "#6a5acd",
-  },
-  kofi: {
-    holo: ["rgba(146, 130, 238, 0.1)", "rgba(255, 255, 255, 0.22)", "rgba(244, 172, 224, 0.12)"],
-    accent: "#d4883a",
-  },
-  unifans: {
-    holo: ["rgba(82, 111, 212, 0.1)", "rgba(255, 255, 255, 0.22)", "rgba(103, 232, 249, 0.12)"],
-    accent: "#526fd4",
-  },
-};
-
 export interface SponsorTicketStubProps {
   readonly platformId: SponsorPlatformId;
   readonly index: string;
@@ -102,10 +68,6 @@ export interface SponsorTicketStubProps {
   readonly isHovered: boolean;
   readonly pointerXNormRef: RefObject<number>;
   readonly onPullChange?: (pullX: number, pullY: number, pullRot: number) => void;
-}
-
-function prefersReducedMotion(): boolean {
-  return typeof window !== "undefined" && window.matchMedia(REDUCED_MOTION_QUERY).matches;
 }
 
 /**
@@ -285,8 +247,9 @@ function buildOffscreenStub(
 }
 
 /**
- * Renders the left ticket stub onto a high-DPI canvas with 96-row curved paper
- * peel deformation, dynamic crease shading, holographic shimmer, and tear-front glow.
+ * Renders the left ticket stub onto a high-DPI canvas with adaptive curved paper
+ * peel deformation, pre-rendered crease shading, holographic shimmer, and a
+ * zero-allocation static fast path.
  */
 export function SponsorTicketStub({
   platformId,
@@ -298,6 +261,7 @@ export function SponsorTicketStub({
 }: SponsorTicketStubProps) {
   const stageRef = useRef<HTMLSpanElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const offscreenRef = useRef<HTMLCanvasElement | null>(null);
   const sizeRef = useRef({ width: 88, height: 110, dpr: MIN_DPR });
   const hoverStateRef = useRef({
@@ -315,16 +279,21 @@ export function SponsorTicketStub({
   const renderStubFrame = useRef<(now: number) => void>(() => {});
 
   useEffect(() => {
+    const textures = getStubStripTextures(platformId);
+
     renderStubFrame.current = (now: number) => {
       const canvas = canvasRef.current;
       const offscreen = offscreenRef.current;
       if (!canvas || !offscreen) return;
 
-      const ctx = canvas.getContext("2d");
+      let ctx = ctxRef.current;
+      if (!ctx) {
+        ctx = canvas.getContext("2d");
+        ctxRef.current = ctx;
+      }
       if (!ctx) return;
 
       const { width, height, dpr } = sizeRef.current;
-      const palette = PLATFORM_PALETTES[platformId];
       const reducedMotion = prefersReducedMotion();
       const { isHovered: hovering, hoverPeek } = hoverStateRef.current;
 
@@ -334,104 +303,26 @@ export function SponsorTicketStub({
         ? 0
         : Math.min(1, Math.max(0, hoverPeek * HOVER_PEEK_RATIO + breath));
 
-      const pullForce = Math.sin(effectiveProgress * Math.PI);
+      const pullForce =
+        effectiveProgress <= STATIC_PROGRESS_EPSILON ? 0 : Math.sin(effectiveProgress * Math.PI);
       onPullChangeRef.current?.(
         pullForce * MAIN_PULL_X_PX,
         pullForce * MAIN_PULL_Y_PX,
         pullForce * MAIN_PULL_ROT_DEG,
       );
 
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-
-      const rowH = height / SAMPLE_ROWS;
-      const srcRowH = offscreen.height / SAMPLE_ROWS;
-      const pointerXNorm = pointerXNormRef.current ?? 0.5;
-
-      ctx.save();
-      ctx.translate(PAD_LEFT_PX, PAD_TOP_PX);
-
-      for (let i = 0; i < SAMPLE_ROWS; i += 1) {
-        const normY = i / (SAMPLE_ROWS - 1);
-        const y0 = i * rowH;
-        const diff = effectiveProgress - normY;
-
-        let offsetX = 0;
-        let offsetY = 0;
-        let scaleX = 1;
-        let skewY = 0;
-        let lightAlpha = 0;
-        let shadowAlpha = 0;
-        let bendAngleDeg = 0;
-
-        if (diff > 0) {
-          const u = Math.min(1, diff);
-          const curl = u * u * (CURL_SMOOTHSTEP_SCALE - CURL_SMOOTHSTEP_FACTOR * u);
-          const deepCurl = Math.pow(u, DEEP_CURL_EXPONENT);
-
-          bendAngleDeg = deepCurl * MAX_BEND_DEG;
-          scaleX = Math.max(MIN_SCALE_X, Math.cos((bendAngleDeg * Math.PI) / 180));
-          offsetX = -(curl * CURL_OFFSET_X_PX + deepCurl * DEEP_CURL_OFFSET_X_PX);
-          offsetY = curl * CURL_OFFSET_Y_PX + deepCurl * DEEP_CURL_OFFSET_Y_PX;
-          skewY = deepCurl * SKEW_Y_FACTOR;
-
-          const normalCurve = Math.sin(u * Math.PI * NORMAL_CURVE_FREQ);
-          lightAlpha = Math.max(0, normalCurve) * LIGHT_ALPHA_MAX;
-          shadowAlpha = Math.pow(u, SHADOW_ALPHA_EXP) * SHADOW_ALPHA_MAX;
-        } else if (effectiveProgress > 0) {
-          const near = Math.max(0, 1 + diff * TENSION_FALLOFF);
-          offsetX = -(near * effectiveProgress * TENSION_OFFSET_X_PX);
-          shadowAlpha = near * effectiveProgress * TENSION_SHADOW_ALPHA;
-        }
-
-        const drawW = width * scaleX;
-        const remainingH = height - y0;
-        const drawH = Math.min(rowH + ROW_OVERLAP_PX, remainingH);
-        const srcH = Math.min(srcRowH + ROW_OVERLAP_PX * dpr, offscreen.height - i * srcRowH);
-
-        ctx.save();
-        // Anchor each strip to its right (tear-seam) edge so leftward peel opens cleanly from the seam.
-        ctx.translate(width + offsetX, y0 + offsetY);
-        if (skewY !== 0) {
-          ctx.transform(1, -skewY, 0, 1, 0, 0);
-        }
-
-        ctx.drawImage(offscreen, 0, i * srcRowH, offscreen.width, srcH, -drawW, 0, drawW, drawH);
-
-        // Pointer-tracked holographic iridescent shimmer across the curving stub.
-        if (effectiveProgress > 0.01) {
-          const holoShift = (pointerXNorm * 0.65 + (bendAngleDeg / MAX_BEND_DEG) * 0.55) * width;
-          const holoGrad = ctx.createLinearGradient(
-            -drawW - holoShift * 0.35,
-            0,
-            holoShift * 0.35,
-            0,
-          );
-          holoGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
-          holoGrad.addColorStop(0.28, palette.holo[0]);
-          holoGrad.addColorStop(0.5, palette.holo[1]);
-          holoGrad.addColorStop(0.72, palette.holo[2]);
-          holoGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
-          ctx.fillStyle = holoGrad;
-          ctx.fillRect(-drawW, 0, drawW, drawH);
-        }
-
-        // Dynamic normal-based crease highlight and fold shadow.
-        if (lightAlpha > 0.005 || shadowAlpha > 0.005) {
-          const creaseGrad = ctx.createLinearGradient(-drawW, 0, 0, 0);
-          creaseGrad.addColorStop(0, `rgba(255, 255, 255, ${(lightAlpha * 0.55).toFixed(3)})`);
-          creaseGrad.addColorStop(0.45, `rgba(48, 41, 75, ${shadowAlpha.toFixed(3)})`);
-          creaseGrad.addColorStop(1, `rgba(255, 255, 255, ${lightAlpha.toFixed(3)})`);
-          ctx.fillStyle = creaseGrad;
-          ctx.fillRect(-drawW, 0, drawW, drawH);
-        }
-
-        ctx.restore();
-      }
-
-      ctx.restore();
+      drawStubFrame({
+        ctx,
+        canvasWidth: canvas.width,
+        canvasHeight: canvas.height,
+        offscreen,
+        width,
+        height,
+        dpr,
+        effectiveProgress,
+        pointerXNorm: pointerXNormRef.current ?? 0.5,
+        textures,
+      });
     };
   }, [platformId, pointerXNormRef]);
 
@@ -440,6 +331,8 @@ export function SponsorTicketStub({
     const stage = stageRef.current;
     const canvas = canvasRef.current;
     if (!stage || !canvas) return;
+
+    ctxRef.current = canvas.getContext("2d");
 
     if (!offscreenRef.current) {
       offscreenRef.current = document.createElement("canvas");
@@ -489,10 +382,11 @@ export function SponsorTicketStub({
   // Drive the elastic hover pre-tear and breathing loop.
   useEffect(() => {
     const state = hoverStateRef.current;
+    const reducedMotion = prefersReducedMotion();
     state.isHovered = isHovered;
-    state.targetHoverPeek = isHovered && !prefersReducedMotion() ? 1 : 0;
+    state.targetHoverPeek = isHovered && !reducedMotion ? 1 : 0;
 
-    if (prefersReducedMotion()) {
+    if (reducedMotion) {
       state.hoverPeek = 0;
       renderStubFrame.current(performance.now());
       return;
@@ -501,6 +395,13 @@ export function SponsorTicketStub({
     if (state.rafId !== null) return;
 
     const step = (now: number) => {
+      if (prefersReducedMotion()) {
+        state.hoverPeek = 0;
+        renderStubFrame.current(now);
+        state.rafId = null;
+        return;
+      }
+
       state.hoverPeek += (state.targetHoverPeek - state.hoverPeek) * HOVER_LERP_FACTOR;
       if (
         Math.abs(state.targetHoverPeek - state.hoverPeek) < HOVER_SETTLE_EPSILON &&

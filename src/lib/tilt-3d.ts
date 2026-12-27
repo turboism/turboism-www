@@ -10,25 +10,85 @@ const DEFAULT_POINTER_PERCENT = 50;
 export const DEFAULT_MAX_TILT_DEG = 8;
 export const ACTION_BUTTON_MAX_TILT_DEG = 9;
 
-function prefersReducedMotion(): boolean {
-  return typeof window !== "undefined" && window.matchMedia(REDUCED_MOTION_QUERY).matches;
+export interface TiltPointerSample {
+  readonly ratioX: number;
+  readonly ratioY: number;
+  readonly rect: DOMRect;
+}
+
+let reducedMotionMediaQuery: MediaQueryList | null = null;
+let reducedMotionMatchMediaFn: typeof window.matchMedia | null = null;
+let reducedMotionMatches = false;
+let reducedMotionListener: ((event: MediaQueryListEvent) => void) | null = null;
+
+function detachReducedMotionListener(): void {
+  if (!reducedMotionMediaQuery || !reducedMotionListener) {
+    return;
+  }
+  if (typeof reducedMotionMediaQuery.removeEventListener === "function") {
+    reducedMotionMediaQuery.removeEventListener("change", reducedMotionListener);
+  } else if (typeof reducedMotionMediaQuery.removeListener === "function") {
+    reducedMotionMediaQuery.removeListener(reducedMotionListener);
+  }
+  reducedMotionMediaQuery = null;
+  reducedMotionMatchMediaFn = null;
+  reducedMotionListener = null;
+}
+
+/**
+ * Resets the module-level prefers-reduced-motion cache and detaches its listener.
+ * Primarily intended for deterministic unit tests.
+ */
+export function resetReducedMotionCache(): void {
+  detachReducedMotionListener();
+  reducedMotionMatches = false;
+}
+
+/**
+ * Returns whether the user prefers reduced motion using a cached MediaQueryList
+ * subscription so hot pointer/animation paths do not call window.matchMedia repeatedly.
+ */
+export function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  if (reducedMotionMediaQuery && reducedMotionMatchMediaFn === window.matchMedia) {
+    return reducedMotionMatches;
+  }
+  detachReducedMotionListener();
+  const mql = window.matchMedia(REDUCED_MOTION_QUERY);
+  reducedMotionMatchMediaFn = window.matchMedia;
+  reducedMotionMediaQuery = mql;
+  reducedMotionMatches = Boolean(mql?.matches);
+  const handleChange = (event: MediaQueryListEvent) => {
+    reducedMotionMatches =
+      typeof event?.matches === "boolean" ? event.matches : Boolean(mql?.matches);
+  };
+  reducedMotionListener = handleChange;
+  if (mql && typeof mql.addEventListener === "function") {
+    mql.addEventListener("change", handleChange);
+  } else if (mql && typeof mql.addListener === "function") {
+    mql.addListener(handleChange);
+  }
+  return reducedMotionMatches;
 }
 
 /**
  * Updates CSS custom properties (--rx, --ry, --mx, --my) on an element to
- * drive pointer-tracked 3D tilt and specular highlight effects.
+ * drive pointer-tracked 3D tilt and specular highlight effects, returning the
+ * sampled pointer ratios and bounding rect so callers can reuse layout reads.
  */
 export function applyTiltVariables(
   element: HTMLElement,
   event: PointerEvent<HTMLElement>,
   maxTiltDeg: number = DEFAULT_MAX_TILT_DEG,
-): void {
+): TiltPointerSample | null {
   if (prefersReducedMotion()) {
-    return;
+    return null;
   }
   const rect = element.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) {
-    return;
+    return null;
   }
   const ratioX = (event.clientX - rect.left) / rect.width;
   const ratioY = (event.clientY - rect.top) / rect.height;
@@ -38,6 +98,7 @@ export function applyTiltVariables(
   element.style.setProperty("--ry", `${rotateY.toFixed(2)}deg`);
   element.style.setProperty("--mx", `${(ratioX * PERCENT_SCALE).toFixed(1)}%`);
   element.style.setProperty("--my", `${(ratioY * PERCENT_SCALE).toFixed(1)}%`);
+  return { ratioX, ratioY, rect };
 }
 
 /**
