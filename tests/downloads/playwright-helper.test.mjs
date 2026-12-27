@@ -8,9 +8,20 @@ import {
   ROUTE_CACHE_STORAGE_KEY,
   buildMirrorProbeRange,
   installMirrorProbeMocks,
+  launchDownloadBrowser,
   loadAssetSizes,
+  loadPlaywright as reexportedLoadPlaywright,
+  resolveChromiumExecutablePath as reexportedResolveChromiumExecutablePath,
+  resolvePlaywrightModule as reexportedResolvePlaywrightModule,
   waitForDownloadPageReady,
 } from "../../scripts/download-playwright-helper.mjs";
+import {
+  launchHeadlessChromium,
+  loadPlaywright,
+  resolveChromiumExecutablePath,
+  resolvePlaywrightModule,
+  waitForUrlReady,
+} from "../../scripts/playwright-bootstrap.mjs";
 
 test("buildMirrorProbeRange uses real asset sizes and falls back safely", () => {
   const key = `files/${"a".repeat(64)}/TurboismInstaller-0.75.0.exe`;
@@ -134,4 +145,125 @@ test("DownloadPageView preserves empty (not_published) and error (unavailable) r
   assert.match(source, /data\.status\s*===\s*['"]not_published['"]\s*\?\s*text\.empty/);
   assert.match(source, /data\.status\s*===\s*['"]not_published['"]\s*\?\s*text\.emptyText/);
   assert.match(source, /data-release-error=\{data\.status\s*===\s*['"]unavailable['"]/);
+});
+
+test("resolvePlaywrightModule prioritizes PLAYWRIGHT_MODULE and excludes retired chat path", () => {
+  const bootstrapSource = readFileSync(
+    new URL("../../scripts/playwright-bootstrap.mjs", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(bootstrapSource, /\/opt\/dev\/projects\/turboism\.dev\/chat/);
+
+  const checkedCandidates = [];
+  const resolvedEnv = resolvePlaywrightModule(
+    { PLAYWRIGHT_MODULE: "/custom/ci/node_modules/playwright" },
+    {
+      resolveImpl: (specifier) => specifier,
+      existsSyncImpl: (candidate) => {
+        checkedCandidates.push(candidate);
+        return true;
+      },
+    },
+  );
+  assert.equal(resolvedEnv, "/custom/ci/node_modules/playwright");
+  assert.deepEqual(checkedCandidates, []);
+
+  const fallbackCandidates = [];
+  const fallback = resolvePlaywrightModule(
+    {},
+    {
+      resolveImpl: () => {
+        throw new Error("not found");
+      },
+      existsSyncImpl: (candidate) => {
+        fallbackCandidates.push(candidate);
+        return candidate === "/tmp/download-qa/node_modules/playwright";
+      },
+    },
+  );
+  assert.equal(fallback, "/tmp/download-qa/node_modules/playwright");
+  assert.deepEqual(fallbackCandidates, ["/tmp/download-qa/node_modules/playwright"]);
+
+  const unresolved = resolvePlaywrightModule(
+    {},
+    {
+      resolveImpl: () => {
+        throw new Error("not found");
+      },
+      existsSyncImpl: () => false,
+    },
+  );
+  assert.equal(unresolved, "playwright");
+});
+
+test("resolveChromiumExecutablePath prioritizes env var and falls back to system or undefined", () => {
+  assert.equal(
+    resolveChromiumExecutablePath(
+      { PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: "/custom/bin/chromium" },
+      { existsSyncImpl: () => true },
+    ),
+    "/custom/bin/chromium",
+  );
+
+  assert.equal(
+    resolveChromiumExecutablePath(
+      {},
+      { existsSyncImpl: (candidate) => candidate === "/usr/bin/google-chrome" },
+    ),
+    "/usr/bin/google-chrome",
+  );
+
+  assert.equal(resolveChromiumExecutablePath({}, { existsSyncImpl: () => false }), undefined);
+});
+
+test("waitForUrlReady supports retries, custom timeout errors, and early shouldAbort", async () => {
+  let attempts = 0;
+  await waitForUrlReady("http://127.0.0.1:3000/health", {
+    maxAttempts: 4,
+    intervalMs: 1,
+    fetchImpl: async () => {
+      attempts += 1;
+      if (attempts === 1) throw new Error("connection refused");
+      return new Response("ok", { status: attempts < 3 ? 503 : 200 });
+    },
+  });
+  assert.equal(attempts, 3);
+
+  await assert.rejects(
+    () =>
+      waitForUrlReady("http://127.0.0.1:3000/health", {
+        maxAttempts: 2,
+        intervalMs: 1,
+        errorMessage: "Preview did not start",
+        fetchImpl: async () => new Response("down", { status: 503 }),
+      }),
+    /Preview did not start/,
+  );
+
+  let abortedAttempts = 0;
+  let serverLog = "";
+  await assert.rejects(
+    () =>
+      waitForUrlReady("http://127.0.0.1:3000/", {
+        maxAttempts: 10,
+        intervalMs: 50,
+        errorMessage: () => `Test server failed: ${serverLog}`,
+        shouldAbort: () => abortedAttempts >= 1,
+        fetchImpl: async () => {
+          abortedAttempts += 1;
+          serverLog = "EADDRINUSE";
+          return new Response("down", { status: 503 });
+        },
+      }),
+    /Test server failed: EADDRINUSE/,
+  );
+  assert.equal(abortedAttempts, 1);
+});
+
+test("download-playwright-helper re-exports shared bootstrap helpers", () => {
+  assert.equal(reexportedResolvePlaywrightModule, resolvePlaywrightModule);
+  assert.equal(reexportedLoadPlaywright, loadPlaywright);
+  assert.equal(reexportedResolveChromiumExecutablePath, resolveChromiumExecutablePath);
+  assert.equal(typeof launchDownloadBrowser, "function");
+  assert.equal(typeof launchHeadlessChromium, "function");
 });

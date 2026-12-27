@@ -1,21 +1,14 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+import { launchHeadlessChromium, waitForUrlReady } from "./playwright-bootstrap.mjs";
 const origin = process.env.SITE_ORIGIN || "http://127.0.0.1:3000";
 await mkdir("artifacts/violet", { recursive: true });
-for (let attempt = 0; attempt < 60; attempt++) {
-  try {
-    if ((await fetch(origin)).ok) break;
-  } catch {}
-  if (attempt === 59) throw new Error("Preview did not start");
-  await new Promise((resolve) => setTimeout(resolve, 1000));
-}
-const browser = await chromium.launch({
-  headless: true,
-  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
+await waitForUrlReady(origin, {
+  maxAttempts: 60,
+  intervalMs: 1000,
+  errorMessage: "Preview did not start",
 });
+const browser = await launchHeadlessChromium();
 const report = [];
 try {
   for (const width of [1440, 1280, 375, 320]) {

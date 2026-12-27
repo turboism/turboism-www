@@ -1,7 +1,14 @@
 // Shared Playwright verification harness for /download browser checks.
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-import { createRequire } from "node:module";
+import {
+  launchHeadlessChromium,
+  loadPlaywright,
+  resolveChromiumExecutablePath,
+  resolvePlaywrightModule,
+  waitForUrlReady,
+} from "./playwright-bootstrap.mjs";
+
+export { loadPlaywright, resolveChromiumExecutablePath, resolvePlaywrightModule };
 
 export const DEFAULT_ORIGIN = "http://127.0.0.1:3000";
 export const API_ORIGIN = "https://api.turboism.dev";
@@ -14,71 +21,19 @@ export const PROBE_BYTES = 262144;
 export const DEFAULT_PROBE_ASSET_SIZE = 1234567;
 
 const PROBE_BODY = Buffer.alloc(PROBE_BYTES);
-const FALLBACK_PLAYWRIGHT_PATHS = [
-  "/tmp/download-qa/node_modules/playwright",
-  "/opt/dev/projects/turboism.dev/chat/node_modules/playwright",
-];
-const SYSTEM_CHROMIUM_PATHS = ["/usr/bin/chromium", "/usr/bin/google-chrome"];
-
-/**
- * Resolves the Playwright module specifier or isolated installation path.
- * @param {Record<string, string | undefined>} [env]
- * @returns {string}
- */
-export function resolvePlaywrightModule(env = process.env) {
-  const require = createRequire(import.meta.url);
-  const configured = env.PLAYWRIGHT_MODULE || "playwright";
-  try {
-    require.resolve(configured);
-    return configured;
-  } catch {
-    for (const candidate of FALLBACK_PLAYWRIGHT_PATHS) {
-      if (existsSync(candidate)) {
-        return candidate;
-      }
-    }
-    return configured;
-  }
-}
-
-/**
- * Loads Playwright from the configured or fallback runtime path.
- * @param {Record<string, string | undefined>} [env]
- */
-export function loadPlaywright(env = process.env) {
-  const require = createRequire(import.meta.url);
-  return require(resolvePlaywrightModule(env));
-}
-
-/**
- * Resolves the Chromium executable path from env or well-known system binaries.
- * @param {Record<string, string | undefined>} [env]
- * @returns {string | undefined}
- */
-export function resolveChromiumExecutablePath(env = process.env) {
-  return (
-    env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ||
-    SYSTEM_CHROMIUM_PATHS.find((candidate) => existsSync(candidate))
-  );
-}
 
 /**
  * Launches headless Chromium using the resolved Playwright runtime and binary.
  * @param {{ env?: Record<string, string | undefined>, launchOptions?: Record<string, unknown> }} [options]
  */
-export async function launchDownloadBrowser({ env = process.env, launchOptions = {} } = {}) {
-  const { chromium } = loadPlaywright(env);
-  return chromium.launch({
-    headless: true,
-    executablePath: resolveChromiumExecutablePath(env),
-    ...launchOptions,
-  });
+export async function launchDownloadBrowser(options = {}) {
+  return launchHeadlessChromium(options);
 }
 
 /**
  * Polls `${origin}/download` until it responds with an OK status.
  * @param {string} origin
- * @param {{ maxAttempts?: number, intervalMs?: number, timeoutMs?: number, errorMessage?: string, fetchImpl?: typeof fetch }} [options]
+ * @param {{ maxAttempts?: number, intervalMs?: number, timeoutMs?: number, errorMessage?: string | (() => string), fetchImpl?: typeof fetch, shouldAbort?: () => boolean }} [options]
  */
 export async function waitForDownloadPageReady(
   origin,
@@ -88,21 +43,17 @@ export async function waitForDownloadPageReady(
     timeoutMs = 25000,
     errorMessage = "Download page did not start",
     fetchImpl = fetch,
+    shouldAbort,
   } = {},
 ) {
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    try {
-      const response = await fetchImpl(`${origin}/download`, {
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      await response.body?.cancel();
-      if (response.ok) return;
-    } catch {}
-    if (attempt === maxAttempts - 1) {
-      throw new Error(errorMessage);
-    }
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
-  }
+  return waitForUrlReady(`${origin}/download`, {
+    maxAttempts,
+    intervalMs,
+    timeoutMs,
+    errorMessage,
+    fetchImpl,
+    shouldAbort,
+  });
 }
 
 /**
