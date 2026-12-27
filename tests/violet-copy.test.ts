@@ -30,16 +30,13 @@ test("headline drops the terminal full stop in every locale", () => {
     assert.doesNotMatch(copy[locale].title.join(""), /[.。]$/);
 });
 
-test("hero eyebrow is localized across all four locales without hardcoded English leakage", () => {
-  assert.equal(copy.en.eyebrow, "LESS ROUTINE, MORE CREATION");
-  assert.match(copy.zh.eyebrow, /[\u4e00-\u9fff]/);
-  assert.match(copy.ja.eyebrow, /[\u3040-\u30ff\u4e00-\u9fff]/);
-  assert.match(copy.ko.eyebrow, /[가-힣]/);
-  for (const locale of ["zh", "ja", "ko"] as const) {
-    assert.notEqual(copy[locale].eyebrow, copy.en.eyebrow);
+test("hero drops the tagline eyebrow line in every locale", () => {
+  for (const locale of ["en", "zh", "ja", "ko"] as const) {
+    assert.equal(copy[locale].eyebrow, undefined);
   }
-  assert.match(source, /<p className="vh-eyebrow">\{text\.eyebrow\}<\/p>/);
-  assert.doesNotMatch(source, /<p className="vh-eyebrow">LESS ROUTINE, MORE CREATION<\/p>/);
+  assert.doesNotMatch(source, /vh-eyebrow|LESS ROUTINE, MORE CREATION|减少重复，专注创作/);
+  const css = readFileSync(new URL("../src/app/violet-home.css", import.meta.url), "utf8");
+  assert.doesNotMatch(css, /\.vh-eyebrow\b/);
 });
 
 test("hero compatibility line states the supported Cubism Editor range and links to the locale-preserving compatibility page", () => {
