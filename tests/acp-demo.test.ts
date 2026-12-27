@@ -29,6 +29,14 @@ test("ACP preview ships localized sessions and interface copy in every locale", 
     assert.equal(copy.quick.items.length, 4);
     assert.ok(copy.composer.manageAgents.length > 0);
     assert.deepEqual(copy.composer.sdks, expectedSdks[locale], `${locale} sdks`);
+    assert.ok(copy.rail.label.length > 0, `${locale} rail label`);
+    assert.match(copy.rail.jump, /\{turn\}/, `${locale} rail jump template`);
+    assert.ok(copy.composer.model.length > 0, `${locale} model label`);
+    assert.equal(copy.composer.models.length, 4, `${locale} model choices`);
+    for (const choice of copy.composer.models) {
+      assert.ok(choice.name.length > 0);
+      assert.match(choice.channel, /^[a-z]+\/[a-z0-9.-]+$/, `${locale} model channel`);
+    }
     const titles = new Set(copy.sessions.items.map((sessionCopy) => sessionCopy.title));
     assert.equal(
       titles.size,
@@ -76,7 +84,19 @@ test("ACP chrome keeps the lavender title bar, paper card and tabbed composer", 
     homeCss,
     /\.vh-acp-workspace \{[^}]*margin: 9px 9px 9px 9px;[^}]*border-radius: 20px/,
   );
-  assert.match(homeCss, /\.vh-acp-card-shape::before \{[^}]*clip-path: polygon/);
+  // The composer tab uses the plugin's rounded cubic outline, not a straight diagonal cut.
+  assert.match(
+    homeCss,
+    /\.vh-acp-card-shape::before \{[^}]*clip-path: var\(--vh-acp-tab-path, path\("M 0 14 Q 0 0 14 0 L 176 0 C 194 0 176 35 194 35 L 0 35 Z"\)\)/,
+  );
+  assert.match(homeCss, /--vh-acp-tab-w: 176px; --vh-acp-tab-h: 35px;/);
+  assert.doesNotMatch(homeCss, /\.vh-acp-card-shape::before \{[^}]*clip-path: polygon/);
+  // Like the plugin, the tab ends at the access controls instead of leaving a fixed empty tail.
+  assert.match(
+    source,
+    /control\.getBoundingClientRect\(\)\.right - card\.getBoundingClientRect\(\)\.left/,
+  );
+  assert.match(source, /"--vh-acp-tab-path": `path\("M 0 14/);
   assert.match(
     homeCss,
     /\.vh-acp-card-shape::after \{[^}]*top: calc\(var\(--vh-acp-tab-h\) - 1px\)/,
@@ -226,6 +246,38 @@ test("ACP preview transcript is keyboard-focusable with region semantics, live l
   );
 });
 
+test("ACP message rail counts user turns, marks the current turn and jumps to it", () => {
+  assert.match(source, /querySelectorAll<HTMLElement>\("\.vh-acp-msg-user"\)/);
+  assert.match(source, /setRailCount\(userTurns\(node\)\.length\)/);
+  assert.match(source, /aria-label=\{copy\.rail\.label\}/);
+  assert.match(source, /aria-current=\{turn === railCurrent \? "true" : undefined\}/);
+  assert.match(source, /onClick=\{\(\) => jumpToTurn\(turn\)\}/);
+  assert.match(
+    source,
+    /node\.scrollTo\(\{\s*top: Math\.max\(0, offset - transcriptInset\(node\)\)/,
+  );
+  assert.match(source, /prefers-reduced-motion: reduce/);
+  assert.match(
+    homeCss,
+    /\.vh-acp-rail button\[data-active='true'\] \{ width: 27px; opacity: 1; \}/,
+  );
+  assert.doesNotMatch(homeCss, /\.vh-acp-rail \{[^}]*pointer-events: none/);
+  assert.match(
+    homeCss,
+    /\.vh-acp-rail button:focus-visible \{ outline: 2px solid var\(--tb-violet\)/,
+  );
+});
+
+test("ACP composer puts the model selector next to the agent chip with channel subtitles", () => {
+  assert.match(source, /menuTriggerRefs\.current\.model = node/);
+  assert.match(
+    source,
+    /aria-label=\{`\$\{copy\.composer\.model\}: \$\{copy\.composer\.models\[model\]\.name\}`\}/,
+  );
+  assert.match(source, /note: item\.channel/);
+  assert.match(source, /onClick=\{\(\) => setMenu\(menu === "model" \? null : "model"\)\}/);
+});
+
 test("ACP Agent Settings modal traps Tab focus, applies inert to background chrome, and restores focus to the actual opener", () => {
   assert.match(source, /className="vh-acp-titlebar"\s+inert=\{settingsOpen\}/);
   assert.match(source, /<div className="vh-acp-body" inert=\{settingsOpen\}>/);
@@ -250,7 +302,7 @@ test("ACP popup menus support WAI-ARIA keyboard navigation and close/reopen butt
   assert.match(source, /event\.key === "ArrowUp"/);
   assert.match(source, /event\.key === "Home"/);
   assert.match(source, /event\.key === "End"/);
-  for (const key of ["approval", "quick", "agent", "sdk"]) {
+  for (const key of ["approval", "quick", "agent", "model", "sdk"]) {
     assert.match(
       source,
       new RegExp(`onKeyDown=\\{\\(event\\) => onMenuTriggerKeyDown\\(event, "${key}"\\)\\}`),

@@ -6,7 +6,7 @@ import type { BrandLocale } from "@/brand/shell";
 import { docsPath } from "@/data/home-copy";
 import type { AcpCopy } from "./acp-demo-copy";
 
-type MenuKey = "approval" | "quick" | "agent" | "sdk";
+type MenuKey = "approval" | "quick" | "agent" | "model" | "sdk";
 type Phase = "working" | "done";
 const INTRO_MS = 2600;
 const CONNECT_MS = 1500;
@@ -21,6 +21,28 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
       !element.closest("[inert]") &&
       (element.offsetParent !== null || element.getClientRects().length > 0),
   );
+}
+
+/** User turns in the transcript, one rail tick each, matching the ACP plugin's rail. */
+function userTurns(transcript: HTMLElement): HTMLElement[] {
+  return Array.from(transcript.querySelectorAll<HTMLElement>(".vh-acp-msg-user"));
+}
+
+/**
+ * Layout offsets for each user turn, measured in layout space so the reveal transforms cannot
+ * skew them. Returns null when the panel is hidden and no layout box exists.
+ */
+function turnOffsets(transcript: HTMLElement): number[] | null {
+  const parent = transcript.offsetParent;
+  if (!parent) return null;
+  const base = transcript.offsetTop;
+  const turns = userTurns(transcript);
+  if (turns.some((turn) => turn.offsetParent !== parent)) return null;
+  return turns.map((turn) => turn.offsetTop - base);
+}
+
+function transcriptInset(transcript: HTMLElement): number {
+  return Number.parseFloat(getComputedStyle(transcript).paddingTop) || 0;
 }
 
 function Glyph({ children }: { children: ReactNode }) {
@@ -133,6 +155,10 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
   const [mode, setMode] = useState<"read" | "write">("read");
   const [approval, setApproval] = useState<"auto" | "ask">("auto");
   const [sdk, setSdk] = useState(0);
+  const [model, setModel] = useState(0);
+  const [railCount, setRailCount] = useState(0);
+  const [railCurrent, setRailCurrent] = useState(0);
+  const [tabEnd, setTabEnd] = useState<number | null>(null);
   const [menu, setMenu] = useState<MenuKey | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
@@ -147,6 +173,8 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
   const [replay, setReplay] = useState(0);
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const transcriptRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
   const menuPanelRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const settingsTrigger = useRef<HTMLButtonElement>(null);
@@ -156,6 +184,12 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
   const pendingWindowFocusRef = useRef<"reopen" | "close" | null>(null);
   const menuTriggerRefs = useRef<Partial<Record<MenuKey, HTMLButtonElement | null>>>({});
   const active = draftSession ? null : copy.sessions.items[session];
+  const cardStyle = tabEnd
+    ? ({
+        "--vh-acp-tab-w": `${tabEnd}px`,
+        "--vh-acp-tab-path": `path("M 0 14 Q 0 0 14 0 L ${tabEnd} 0 C ${tabEnd + 18} 0 ${tabEnd} 35 ${tabEnd + 18} 35 L 0 35 Z")`,
+      } as CSSProperties)
+    : undefined;
 
   useEffect(() => {
     if (draftSession) return;
@@ -207,6 +241,60 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
     });
     return () => window.cancelAnimationFrame(frame);
   }, [session, replay, draftSession, lang]);
+
+  useEffect(() => {
+    const node = transcriptRef.current;
+    if (!node) return;
+    const sync = () => {
+      const offsets = turnOffsets(node);
+      setRailCount(userTurns(node).length);
+      if (!offsets) return;
+      const inset = transcriptInset(node);
+      const atEnd = node.scrollTop + node.clientHeight >= node.scrollHeight - 1;
+      let current = 0;
+      if (offsets.length > 0) {
+        if (atEnd) current = offsets.length - 1;
+        else
+          offsets.forEach((offset, turn) => {
+            if (offset - inset <= node.scrollTop + 1) current = turn;
+          });
+      }
+      setRailCurrent(current);
+    };
+    sync();
+    node.addEventListener("scroll", sync, { passive: true });
+    const observer = new ResizeObserver(sync);
+    observer.observe(node);
+    if (node.firstElementChild) observer.observe(node.firstElementChild);
+    return () => {
+      node.removeEventListener("scroll", sync);
+      observer.disconnect();
+    };
+  }, [session, draftSession, replay, phase, lang, closed]);
+
+  // The composer tab hugs the access controls, like AcpComposerPanel.outline(): end = insets.left + tab width.
+  useEffect(() => {
+    const card = cardRef.current;
+    const head = headRef.current;
+    if (!card || !head) return;
+    let cancelled = false;
+    const sync = () => {
+      const control = head.lastElementChild;
+      if (cancelled || !control) return;
+      const end =
+        Math.round(control.getBoundingClientRect().right - card.getBoundingClientRect().left) + 2;
+      setTabEnd((value) => (value === end ? value : end));
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(head);
+    if (head.lastElementChild) observer.observe(head.lastElementChild);
+    void document.fonts.ready.then(sync);
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [lang]);
 
   useEffect(() => {
     if (!menu) return;
@@ -340,6 +428,18 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
     showNotice();
     promptRef.current?.focus();
   }
+  function jumpToTurn(turn: number) {
+    const node = transcriptRef.current;
+    if (!node) return;
+    const offsets = turnOffsets(node);
+    const offset = offsets?.[turn];
+    if (offset === undefined) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    node.scrollTo({
+      top: Math.max(0, offset - transcriptInset(node)),
+      behavior: reduced ? "auto" : "smooth",
+    });
+  }
 
   function popup(key: MenuKey, side: "up" | "down") {
     if (menu !== key) return null;
@@ -360,10 +460,22 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
                 { value: "pi", label: "Pi" },
                 { value: "manage", label: copy.composer.manageAgents },
               ]
-            : copy.composer.sdks.map((item, index) => ({ value: String(index), label: item }));
+            : key === "model"
+              ? copy.composer.models.map((item, index) => ({
+                  value: String(index),
+                  label: item.name,
+                  note: item.channel,
+                }))
+              : copy.composer.sdks.map((item, index) => ({ value: String(index), label: item }));
     const selected =
-      key === "quick" || key === "agent" ? "" : key === "approval" ? approval : String(sdk);
-    const radio = key === "approval" || key === "sdk";
+      key === "quick" || key === "agent"
+        ? ""
+        : key === "approval"
+          ? approval
+          : key === "model"
+            ? String(model)
+            : String(sdk);
+    const radio = key === "approval" || key === "model" || key === "sdk";
     const pick = (value: string) => {
       if (key === "quick") {
         setDraft(copy.quick.items[Number(value)].body);
@@ -374,6 +486,7 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
         else closeMenuAndRefocus("agent");
       } else {
         if (key === "approval") setApproval(value === "ask" ? "ask" : "auto");
+        else if (key === "model") setModel(Number(value));
         else setSdk(Number(value));
         closeMenuAndRefocus(key);
       }
@@ -393,7 +506,9 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
               ? copy.approval.label
               : key === "agent"
                 ? copy.composer.agent
-                : copy.composer.sdk
+                : key === "model"
+                  ? copy.composer.model
+                  : copy.composer.sdk
         }
         ref={menuPanelRef}
         onKeyDown={onMenuKeyDown}
@@ -568,10 +683,21 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
                 </ul>
               </aside>
               <div className="vh-acp-workspace">
-                <div className="vh-acp-rail" aria-hidden="true">
-                  <span data-active="true" />
-                  <span />
-                </div>
+                {railCount > 0 && (
+                  <div className="vh-acp-rail" role="group" aria-label={copy.rail.label}>
+                    {Array.from({ length: railCount }, (_, turn) => (
+                      <button
+                        key={turn}
+                        type="button"
+                        data-active={turn === railCurrent ? "true" : undefined}
+                        aria-current={turn === railCurrent ? "true" : undefined}
+                        aria-label={copy.rail.jump.replace("{turn}", String(turn + 1))}
+                        title={copy.rail.jump.replace("{turn}", String(turn + 1))}
+                        onClick={() => jumpToTurn(turn)}
+                      />
+                    ))}
+                  </div>
+                )}
                 <div
                   className="vh-acp-transcript"
                   tabIndex={0}
@@ -682,9 +808,9 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
                       {copy.notice}
                     </div>
                   )}
-                  <div className="vh-acp-composer-card">
+                  <div className="vh-acp-composer-card" ref={cardRef} style={cardStyle}>
                     <span className="vh-acp-card-shape" aria-hidden="true" />
-                    <div className="vh-acp-composer-head">
+                    <div className="vh-acp-composer-head" ref={headRef}>
                       <button
                         type="button"
                         className="vh-acp-access"
@@ -783,6 +909,29 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
                             <CaretIcon />
                           </button>
                           {popup("agent", "up")}
+                        </span>
+                        <span className="vh-acp-anchor">
+                          <button
+                            ref={(node) => {
+                              menuTriggerRefs.current.model = node;
+                            }}
+                            type="button"
+                            className="vh-acp-tool-btn"
+                            data-acp-trigger
+                            data-acp-option="model"
+                            aria-haspopup="menu"
+                            aria-expanded={menu === "model"}
+                            aria-label={`${copy.composer.model}: ${copy.composer.models[model].name}`}
+                            title={`${copy.composer.model}: ${copy.composer.models[model].name} · ${copy.composer.models[model].channel}`}
+                            onClick={() => setMenu(menu === "model" ? null : "model")}
+                            onKeyDown={(event) => onMenuTriggerKeyDown(event, "model")}
+                          >
+                            <span className="vh-acp-tool-btn-text">
+                              {copy.composer.models[model].name}
+                            </span>
+                            <CaretIcon />
+                          </button>
+                          {popup("model", "up")}
                         </span>
                         <span className="vh-acp-anchor">
                           <button

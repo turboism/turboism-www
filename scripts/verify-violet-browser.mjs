@@ -37,6 +37,22 @@ try {
         title,
       );
       assert.equal(await page.locator(".vh-acp-tab").count(), 4);
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll(".vh-acp-rail button").length ===
+          document.querySelectorAll(".vh-acp-msg-user").length,
+        undefined,
+        { timeout: 4000 },
+      );
+      const rail = page.locator(".vh-acp-rail button");
+      const turns = await page.locator(".vh-acp-msg-user").count();
+      assert.ok(turns > 0, `${locale}/${width}: expected user turns in the transcript`);
+      assert.equal(await rail.count(), turns, `${locale}/${width}: one rail tick per user turn`);
+      assert.equal(
+        await page.locator(".vh-acp-rail button[data-active='true']").count(),
+        1,
+        `${locale}/${width}: exactly one current rail tick`,
+      );
       const geometry = await page.evaluate(() => {
         const h = document.querySelector("#violet-heading").getBoundingClientRect();
         const panel = document.querySelector(".vh-acp").getBoundingClientRect();
@@ -119,6 +135,39 @@ try {
         githubTitlePattern,
       );
       assert.equal(await page.locator(".tb-socials [data-qq-trigger]").count(), 1);
+      if (width >= 1024) {
+        // The keyboard check above leaves the Performance tab selected; ACP must be back in view.
+        await page.locator("#vh-tab-acp").click();
+        await page.locator('[data-acp-option="model"]').click();
+        const choices = page.locator('[data-acp-menu] [role="menuitemradio"]');
+        assert.equal(await choices.count(), 4, `${locale}/${width}: model choices`);
+        assert.match(await choices.first().innerText(), /\//, `${locale}/${width}: model channel`);
+        await page.keyboard.press("Escape");
+        const transcript = page.locator(".vh-acp-transcript");
+        const metrics = await transcript.evaluate((node) => ({
+          scrollHeight: node.scrollHeight,
+          clientHeight: node.clientHeight,
+        }));
+        if (metrics.scrollHeight > metrics.clientHeight + 1) {
+          await rail.first().click();
+          await page.waitForFunction(
+            () =>
+              document.querySelector(".vh-acp-rail button[data-active='true']") ===
+              document.querySelector(".vh-acp-rail button"),
+            undefined,
+            { timeout: 4000 },
+          );
+          await rail.last().click();
+          await page.waitForFunction(
+            () =>
+              document
+                .querySelector(".vh-acp-rail button:last-child")
+                ?.getAttribute("data-active") === "true",
+            undefined,
+            { timeout: 4000 },
+          );
+        }
+      }
       await page.screenshot({ path: `artifacts/violet/${locale}-${width}.png`, fullPage: true });
       report.push({ locale, width, ...geometry });
     }

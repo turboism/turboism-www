@@ -29,6 +29,8 @@ export type AcpSession = {
 export type AcpCopy = {
   region: string;
   transcriptLabel: string;
+  /** Message rail: one tick per user turn; {turn} is replaced with the 1-based index. */
+  rail: { label: string; jump: string };
   controls: {
     reload: string;
     settings: string;
@@ -52,9 +54,11 @@ export type AcpCopy = {
     send: string;
     attach: string;
     agent: string;
+    model: string;
     sdk: string;
     manageAgents: string;
     sdks: string[];
+    models: { name: string; channel: string }[];
   };
   status: {
     connected: string;
@@ -113,6 +117,14 @@ const quickBody = {
   ],
 } as const;
 
+/** Mirrors the model channels Pi reports: display name plus provider/model id. */
+const demoModels: { name: string; channel: string }[] = [
+  { name: "DeepSeek V4.1 Flash", channel: "deepseek/deepseek-v4.1-flash" },
+  { name: "Claude Opus 5.5", channel: "anthropic/claude-opus-5-5" },
+  { name: "GPT-6.3 Astra", channel: "openai/gpt-6.3-astra" },
+  { name: "Gemini 4 Neon", channel: "google/gemini-4-neon" },
+];
+
 const quickLabels = {
   en: ["Rig model", "Set up parameters", "Check performance", "Create a plugin"],
   zh: ["完成建模", "设置参数", "检查模型性能", "创建新插件"],
@@ -124,6 +136,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
   en: {
     region: "Turboism ACP interface preview",
     transcriptLabel: "Conversation transcript",
+    rail: { label: "Message turns", jump: "Go to turn {turn}" },
     controls: {
       reload: "Reload conversation",
       settings: "Open Agent Settings",
@@ -339,9 +352,11 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       send: "Send",
       attach: "Attach files or images",
       agent: "Agent",
+      model: "Model",
       sdk: "Target SDK",
       manageAgents: "Manage agents…",
       sdks: ["5.0", "5.3", "Auto"],
+      models: demoModels,
     },
     status: {
       connected: "Connected (preview)",
@@ -376,6 +391,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
   zh: {
     region: "Turboism ACP 界面预览",
     transcriptLabel: "对话记录",
+    rail: { label: "对话轮次", jump: "跳转到第 {turn} 轮对话" },
     controls: {
       reload: "重新载入会话",
       settings: "打开 Agent 设置",
@@ -558,9 +574,11 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       send: "发送",
       attach: "添加文件或图片",
       agent: "智能体",
+      model: "模型",
       sdk: "目标 SDK",
       manageAgents: "管理智能体…",
       sdks: ["5.0", "5.3", "自动"],
+      models: demoModels,
     },
     status: {
       connected: "已连接（界面示意）",
@@ -595,6 +613,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
   ja: {
     region: "Turboism ACP インターフェースプレビュー",
     transcriptLabel: "会話ログ",
+    rail: { label: "会話のターン", jump: "{turn} 番目のターンへ移動" },
     controls: {
       reload: "会話を再読み込み",
       settings: "エージェント設定を開く",
@@ -805,9 +824,11 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       send: "送信",
       attach: "ファイルや画像を添付",
       agent: "エージェント",
+      model: "モデル",
       sdk: "ターゲット SDK",
       manageAgents: "エージェントを管理…",
       sdks: ["5.0", "5.3", "自動"],
+      models: demoModels,
     },
     status: {
       connected: "接続済み（プレビュー）",
@@ -842,6 +863,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
   ko: {
     region: "Turboism ACP 인터페이스 미리보기",
     transcriptLabel: "대화 기록",
+    rail: { label: "대화 턴", jump: "{turn}번째 턴으로 이동" },
     controls: {
       reload: "대화 새로고침",
       settings: "에이전트 설정 열기",
@@ -1063,9 +1085,11 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
       send: "보내기",
       attach: "파일이나 이미지 첨부",
       agent: "에이전트",
+      model: "모델",
       sdk: "대상 SDK",
       manageAgents: "에이전트 관리…",
       sdks: ["5.0", "5.3", "자동"],
+      models: demoModels,
     },
     status: {
       connected: "연결됨 (미리보기)",
