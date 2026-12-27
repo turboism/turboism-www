@@ -83,23 +83,27 @@ test("the rotation control is labelled in every locale", () => {
   }
 });
 
-test("HomePanels scopes tab keyboard shortcuts to role=tablist and ignores editable or overlay targets", () => {
-  const sectionOpening = panelsSource.match(/<section[\s\S]*?>/)?.[0] ?? "";
-  assert.doesNotMatch(
-    sectionOpening,
-    /\bonKeyDown=/,
-    "section.vh-acp must not hijack keyboard events from tabpanels",
-  );
-  assert.match(
+test("HomePanels scopes tab keyboard shortcuts to role=tablist and ignores non-tab or modified events", () => {
+  const sectionOpenTag = /<section\b[\s\S]*?(?=<div className="vh-acp-tabbar">)/.exec(
     panelsSource,
-    /<div\s+className="vh-acp-tabs"\s+role="tablist"\s+aria-label=\{copy\.tabsLabel\}\s+onKeyDown=\{onKeyDown\}\s*>/,
+  )?.[0];
+  assert.ok(sectionOpenTag, "outer HomePanels <section> opening tag must exist");
+  assert.doesNotMatch(
+    sectionOpenTag,
+    /\bonKeyDown=/,
+    "outer <section> must not bind onKeyDown so tabpanel inputs and scrollable code blocks are not hijacked",
   );
+
+  const tablistOpenTag = /<div\b[^>]*role="tablist"[^>]*>/.exec(panelsSource)?.[0];
+  assert.ok(tablistOpenTag, 'role="tablist" opening tag must exist');
+  assert.match(tablistOpenTag, /\bonKeyDown=\{onKeyDown\}/);
+
   assert.match(
     panelsSource,
     /if\s*\(event\.defaultPrevented\s*\|\|\s*event\.altKey\s*\|\|\s*event\.ctrlKey\s*\|\|\s*event\.metaKey\)\s*return;/,
   );
   assert.match(
     panelsSource,
-    /event\.target\.closest\(\s*['"]input, textarea, select, \[contenteditable\], \[role="dialog"\], \[role="menu"\]['"]\s*,?\s*\)/,
+    /if \(!\(event\.target instanceof Element\) \|\| !event\.target\.closest\('\[role="tab"\]'\)\) return;/,
   );
 });

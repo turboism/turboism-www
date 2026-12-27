@@ -261,16 +261,9 @@ export function HomePanels({
     setTab(next);
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (
-      event.target instanceof Element &&
-      event.target.closest(
-        'input, textarea, select, [contenteditable], [role="dialog"], [role="menu"]',
-      )
-    ) {
-      return;
-    }
+    if (!(event.target instanceof Element) || !event.target.closest('[role="tab"]')) return;
     const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
     if (!keys.includes(event.key)) return;
     event.preventDefault();
