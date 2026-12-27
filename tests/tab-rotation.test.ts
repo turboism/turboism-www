@@ -82,3 +82,28 @@ test("the rotation control is labelled in every locale", () => {
     assert.notEqual(pause, resume, `${locale} pause and resume must differ`);
   }
 });
+
+test("tab keyboard navigation is scoped to role=tablist and ignores modifier shortcuts", () => {
+  const sectionOpenTag = /<section\b[\s\S]*?(?=<div className="vh-acp-tabbar">)/.exec(
+    panelsSource,
+  )?.[0];
+  assert.ok(sectionOpenTag, "outer HomePanels <section> opening tag must exist");
+  assert.doesNotMatch(
+    sectionOpenTag,
+    /\bonKeyDown=/,
+    "outer <section> must not bind onKeyDown so tabpanel inputs and scrollable code blocks are not hijacked",
+  );
+
+  const tablistOpenTag = /<div\b[^>]*role="tablist"[^>]*>/.exec(panelsSource)?.[0];
+  assert.ok(tablistOpenTag, 'role="tablist" opening tag must exist');
+  assert.match(tablistOpenTag, /\bonKeyDown=\{onKeyDown\}/);
+
+  assert.match(
+    panelsSource,
+    /if \(event\.altKey \|\| event\.ctrlKey \|\| event\.metaKey\) return;/,
+  );
+  assert.match(
+    panelsSource,
+    /if \(!\(event\.target instanceof Element\) \|\| !event\.target\.closest\('\[role="tab"\]'\)\) return;/,
+  );
+});
