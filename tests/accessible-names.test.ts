@@ -72,13 +72,20 @@ test("AssetIntegrity and DownloadVerifyStatus append sr-only asset names to disa
   );
   assert.ok(statusMatch, "DownloadVerifyStatus must exist");
   const status = statusMatch[0];
-  assert.match(
-    status,
-    /\{text\.verifyCancel\}[\s\S]*?<span className="sr-only">\{` \(\$\{asset\.name\}\)`\}<\/span>/,
+  assert.equal(
+    status.match(
+      /\{text\.verifyCancel\}[\s\S]*?<span className="sr-only">\{` \(\$\{asset\.name\}\)`\}<\/span>/g,
+    )?.length ?? 0,
+    2,
+    "DownloadVerifyStatus must append sr-only asset name to Cancel in both downloading and verifying states",
   );
   assert.match(
     status,
     /\{text\.retry\} ↻<span className="sr-only">\{` \(\$\{asset\.name\}\)`\}<\/span>/,
+  );
+  assert.match(
+    status,
+    /\{text\.directDownloadFallback\} ↓<span className="sr-only">\{` \(\$\{asset\.name\}\)`\}<\/span>/,
   );
   assert.match(
     status,

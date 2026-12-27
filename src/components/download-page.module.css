@@ -559,13 +559,20 @@
   box-shadow: 5px 6px 0 rgba(48, 41, 75, 0.28);
 }
 
-.download[aria-disabled="true"] {
+.download[aria-disabled="true"],
+.download[aria-disabled="true"]:hover {
+  opacity: 0.72;
+  filter: saturate(0.55);
   cursor: progress;
-  opacity: 0.78;
+  transform: none;
+  background: #fffdf9;
+  box-shadow: 3px 3px 0 rgba(73, 58, 148, 0.16);
 }
 
-.download[aria-disabled="true"]:hover {
-  transform: none;
+.featured .download[aria-disabled="true"],
+.featured .download[aria-disabled="true"]:hover {
+  background: var(--tb-violet);
+  box-shadow: 3px 4px 0 rgba(48, 41, 75, 0.22);
 }
 
 /* Tear-off ticket stub with hollowed-out side notches for portable ZIP */
@@ -649,13 +656,17 @@
   filter: drop-shadow(4px 6px 0 rgba(106, 90, 205, 0.14));
 }
 
-.portableStub[aria-disabled="true"] {
+.portableStub[aria-disabled="true"],
+.portableStub[aria-disabled="true"]:hover {
+  --stub-border: rgba(106, 90, 205, 0.36);
+  opacity: 0.72;
   cursor: progress;
-  opacity: 0.78;
+  transform: none;
+  filter: saturate(0.55) drop-shadow(3px 3px 0 rgba(48, 41, 75, 0.08));
 }
 
-.portableStub[aria-disabled="true"]:hover {
-  transform: none;
+.portableStub[aria-disabled="true"]:hover .portableLink {
+  color: var(--tb-violet);
 }
 
 .portableRow {

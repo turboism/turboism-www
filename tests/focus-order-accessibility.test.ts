@@ -92,10 +92,6 @@ test("DownloadPageView restores focus across SHA-256 verification states, scopes
     hookSource,
     /const\s+pendingFocusTargetRef\s*=\s*useRef<PendingVerifyFocusTarget>\(null\)/,
   );
-  assert.match(
-    hookSource,
-    /const\s+isBusy\s*=\s*verifyState\.status\s*===\s*['"]downloading['"]\s*\|\|\s*verifyState\.status\s*===\s*['"]verifying['"]/,
-  );
   assert.match(hookSource, /pendingFocusTargetRef\.current\s*=\s*null;/);
   assert.match(hookSource, /pendingFocusTargetRef\.current\s*=\s*['"]trigger['"]/);
   assert.match(hookSource, /pendingFocusTargetRef\.current\s*=\s*['"]cancel['"]/);
@@ -117,7 +113,11 @@ test("DownloadPageView restores focus across SHA-256 verification states, scopes
     statusSource,
     /className="sr-only"\s+role="alert"\s+aria-atomic="true"\s+data-download-verify-alert/,
   );
-  assert.match(statusSource, /ref=\{cancelButtonRef\}/);
+  assert.equal(
+    statusSource.match(/ref=\{cancelButtonRef\}/g)?.length ?? 0,
+    2,
+    "Cancel button must bind cancelButtonRef in both downloading and verifying states",
+  );
   assert.match(statusSource, /text\.verifyCanceled/);
 
   // PortableDownloadSection and AssetCard expose ref, aria-busy, and aria-disabled on primary triggers.
@@ -126,16 +126,16 @@ test("DownloadPageView restores focus across SHA-256 verification states, scopes
   );
   assert.ok(portableMatch, "PortableDownloadSection must exist");
   assert.match(portableMatch[0], /ref=\{primaryTriggerRef\}/);
-  assert.match(portableMatch[0], /aria-busy=\{isBusy \|\| undefined\}/);
-  assert.match(portableMatch[0], /aria-disabled=\{isBusy \|\| undefined\}/);
+  assert.match(portableMatch[0], /aria-busy=\{isDownloadBusy \|\| undefined\}/);
+  assert.match(portableMatch[0], /aria-disabled=\{isDownloadBusy \|\| undefined\}/);
 
   const cardMatch = downloadPageSource.match(
     /function AssetCard\([\s\S]*?\n\}\n\ntype LocalFileVerifyState/,
   );
   assert.ok(cardMatch, "AssetCard must exist");
   assert.match(cardMatch[0], /ref=\{primaryTriggerRef\}/);
-  assert.match(cardMatch[0], /aria-busy=\{isBusy \|\| undefined\}/);
-  assert.match(cardMatch[0], /aria-disabled=\{isBusy \|\| undefined\}/);
+  assert.match(cardMatch[0], /aria-busy=\{isDownloadBusy \|\| undefined\}/);
+  assert.match(cardMatch[0], /aria-disabled=\{isDownloadBusy \|\| undefined\}/);
 
   // AssetIntegrity persistently mounts sr-only status/alert live regions for copy and local file verification.
   const integrityMatch = downloadPageSource.match(/function AssetIntegrity\([\s\S]*$/);

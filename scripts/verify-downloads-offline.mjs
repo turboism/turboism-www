@@ -272,6 +272,11 @@ try {
           /^https:\/\/github\.com\/turboism\/Turboism\/releases\/download\//,
         );
         assert.equal(
+          await mismatchBanner.locator("[data-direct-fallback-link]").count(),
+          0,
+          "Digest mismatch banner must not expose official direct-download bypass",
+        );
+        assert.equal(
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
           true,
           `Digest mismatch banner must not cause horizontal overflow at ${width}px`,

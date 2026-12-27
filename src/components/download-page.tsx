@@ -552,36 +552,34 @@ function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: 
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const pendingFocusTargetRef = useRef<PendingVerifyFocusTarget>(null);
 
-  const isBusy = verifyState.status === 'downloading' || verifyState.status === 'verifying';
+  useEffect(() => {
+    return () => {
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+      setVerifyState({ status: 'idle' });
+    };
+  }, [asset.key, asset.sha256]);
 
   useEffect(() => {
     return () => {
       pendingFocusTargetRef.current = null;
-      controllerRef.current?.abort();
-      controllerRef.current = null;
     };
-  }, [asset.key, asset.sha256, primaryHref]);
+  }, [asset.key, asset.sha256]);
 
   useEffect(() => {
     const target = pendingFocusTargetRef.current;
     if (!target) return;
     pendingFocusTargetRef.current = null;
-    if (target === 'cancel' && verifyState.status === 'downloading' && cancelButtonRef.current) {
+    if (
+      target === 'cancel' &&
+      (verifyState.status === 'downloading' || verifyState.status === 'verifying') &&
+      cancelButtonRef.current
+    ) {
       cancelButtonRef.current.focus();
       return;
     }
     primaryTriggerRef.current?.focus();
   }, [verifyState.status]);
-
-  const queueTriggerFocusIfCancelFocused = useCallback(() => {
-    if (
-      typeof document !== 'undefined' &&
-      cancelButtonRef.current &&
-      document.activeElement === cancelButtonRef.current
-    ) {
-      pendingFocusTargetRef.current = 'trigger';
-    }
-  }, []);
 
   const startVerifiedDownload = useCallback(() => {
     controllerRef.current?.abort();
@@ -600,7 +598,7 @@ function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: 
       expectedSize: asset.size,
       signal: controller.signal,
       onProgress: ({ receivedBytes, totalBytes }) => {
-        if (controller.signal.aborted) return;
+        if (controllerRef.current !== controller || controller.signal.aborted) return;
         const now = Date.now();
         if (
           now - lastProgressUpdateRef.current >= VERIFY_PROGRESS_THROTTLE_MS ||
@@ -611,21 +609,26 @@ function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: 
         }
       },
       onVerifying: () => {
-        if (!controller.signal.aborted) {
-          queueTriggerFocusIfCancelFocused();
-          setVerifyState({ status: 'verifying' });
-          setLiveNotice((prev) => ({ kind: 'verifying', seq: prev.seq + 1 }));
-        }
+        if (controllerRef.current !== controller || controller.signal.aborted) return;
+        setVerifyState({ status: 'verifying' });
+        setLiveNotice((prev) => ({ kind: 'verifying', seq: prev.seq + 1 }));
       },
     }).then((result) => {
-      if (controllerRef.current === controller) {
-        controllerRef.current = null;
+      if (controllerRef.current !== controller) {
+        return;
       }
+      controllerRef.current = null;
       if (controller.signal.aborted || result.status === 'aborted') {
         setVerifyState({ status: 'idle' });
         return;
       }
-      queueTriggerFocusIfCancelFocused();
+      if (
+        typeof document !== 'undefined' &&
+        cancelButtonRef.current &&
+        document.activeElement === cancelButtonRef.current
+      ) {
+        pendingFocusTargetRef.current = 'trigger';
+      }
       if (result.status === 'verified') {
         saveVerifiedBytes(result.bytes, asset.name);
         setVerifyState({ status: 'verified', actualSha256: result.actualSha256 });
@@ -649,7 +652,7 @@ function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: 
       setVerifyState({ status: 'error', reason: 'network_error' });
       setLiveNotice((prev) => ({ kind: 'error', seq: prev.seq + 1 }));
     });
-  }, [asset.name, asset.sha256, asset.size, primaryHref, queueTriggerFocusIfCancelFocused]);
+  }, [asset.name, asset.sha256, asset.size, primaryHref]);
 
   const retryDownload = useCallback(() => {
     pendingFocusTargetRef.current = 'cancel';
@@ -680,18 +683,17 @@ function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: 
         return;
       }
       event.preventDefault();
-      if (isBusy) {
+      if (verifyState.status === 'downloading' || verifyState.status === 'verifying') {
         return;
       }
       startVerifiedDownload();
     },
-    [isBusy, source, startVerifiedDownload],
+    [source, startVerifiedDownload, verifyState.status],
   );
 
   return {
     verifyState,
     liveNotice,
-    isBusy,
     primaryTriggerRef,
     cancelButtonRef,
     handlePrimaryClick,
@@ -702,6 +704,7 @@ function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: 
 
 function DownloadVerifyStatus({
   asset,
+  directHref,
   state,
   liveNotice,
   text,
@@ -710,6 +713,7 @@ function DownloadVerifyStatus({
   onCancel,
 }: {
   asset: DownloadAsset;
+  directHref: string;
   state: DownloadVerifyState;
   liveNotice: DownloadVerifyLiveNotice;
   text: DownloadCopy;
@@ -763,6 +767,15 @@ function DownloadVerifyStatus({
     banner = (
       <div className={styles.verifyBanner} data-download-verify-state="verifying">
         <span className={styles.verifyStatusText}>{text.verifyingHash}</span>
+        <button
+          ref={cancelButtonRef}
+          type="button"
+          className={styles.verifyActionButton}
+          onClick={onCancel}
+        >
+          {text.verifyCancel}
+          <span className="sr-only">{` (${asset.name})`}</span>
+        </button>
       </div>
     );
   } else if (state.status === 'verified') {
@@ -827,6 +840,16 @@ function DownloadVerifyStatus({
           <button type="button" className={styles.verifyActionButton} onClick={onRetry}>
             {text.retry} ↻<span className="sr-only">{` (${asset.name})`}</span>
           </button>
+          {directHref && (
+            <a
+              className={styles.verifyBypassLink}
+              href={directHref}
+              download={asset.name}
+              data-direct-fallback-link
+            >
+              {text.directDownloadFallback} ↓<span className="sr-only">{` (${asset.name})`}</span>
+            </a>
+          )}
           {githubSource && (
             <a
               className={styles.verifyBypassLink}
@@ -894,13 +917,13 @@ function PortableDownloadSection({
   const {
     verifyState,
     liveNotice,
-    isBusy,
     primaryTriggerRef,
     cancelButtonRef,
     handlePrimaryClick,
     retryDownload,
     cancelDownload,
   } = useVerifiedDownload(asset, verifyHref, source);
+  const isDownloadBusy = verifyState.status === 'downloading' || verifyState.status === 'verifying';
 
   return (
     <div
@@ -914,8 +937,9 @@ function PortableDownloadSection({
         className={styles.portableStub}
         href={primaryHref}
         aria-describedby={descriptionId}
-        aria-busy={isBusy || undefined}
-        aria-disabled={isBusy || undefined}
+        aria-disabled={isDownloadBusy || undefined}
+        aria-busy={isDownloadBusy || undefined}
+        data-download-busy={isDownloadBusy ? 'true' : 'false'}
         data-auto-source={useEdge ? 'edge' : 'official'}
         onClick={handlePrimaryClick}
       >
@@ -932,6 +956,7 @@ function PortableDownloadSection({
       </a>
       <DownloadVerifyStatus
         asset={asset}
+        directHref={primaryHref}
         state={verifyState}
         liveNotice={liveNotice}
         text={text}
@@ -982,13 +1007,13 @@ function AssetCard({
   const {
     verifyState,
     liveNotice,
-    isBusy,
     primaryTriggerRef,
     cancelButtonRef,
     handlePrimaryClick,
     retryDownload,
     cancelDownload,
   } = useVerifiedDownload(asset, verifyHref, source);
+  const isDownloadBusy = verifyState.status === 'downloading' || verifyState.status === 'verifying';
 
   return (
     <article
@@ -1012,8 +1037,9 @@ function AssetCard({
         className={styles.download}
         href={primaryHref}
         aria-label={`${text.download} ${asset.name}`}
-        aria-busy={isBusy || undefined}
-        aria-disabled={isBusy || undefined}
+        aria-disabled={isDownloadBusy || undefined}
+        aria-busy={isDownloadBusy || undefined}
+        data-download-busy={isDownloadBusy ? 'true' : 'false'}
         data-auto-source={useEdge?'edge':'official'}
         onClick={handlePrimaryClick}
       >
@@ -1022,6 +1048,7 @@ function AssetCard({
       </a>
       <DownloadVerifyStatus
         asset={asset}
+        directHref={primaryHref}
         state={verifyState}
         liveNotice={liveNotice}
         text={text}
