@@ -84,7 +84,7 @@ try {
       );
       const hitTargets = await page.evaluate(() =>
         [...document.querySelectorAll(".vh-actions a, .vh-compat a")].map((link) => {
-          const rect = link.getBoundingClientRect();
+          const rect = link.getClientRects()[0] ?? link.getBoundingClientRect();
           const hit = document.elementFromPoint(
             rect.left + rect.width / 2,
             rect.top + rect.height / 2,
