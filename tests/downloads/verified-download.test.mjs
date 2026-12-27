@@ -206,3 +206,202 @@ test("fetchAndVerifyAsset cancels oversized streams before unbounded allocation"
   });
   assert.equal(headerRejected.status, "network_error");
 });
+
+test("fetchAndVerifyAsset preallocates exact buffer when length is known via expectedSize without Content-Length", async () => {
+  const part1 = HELLO_BYTES.slice(0, 5);
+  const part2 = HELLO_BYTES.slice(5, 10);
+  const part3 = HELLO_BYTES.slice(10);
+  const progressEvents = [];
+
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(part1);
+      controller.enqueue(part2);
+      controller.enqueue(part3);
+      controller.close();
+    },
+  });
+
+  const result = await fetchAndVerifyAsset({
+    url: "https://api.turboism.dev/files/test/asset.exe",
+    expectedSha256: HELLO_SHA256,
+    expectedSize: HELLO_BYTES.byteLength,
+    fetcher: async () => new Response(stream, { status: 200 }),
+    onProgress: (p) => progressEvents.push(p),
+  });
+
+  assert.equal(result.status, "verified");
+  assert.equal(result.byteLength, HELLO_BYTES.byteLength);
+  assert.equal(result.bytes.byteOffset, 0);
+  assert.equal(result.bytes.byteLength, HELLO_BYTES.byteLength);
+  assert.equal(result.bytes.buffer.byteLength, HELLO_BYTES.byteLength);
+  assert.deepEqual(Array.from(result.bytes), Array.from(HELLO_BYTES));
+  assert.deepEqual(progressEvents, [
+    { receivedBytes: 5, totalBytes: HELLO_BYTES.byteLength },
+    { receivedBytes: 10, totalBytes: HELLO_BYTES.byteLength },
+    { receivedBytes: HELLO_BYTES.byteLength, totalBytes: HELLO_BYTES.byteLength },
+  ]);
+});
+
+test("fetchAndVerifyAsset falls back to chunk accumulation when Content-Length and expectedSize are absent", async () => {
+  const part1 = HELLO_BYTES.slice(0, 4);
+  const part2 = HELLO_BYTES.slice(4);
+  const progressEvents = [];
+
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(part1);
+      controller.enqueue(part2);
+      controller.close();
+    },
+  });
+
+  const result = await fetchAndVerifyAsset({
+    url: "https://api.turboism.dev/files/test/asset.exe",
+    expectedSha256: HELLO_SHA256,
+    fetcher: async () => new Response(stream, { status: 200 }),
+    onProgress: (p) => progressEvents.push(p),
+  });
+
+  assert.equal(result.status, "verified");
+  assert.equal(result.byteLength, HELLO_BYTES.byteLength);
+  assert.deepEqual(Array.from(result.bytes), Array.from(HELLO_BYTES));
+  assert.deepEqual(progressEvents, [
+    { receivedBytes: 4, totalBytes: 0 },
+    { receivedBytes: HELLO_BYTES.byteLength, totalBytes: 0 },
+  ]);
+});
+
+test("fetchAndVerifyAsset returns exact subarray when stream ends shorter than preallocated length", async () => {
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(HELLO_BYTES.slice(0, 5));
+      controller.enqueue(HELLO_BYTES.slice(5));
+      controller.close();
+    },
+  });
+
+  const result = await fetchAndVerifyAsset({
+    url: "https://api.turboism.dev/files/test/asset.exe",
+    expectedSha256: HELLO_SHA256,
+    expectedSize: HELLO_BYTES.byteLength + 16,
+    fetcher: async () =>
+      new Response(stream, {
+        status: 200,
+        headers: { "Content-Length": String(HELLO_BYTES.byteLength + 16) },
+      }),
+  });
+
+  assert.equal(result.status, "verified");
+  assert.equal(result.actualSha256, HELLO_SHA256);
+  assert.equal(result.byteLength, HELLO_BYTES.byteLength);
+  assert.equal(result.bytes.byteLength, HELLO_BYTES.byteLength);
+  assert.deepEqual(Array.from(result.bytes), Array.from(HELLO_BYTES));
+
+  const emptyStream = new ReadableStream({
+    start(controller) {
+      controller.close();
+    },
+  });
+
+  const emptyResult = await fetchAndVerifyAsset({
+    url: "https://api.turboism.dev/files/test/empty.bin",
+    expectedSha256: EMPTY_SHA256,
+    expectedSize: 32,
+    fetcher: async () => new Response(emptyStream, { status: 200 }),
+  });
+
+  assert.equal(emptyResult.status, "verified");
+  assert.equal(emptyResult.byteLength, 0);
+  assert.equal(emptyResult.bytes.byteLength, 0);
+});
+
+test("fetchAndVerifyAsset dynamically falls back when stream exceeds preallocated length within maxBytes", async () => {
+  const streamAfterPrefix = new ReadableStream({
+    start(controller) {
+      controller.enqueue(HELLO_BYTES.slice(0, 5));
+      controller.enqueue(HELLO_BYTES.slice(5, 11));
+      controller.enqueue(HELLO_BYTES.slice(11));
+      controller.close();
+    },
+  });
+
+  const afterPrefixResult = await fetchAndVerifyAsset({
+    url: "https://api.turboism.dev/files/test/asset.exe",
+    expectedSha256: HELLO_SHA256,
+    expectedSize: 8,
+    maxBytes: 64,
+    fetcher: async () =>
+      new Response(streamAfterPrefix, {
+        status: 200,
+        headers: { "Content-Length": "8" },
+      }),
+  });
+
+  assert.equal(afterPrefixResult.status, "verified");
+  assert.equal(afterPrefixResult.actualSha256, HELLO_SHA256);
+  assert.equal(afterPrefixResult.byteLength, HELLO_BYTES.byteLength);
+  assert.deepEqual(Array.from(afterPrefixResult.bytes), Array.from(HELLO_BYTES));
+
+  const streamFirstChunkOverflow = new ReadableStream({
+    start(controller) {
+      controller.enqueue(HELLO_BYTES);
+      controller.close();
+    },
+  });
+
+  const firstChunkResult = await fetchAndVerifyAsset({
+    url: "https://api.turboism.dev/files/test/asset.exe",
+    expectedSha256: HELLO_SHA256,
+    expectedSize: 4,
+    maxBytes: 64,
+    fetcher: async () => new Response(streamFirstChunkOverflow, { status: 200 }),
+  });
+
+  assert.equal(firstChunkResult.status, "verified");
+  assert.equal(firstChunkResult.byteLength, HELLO_BYTES.byteLength);
+  assert.deepEqual(Array.from(firstChunkResult.bytes), Array.from(HELLO_BYTES));
+});
+
+test("fetchAndVerifyAsset skips over-preallocation when expectedSize exceeds maxBytes or is non-integer", async () => {
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(HELLO_BYTES.slice(0, 7));
+      controller.enqueue(HELLO_BYTES.slice(7));
+      controller.close();
+    },
+  });
+
+  // Huge expectedSize above maxBytes (even larger than JS TypedArray max if preallocated)
+  // must not trigger preallocation; actual stream within maxBytes should still verify cleanly.
+  const hugeExpectedResult = await fetchAndVerifyAsset({
+    url: "https://api.turboism.dev/files/test/asset.exe",
+    expectedSha256: HELLO_SHA256,
+    expectedSize: Number.MAX_SAFE_INTEGER,
+    maxBytes: 64,
+    fetcher: async () => new Response(stream, { status: 200 }),
+  });
+
+  assert.equal(hugeExpectedResult.status, "verified");
+  assert.equal(hugeExpectedResult.byteLength, HELLO_BYTES.byteLength);
+  assert.deepEqual(Array.from(hugeExpectedResult.bytes), Array.from(HELLO_BYTES));
+
+  const nonIntStream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(HELLO_BYTES);
+      controller.close();
+    },
+  });
+
+  const nonIntResult = await fetchAndVerifyAsset({
+    url: "https://api.turboism.dev/files/test/asset.exe",
+    expectedSha256: HELLO_SHA256,
+    expectedSize: 12.5,
+    maxBytes: 64,
+    fetcher: async () => new Response(nonIntStream, { status: 200 }),
+  });
+
+  assert.equal(nonIntResult.status, "verified");
+  assert.equal(nonIntResult.byteLength, HELLO_BYTES.byteLength);
+  assert.deepEqual(Array.from(nonIntResult.bytes), Array.from(HELLO_BYTES));
+});
