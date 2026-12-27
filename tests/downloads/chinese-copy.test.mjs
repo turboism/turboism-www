@@ -90,6 +90,7 @@ test("download page exposes SHA-256 integrity panel, checksum/fallback links, an
     assert.ok(downloadCopy[lang].checksum.length > 0);
     assert.ok(downloadCopy[lang].githubFallback.includes("GitHub"));
     assert.ok(downloadCopy[lang].githubBypass.includes("GitHub"));
+    assert.ok(downloadCopy[lang].directDownloadFallback.length > 0);
     assert.ok(downloadCopy[lang].verifyMismatch.includes("SHA-256"));
     assert.ok(downloadCopy[lang].verifyPassed.includes("SHA-256"));
     assert.ok(downloadCopy[lang].verifyLocalFile.length > 0);

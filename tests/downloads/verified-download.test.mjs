@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import {
   bytesToHex,
   canVerifySha256InBrowser,
@@ -404,4 +406,150 @@ test("fetchAndVerifyAsset skips over-preallocation when expectedSize exceeds max
   assert.equal(nonIntResult.status, "verified");
   assert.equal(nonIntResult.byteLength, HELLO_BYTES.byteLength);
   assert.deepEqual(Array.from(nonIntResult.bytes), Array.from(HELLO_BYTES));
+});
+
+test("fetchAndVerifyAsset returns aborted without bytes when cancelled during SHA-256 verification", async () => {
+  const controller = new AbortController();
+  let verifyingStarted = false;
+  let releaseDigest;
+  const digestGate = new Promise((resolve) => {
+    releaseDigest = resolve;
+  });
+
+  const slowCrypto = {
+    subtle: {
+      async digest(algorithm, data) {
+        await digestGate;
+        return globalThis.crypto.subtle.digest(algorithm, data);
+      },
+    },
+  };
+
+  const pending = fetchAndVerifyAsset({
+    url: "https://api.turboism.dev/files/test/asset.exe",
+    expectedSha256: HELLO_SHA256,
+    expectedSize: HELLO_BYTES.byteLength,
+    signal: controller.signal,
+    cryptoImpl: /** @type {any} */ (slowCrypto),
+    fetcher: async () =>
+      new Response(HELLO_BYTES, {
+        status: 200,
+        headers: { "Content-Length": String(HELLO_BYTES.byteLength) },
+      }),
+    onVerifying: () => {
+      verifyingStarted = true;
+      controller.abort();
+      releaseDigest();
+    },
+  });
+
+  const result = await pending;
+  assert.equal(verifyingStarted, true);
+  assert.deepEqual(result, { status: "aborted" });
+  assert.equal("bytes" in result, false, "Aborted verification must never return bytes to save");
+});
+
+test("download-page verified download lifecycle, direct fallback, busy states, and 4-locale copy stay intact", async () => {
+  const pageSource = readFileSync(
+    new URL("../../src/components/download-page.tsx", import.meta.url),
+    "utf8",
+  );
+  const cssSource = readFileSync(
+    new URL("../../src/components/download-page.module.css", import.meta.url),
+    "utf8",
+  );
+  const copySource = readFileSync(
+    new URL("../../src/components/download-copy.ts", import.meta.url),
+    "utf8",
+  );
+  const { downloadCopy } = await import(
+    `data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(copySource)).toString("base64")}`
+  );
+
+  // 1. Cleanup effect depends only on asset identity (not primaryHref) and resets state
+  const hookStart = pageSource.indexOf("function useVerifiedDownload(");
+  const hookEnd = pageSource.indexOf("function DownloadVerifyStatus(");
+  assert.ok(hookStart > 0 && hookEnd > hookStart);
+  const hookSource = pageSource.slice(hookStart, hookEnd);
+  assert.match(
+    hookSource,
+    /useEffect\(\(\)\s*=>\s*\{\s*return\s*\(\)\s*=>\s*\{\s*controllerRef\.current\?\.abort\(\);\s*controllerRef\.current\s*=\s*null;\s*setVerifyState\(\{\s*status:\s*'idle'\s*\}\);\s*\};\s*\},\s*\[asset\.key,\s*asset\.sha256\]\);/,
+  );
+  assert.doesNotMatch(hookSource, /\[asset\.key,\s*asset\.sha256,\s*primaryHref\]/);
+  // Stale controller guards prevent aborted requests from overwriting newer request state
+  assert.match(
+    hookSource,
+    /if\s*\(controllerRef\.current\s*!==\s*controller\)\s*\{\s*return;\s*\}/,
+  );
+  // startVerifiedDownload still reads the latest primaryHref on retry or new download
+  assert.match(
+    hookSource,
+    /\},\s*\[asset\.name,\s*asset\.sha256,\s*asset\.size,\s*primaryHref\]\);/,
+  );
+
+  // 2. Verifying banner exposes cancel action; error banner exposes direct fallback without polluting mismatch
+  const statusStart = pageSource.indexOf("function DownloadVerifyStatus(");
+  const statusEnd = pageSource.indexOf("function PortableDownloadSection(");
+  assert.ok(statusStart > 0 && statusEnd > statusStart);
+  const statusSource = pageSource.slice(statusStart, statusEnd);
+
+  const verifyingBlock = statusSource.slice(
+    statusSource.indexOf("if (state.status === 'verifying')"),
+    statusSource.indexOf("if (state.status === 'verified')"),
+  );
+  assert.match(verifyingBlock, /onClick=\{onCancel\}/);
+  assert.match(verifyingBlock, /\{text\.verifyCancel\}/);
+
+  const mismatchBlock = statusSource.slice(
+    statusSource.indexOf("if (state.status === 'mismatch')"),
+    statusSource.indexOf('data-download-verify-state="error"'),
+  );
+  assert.doesNotMatch(mismatchBlock, /data-direct-fallback-link/);
+  assert.match(mismatchBlock, /data-digest-bypass-link/);
+
+  const errorBlock = statusSource.slice(statusSource.indexOf('data-download-verify-state="error"'));
+  assert.match(errorBlock, /href=\{directHref\}/);
+  assert.match(errorBlock, /download=\{asset\.name\}/);
+  assert.match(errorBlock, /data-direct-fallback-link/);
+  assert.doesNotMatch(errorBlock, /handlePrimaryClick/);
+
+  // 3. PortableDownloadSection and AssetCard expose busy attributes and pass directHref
+  const portableSource = pageSource.slice(
+    pageSource.indexOf("function PortableDownloadSection("),
+    pageSource.indexOf("function AssetCard("),
+  );
+  const assetCardSource = pageSource.slice(
+    pageSource.indexOf("function AssetCard("),
+    pageSource.indexOf("type LocalFileVerifyState"),
+  );
+  for (const section of [portableSource, assetCardSource]) {
+    assert.match(
+      section,
+      /const isDownloadBusy = verifyState\.status === 'downloading' \|\| verifyState\.status === 'verifying';/,
+    );
+    assert.match(section, /aria-disabled=\{isDownloadBusy \|\| undefined\}/);
+    assert.match(section, /aria-busy=\{isDownloadBusy \|\| undefined\}/);
+    assert.match(section, /data-download-busy=\{isDownloadBusy \? 'true' : 'false'\}/);
+    assert.match(section, /directHref=\{primaryHref\}/);
+  }
+
+  // 4. Busy-state CSS rules disable hover shift, use progress cursor, and desaturate
+  assert.match(cssSource, /\.download\[aria-disabled="true"\]/);
+  assert.match(cssSource, /\.portableStub\[aria-disabled="true"\]/);
+  assert.match(
+    cssSource,
+    /\.download\[aria-disabled="true"\][\s\S]*?cursor:\s*progress;[\s\S]*?transform:\s*none;/,
+  );
+  assert.match(
+    cssSource,
+    /\.portableStub\[aria-disabled="true"\][\s\S]*?cursor:\s*progress;[\s\S]*?transform:\s*none;/,
+  );
+
+  // 5. All four locales share identical copy keys including directDownloadFallback
+  const enKeys = Object.keys(downloadCopy.en).sort();
+  for (const lang of ["en", "ko", "zh", "ja"]) {
+    assert.deepEqual(Object.keys(downloadCopy[lang]).sort(), enKeys);
+    assert.equal(typeof downloadCopy[lang].directDownloadFallback, "string");
+    assert.ok(downloadCopy[lang].directDownloadFallback.length > 0);
+  }
 });
