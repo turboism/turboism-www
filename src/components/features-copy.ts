@@ -50,7 +50,7 @@ const featureVideos: [string, Record<Language, string>][] = [
     "BV12YnN6mEqB",
     {
       en: "Real-time mirroring for warp deformers",
-      zh: "弯曲变形器实时镜像操作",
+      zh: "弯曲变形器镜像对称编辑",
       ja: "ワープデフォーマのリアルタイムミラー操作",
       ko: "워프 디포머 실시간 미러 조작",
     },
@@ -59,7 +59,7 @@ const featureVideos: [string, Record<Language, string>][] = [
     "BV1tYnz61Eyo",
     {
       en: "One-click bounding box mirror for warp deformers",
-      zh: "弯曲变形器包围框一键镜像",
+      zh: "弯曲变形器一键镜像对称",
       ja: "ワープデフォーマのバウンディングボックスをワンクリックでミラー",
       ko: "워프 디포머 바운딩 박스 원클릭 미러",
     },
@@ -149,7 +149,7 @@ const featureVideos: [string, Record<Language, string>][] = [
     "BV1i7y2zpEDJ",
     {
       en: "Row and column deformation for warp deformers",
-      zh: "曲面变形器行列变形",
+      zh: "弯曲变形器行列变形",
       ja: "ワープデフォーマの行・列変形",
       ko: "워프 디포머 행·열 변형",
     },
