@@ -71,3 +71,86 @@ test("ChangelogPageView transfers focus to the first newly revealed entry after 
     /useEffect\(\(\)\s*=>\s*\{[\s\S]*?pendingFocusIndexRef\.current[\s\S]*?entryHeadingRefs\.current\.get\(targetIndex\)[\s\S]*?target\.focus\(\)/,
   );
 });
+
+test("DownloadPageView restores focus across SHA-256 verification states, scopes live regions, and exposes busy state on primary triggers", () => {
+  // Outer .results container must only expose aria-busy, never aria-live="polite".
+  assert.match(downloadPageSource, /<div\s+aria-busy=\{busy\}\s+className=\{styles\.results\}>/);
+  assert.doesNotMatch(
+    downloadPageSource,
+    /<div[^>]*className=\{styles\.results\}[^>]*aria-live=|<div[^>]*aria-live=[^>]*className=\{styles\.results\}/,
+  );
+
+  // useVerifiedDownload manages deterministic focus restoration and cleans up pending focus on unmount/channel change.
+  const hookMatch = downloadPageSource.match(
+    /function useVerifiedDownload\([\s\S]*?\n\}\n\nfunction DownloadVerifyStatus/,
+  );
+  assert.ok(hookMatch, "useVerifiedDownload must exist");
+  const hookSource = hookMatch[0];
+  assert.match(hookSource, /const\s+primaryTriggerRef\s*=\s*useRef<HTMLAnchorElement>\(null\)/);
+  assert.match(hookSource, /const\s+cancelButtonRef\s*=\s*useRef<HTMLButtonElement>\(null\)/);
+  assert.match(
+    hookSource,
+    /const\s+pendingFocusTargetRef\s*=\s*useRef<PendingVerifyFocusTarget>\(null\)/,
+  );
+  assert.match(hookSource, /pendingFocusTargetRef\.current\s*=\s*null;/);
+  assert.match(hookSource, /pendingFocusTargetRef\.current\s*=\s*['"]trigger['"]/);
+  assert.match(hookSource, /pendingFocusTargetRef\.current\s*=\s*['"]cancel['"]/);
+  assert.match(hookSource, /cancelButtonRef\.current\.focus\(\)/);
+  assert.match(hookSource, /primaryTriggerRef\.current\?\.focus\(\)/);
+
+  // DownloadVerifyStatus always mounts persistent sr-only status and alert live regions instead of returning null on idle.
+  const statusMatch = downloadPageSource.match(
+    /function DownloadVerifyStatus\([\s\S]*?\n\}\n\nfunction PortableDownloadSection/,
+  );
+  assert.ok(statusMatch, "DownloadVerifyStatus must exist");
+  const statusSource = statusMatch[0];
+  assert.doesNotMatch(statusSource, /if\s*\(state\.status\s*===\s*['"]idle['"]\)\s*return\s+null/);
+  assert.match(
+    statusSource,
+    /className="sr-only"\s+role="status"\s+aria-live="polite"\s+aria-atomic="true"\s+data-download-verify-live/,
+  );
+  assert.match(
+    statusSource,
+    /className="sr-only"\s+role="alert"\s+aria-atomic="true"\s+data-download-verify-alert/,
+  );
+  assert.equal(
+    statusSource.match(/ref=\{cancelButtonRef\}/g)?.length ?? 0,
+    2,
+    "Cancel button must bind cancelButtonRef in both downloading and verifying states",
+  );
+  assert.match(statusSource, /text\.verifyCanceled/);
+
+  // PortableDownloadSection and AssetCard expose ref, aria-busy, and aria-disabled on primary triggers.
+  const portableMatch = downloadPageSource.match(
+    /function PortableDownloadSection\([\s\S]*?\n\}\n\nfunction AssetCard/,
+  );
+  assert.ok(portableMatch, "PortableDownloadSection must exist");
+  assert.match(portableMatch[0], /ref=\{primaryTriggerRef\}/);
+  assert.match(portableMatch[0], /aria-busy=\{isDownloadBusy \|\| undefined\}/);
+  assert.match(portableMatch[0], /aria-disabled=\{isDownloadBusy \|\| undefined\}/);
+
+  const cardMatch = downloadPageSource.match(
+    /function AssetCard\([\s\S]*?\n\}\n\ntype LocalFileVerifyState/,
+  );
+  assert.ok(cardMatch, "AssetCard must exist");
+  assert.match(cardMatch[0], /ref=\{primaryTriggerRef\}/);
+  assert.match(cardMatch[0], /aria-busy=\{isDownloadBusy \|\| undefined\}/);
+  assert.match(cardMatch[0], /aria-disabled=\{isDownloadBusy \|\| undefined\}/);
+
+  // AssetIntegrity persistently mounts sr-only status/alert live regions for copy and local file verification.
+  const integrityMatch = downloadPageSource.match(/function AssetIntegrity\([\s\S]*$/);
+  assert.ok(integrityMatch, "AssetIntegrity must exist");
+  const integritySource = integrityMatch[0];
+  assert.match(
+    integritySource,
+    /className="sr-only"\s+role="status"\s+aria-live="polite"\s+aria-atomic="true"\s+data-copy-live/,
+  );
+  assert.match(
+    integritySource,
+    /className="sr-only"\s+role="status"\s+aria-live="polite"\s+aria-atomic="true"\s+data-file-verify-live/,
+  );
+  assert.match(
+    integritySource,
+    /className="sr-only"\s+role="alert"\s+aria-atomic="true"\s+data-file-verify-alert/,
+  );
+});

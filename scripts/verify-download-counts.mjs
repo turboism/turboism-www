@@ -153,7 +153,7 @@ try {
         "Only the main download link and integrity disclosure links remain",
       );
       assert.equal(
-        await card.locator('[aria-live="polite"]').count(),
+        await card.locator('[aria-live="polite"]:not(.sr-only)').count(),
         0,
         "Do not expose automatic routing labels",
       );
