@@ -1,4 +1,5 @@
 import { API_ORIGIN } from "./client.mjs";
+import { decodeStrictUtf8Json, readLimitedBytes, resolveGithubToken } from "./http-helpers.mjs";
 
 const GITHUB_RELEASES_URL = "https://api.github.com/repos/turboism/Turboism/releases";
 const RELEASE_PAGE_SIZE = 100;
@@ -138,34 +139,9 @@ async function readDownloadCounts(version, fetcher, signal, options = {}) {
       !response.body
     )
       return null;
-    const reader = response.body.getReader();
-    let size = 0;
-    const chunks = [];
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.length;
-        if (size > 16384) {
-          await reader.cancel();
-          return null;
-        }
-        chunks.push(value);
-      }
-    } finally {
-      reader.releaseLock();
-    }
+    const bytes = await readLimitedBytes(response, 16384);
     if (signal?.aborted) return null;
-    const bytes = new Uint8Array(size);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.length;
-    }
-    return validateDownloadCounts(
-      JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)),
-      version,
-    );
+    return validateDownloadCounts(decodeStrictUtf8Json(bytes), version);
   } catch {
     return null;
   }
@@ -193,17 +169,6 @@ export async function loadChannelDownloadCount(channel, fetcher = fetch, signal)
   } catch {
     return null;
   }
-}
-
-function resolveGithubToken(options) {
-  const raw =
-    options && "githubToken" in options
-      ? options.githubToken
-      : typeof window === "undefined" && typeof process !== "undefined"
-        ? process.env?.GITHUB_TOKEN
-        : undefined;
-  if (typeof raw !== "string") return "";
-  return raw.trim();
 }
 
 export async function loadCumulativeDownloadCount(fetcher = fetch, signal, options = {}) {
