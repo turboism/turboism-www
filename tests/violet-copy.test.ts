@@ -71,3 +71,14 @@ test("the headline highlight and lift cover the whole line, not one word", () =>
   assert.doesNotMatch(css, /\.vh-copy h1 em::before/);
   assert.doesNotMatch(css, /\.vh-copy h1 em:hover/);
 });
+
+test("hero copy container does not disable pointer events on action buttons or compatibility links", () => {
+  const css = readFileSync(new URL("../src/app/violet-home.css", import.meta.url), "utf8");
+  const copyBlock = css.match(/\.vh-copy \{[^}]*\}/)?.[0] ?? "";
+  assert.ok(copyBlock, "The .vh-copy rule must be present");
+  assert.doesNotMatch(
+    copyBlock,
+    /pointer-events:\s*none/,
+    ".vh-copy must not set pointer-events: none because it blocks .vh-actions and .vh-compat links",
+  );
+});

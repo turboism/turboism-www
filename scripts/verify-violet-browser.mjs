@@ -82,6 +82,25 @@ try {
         await page.locator(".vh-compat a").getAttribute("href"),
         `/docs/${locale}/use/compatibility`,
       );
+      const hitTargets = await page.evaluate(() =>
+        [...document.querySelectorAll(".vh-actions a, .vh-compat a")].map((link) => {
+          const rect = link.getClientRects()[0] ?? link.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+          );
+          return {
+            href: link.getAttribute("href"),
+            pointerEvents: getComputedStyle(link).pointerEvents,
+            clickable: Boolean(hit && link.contains(hit)),
+          };
+        }),
+      );
+      assert.equal(hitTargets.length, 4, `${locale}/${width}: expected 4 hero links`);
+      for (const target of hitTargets) {
+        assert.notEqual(target.pointerEvents, "none", JSON.stringify({ locale, width, target }));
+        assert.equal(target.clickable, true, JSON.stringify({ locale, width, target }));
+      }
       assert.deepEqual(
         await page
           .locator(".tb-socials")
