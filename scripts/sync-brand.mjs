@@ -22,6 +22,7 @@ for (const root of roots) {
     "navigation.json",
     "navigation.mjs",
     "navigation.d.mts",
+    "announcement-banner.tsx",
     "shell.tsx",
     "menu.mjs",
     "menu.d.mts",

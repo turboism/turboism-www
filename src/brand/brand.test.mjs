@@ -566,3 +566,54 @@ test("loadGitHubStars uses fresh cache, falls back across endpoints, and updates
   assert.equal(suffix.textContent, " 스타");
   assert.equal(attrs.get("title"), "GitHub (28,700 스타)");
 });
+
+test("AnnouncementBanner keeps clear button semantics, wraps in reduced motion, and syncs height", () => {
+  const banner = read("announcement-banner.tsx");
+
+  // Action button uses dynamic localized pause/resume labels without conflicting aria-pressed state.
+  assert.match(banner, /type="button"/);
+  assert.doesNotMatch(banner, /aria-pressed/);
+  assert.match(banner, /aria-label=\{toggleLabel\}/);
+  assert.match(banner, /title=\{toggleLabel\}/);
+  assert.match(banner, /data-paused=\{paused\}/);
+  assert.match(banner, /\.tb-announcement\[data-paused=true\] \.tb-announcement-toggle/);
+  assert.match(banner, /\.tb-announcement\[data-paused=true\] \.tb-announcement-track/);
+  assert.match(banner, /animation-play-state:paused/);
+  assert.match(banner, /\.tb-announcement-toggle:focus-visible\{outline:/);
+
+  for (const locale of ["en", "zh", "ja", "ko"]) {
+    assert.match(
+      banner,
+      new RegExp(
+        `${locale}:\\s*\\{\\s*pause:\\s*["'][^"']+["'],\\s*resume:\\s*["'][^"']+["']\\s*\\}`,
+      ),
+    );
+  }
+
+  // Button must live outside the role="status" container so toggling does not re-announce the banner text.
+  const statusIdx = banner.indexOf('className="tb-announcement-viewport" role="status"');
+  const statusCloseIdx = banner.indexOf("</div>", statusIdx);
+  const buttonIdx = banner.indexOf("<button", statusIdx);
+  assert.ok(statusIdx > -1, 'role="status" must be on the viewport container');
+  assert.ok(
+    statusCloseIdx > statusIdx && buttonIdx > statusCloseIdx,
+    'pause button must be outside the role="status" live region',
+  );
+
+  // Reduced-motion mode wraps text cleanly without unfocusable horizontal overflow.
+  assert.match(banner, /@media\(prefers-reduced-motion:reduce\)/);
+  assert.doesNotMatch(banner, /overflow-x:\s*auto/);
+  assert.match(banner, /height:auto;min-height:\$\{HEIGHT\}px;padding:6px 16px/);
+  assert.match(banner, /white-space:normal;overflow-wrap:anywhere/);
+  assert.match(banner, /padding:6px 12px/);
+  assert.match(banner, /animation:none/);
+  assert.match(banner, /\.tb-announcement-toggle\{display:none\}/);
+
+  // Dynamic height sync keeps body padding and viewport shells aligned with wrapped banners.
+  assert.match(
+    banner,
+    /body:has\(\.tb-announcement\)\{padding-top:var\(--tb-announcement-height,\$\{HEIGHT\}px\)\}/,
+  );
+  assert.match(banner, /setProperty\("--tb-announcement-height"/);
+  assert.match(banner, /removeProperty\("--tb-announcement-height"/);
+});
