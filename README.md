@@ -92,6 +92,8 @@ SITE_ORIGIN=https://staged.example.com npm run verify:deployment
 
 It checks that `/` links to `/download` and is not the retired placeholder, that the mounted docs, plugin and thanks sites respond, that `/download` never exposes the old preview release, and that the page lists every asset name and SHA-256 of the stable release returned by the API. The deployment workflow itself runs the browser checks listed above rather than this script.
 
+Post-deployment cross-site language and QQ entry checks run automatically via `.github/workflows/verify-cross-site-live.yml` against `https://turboism.dev`. It listens for successful `Production` `deployment_status` events emitted by the Vercel Git integration (`vercel[bot]`) as well as successful manual runs of `.github/workflows/deploy-vercel.yml` (`workflow_run`), and can also be triggered on demand via `workflow_dispatch` (`gh workflow run verify-cross-site-live.yml --ref main`).
+
 ## Routes
 
 - `/` product landing page

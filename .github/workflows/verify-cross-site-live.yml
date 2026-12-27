@@ -1,5 +1,6 @@
 name: Verify public cross-site languages
 on:
+  deployment_status:
   workflow_run:
     workflows: [Deploy homepage to Vercel]
     types: [completed]
@@ -12,7 +13,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'deployment_status' &&
+      github.event.deployment_status.state == 'success' &&
+      github.event.deployment_status.environment == 'Production' &&
+      github.event.deployment.creator.login == 'vercel[bot]')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
