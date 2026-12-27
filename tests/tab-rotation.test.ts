@@ -82,3 +82,24 @@ test("the rotation control is labelled in every locale", () => {
     assert.notEqual(pause, resume, `${locale} pause and resume must differ`);
   }
 });
+
+test("HomePanels scopes tab keyboard shortcuts to role=tablist and ignores editable or overlay targets", () => {
+  const sectionOpening = panelsSource.match(/<section[\s\S]*?>/)?.[0] ?? "";
+  assert.doesNotMatch(
+    sectionOpening,
+    /\bonKeyDown=/,
+    "section.vh-acp must not hijack keyboard events from tabpanels",
+  );
+  assert.match(
+    panelsSource,
+    /<div\s+className="vh-acp-tabs"\s+role="tablist"\s+aria-label=\{copy\.tabsLabel\}\s+onKeyDown=\{onKeyDown\}\s*>/,
+  );
+  assert.match(
+    panelsSource,
+    /if\s*\(event\.defaultPrevented\s*\|\|\s*event\.altKey\s*\|\|\s*event\.ctrlKey\s*\|\|\s*event\.metaKey\)\s*return;/,
+  );
+  assert.match(
+    panelsSource,
+    /event\.target\.closest\(\s*['"]input, textarea, select, \[contenteditable\], \[role="dialog"\], \[role="menu"\]['"]\s*,?\s*\)/,
+  );
+});
