@@ -28,6 +28,7 @@ export type AcpSession = {
 
 export type AcpCopy = {
   region: string;
+  transcriptLabel: string;
   controls: {
     reload: string;
     settings: string;
@@ -122,6 +123,7 @@ const quickLabels = {
 export const acpCopy: Record<BrandLocale, AcpCopy> = {
   en: {
     region: "Turboism ACP interface preview",
+    transcriptLabel: "Conversation transcript",
     controls: {
       reload: "Reload conversation",
       settings: "Open Agent Settings",
@@ -373,6 +375,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
   },
   zh: {
     region: "Turboism ACP 界面预览",
+    transcriptLabel: "对话记录",
     controls: {
       reload: "重新载入会话",
       settings: "打开 Agent 设置",
@@ -591,6 +594,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
   },
   ja: {
     region: "Turboism ACP インターフェースプレビュー",
+    transcriptLabel: "会話ログ",
     controls: {
       reload: "会話を再読み込み",
       settings: "エージェント設定を開く",
@@ -837,6 +841,7 @@ export const acpCopy: Record<BrandLocale, AcpCopy> = {
   },
   ko: {
     region: "Turboism ACP 인터페이스 미리보기",
+    transcriptLabel: "대화 기록",
     controls: {
       reload: "대화 새로고침",
       settings: "에이전트 설정 열기",

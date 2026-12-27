@@ -83,7 +83,7 @@ test("the rotation control is labelled in every locale", () => {
   }
 });
 
-test("tab keyboard navigation is scoped to role=tablist and ignores modifier shortcuts", () => {
+test("HomePanels scopes tab keyboard shortcuts to role=tablist and ignores non-tab or modified events", () => {
   const sectionOpenTag = /<section\b[\s\S]*?(?=<div className="vh-acp-tabbar">)/.exec(
     panelsSource,
   )?.[0];
@@ -100,7 +100,7 @@ test("tab keyboard navigation is scoped to role=tablist and ignores modifier sho
 
   assert.match(
     panelsSource,
-    /if \(event\.altKey \|\| event\.ctrlKey \|\| event\.metaKey\) return;/,
+    /if\s*\(event\.defaultPrevented\s*\|\|\s*event\.altKey\s*\|\|\s*event\.ctrlKey\s*\|\|\s*event\.metaKey\)\s*return;/,
   );
   assert.match(
     panelsSource,

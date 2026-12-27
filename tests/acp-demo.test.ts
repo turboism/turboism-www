@@ -207,3 +207,60 @@ test("ACP preview defaults to read-only mode, localizes non-English copy, and av
     );
   }
 });
+
+test("ACP preview transcript is keyboard-focusable with region semantics, live log inner container, and focus-visible styling", () => {
+  for (const locale of ["en", "zh", "ja", "ko"] as const) {
+    assert.ok(
+      acpCopy[locale].transcriptLabel.length > 0,
+      `${locale} must provide a localized transcriptLabel`,
+    );
+  }
+  assert.match(
+    source,
+    /<div\s+className="vh-acp-transcript"\s+tabIndex=\{0\}\s+role="region"\s+aria-label=\{copy\.transcriptLabel\}\s+ref=\{transcriptRef\}\s*>/,
+  );
+  assert.match(source, /<div\s+className="vh-acp-messages"\s+role="log"\s+aria-live="polite"/);
+  assert.match(
+    homeCss,
+    /\.vh-acp-transcript:focus-visible\s*\{\s*outline:\s*2px solid var\(--tb-violet\);\s*outline-offset:\s*-2px;\s*\}/,
+  );
+});
+
+test("ACP Agent Settings modal traps Tab focus, applies inert to background chrome, and restores focus to the actual opener", () => {
+  assert.match(source, /className="vh-acp-titlebar"\s+inert=\{settingsOpen\}/);
+  assert.match(source, /<div className="vh-acp-body" inert=\{settingsOpen\}>/);
+  assert.match(
+    source,
+    /role="dialog"\s+aria-modal="true"\s+aria-labelledby="acp-settings-title"\s+ref=\{dialogRef\}\s+onKeyDown=\{onDialogKeyDown\}/,
+  );
+  assert.match(source, /function onDialogKeyDown\(event: KeyboardEvent<HTMLDivElement>\)/);
+  assert.match(source, /if \(event\.key !== "Tab"\) return;/);
+  assert.match(source, /settingsReturnFocusRef\.current/);
+  assert.match(source, /openSettings\(menuTriggerRefs\.current\.agent\)/);
+  assert.match(source, /openSettings\(settingsTrigger\.current\)/);
+  assert.match(source, /window\.requestAnimationFrame\(\(\) => target\?\.focus\(\)\)/);
+});
+
+test("ACP popup menus support WAI-ARIA keyboard navigation and close/reopen buttons transfer focus via refs", () => {
+  assert.match(source, /ref=\{menuPanelRef\}\s+onKeyDown=\{onMenuKeyDown\}/);
+  assert.match(source, /role=\{radio \? "menuitemradio" : "menuitem"\}[\s\S]*?tabIndex=\{-1\}/);
+  assert.match(source, /function onMenuKeyDown\(event: KeyboardEvent<HTMLDivElement>\)/);
+  assert.match(source, /if \(event\.key === "Tab"\) \{\s*setMenu\(null\);/);
+  assert.match(source, /event\.key === "ArrowDown"/);
+  assert.match(source, /event\.key === "ArrowUp"/);
+  assert.match(source, /event\.key === "Home"/);
+  assert.match(source, /event\.key === "End"/);
+  for (const key of ["approval", "quick", "agent", "sdk"]) {
+    assert.match(
+      source,
+      new RegExp(`onKeyDown=\\{\\(event\\) => onMenuTriggerKeyDown\\(event, "${key}"\\)\\}`),
+      `${key} menu trigger must handle ArrowDown`,
+    );
+  }
+  assert.match(source, /ref=\{reopenRef\}[\s\S]*?className="vh-acp-reopen"/);
+  assert.match(source, /ref=\{closeRef\}[\s\S]*?className="vh-acp-icon vh-acp-close"/);
+  assert.match(source, /pendingWindowFocusRef\.current = "reopen"/);
+  assert.match(source, /pendingWindowFocusRef\.current = "close"/);
+  assert.match(source, /reopenRef\.current\?\.focus\(\)/);
+  assert.match(source, /closeRef\.current\?\.focus\(\)/);
+});
