@@ -541,8 +541,9 @@ function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: 
     return () => {
       controllerRef.current?.abort();
       controllerRef.current = null;
+      setVerifyState({ status: 'idle' });
     };
-  }, [asset.key, asset.sha256, primaryHref]);
+  }, [asset.key, asset.sha256]);
 
   const startVerifiedDownload = useCallback(() => {
     controllerRef.current?.abort();
@@ -560,7 +561,7 @@ function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: 
       expectedSize: asset.size,
       signal: controller.signal,
       onProgress: ({ receivedBytes, totalBytes }) => {
-        if (controller.signal.aborted) return;
+        if (controllerRef.current !== controller || controller.signal.aborted) return;
         const now = Date.now();
         if (
           now - lastProgressUpdateRef.current >= VERIFY_PROGRESS_THROTTLE_MS ||
@@ -571,14 +572,14 @@ function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: 
         }
       },
       onVerifying: () => {
-        if (!controller.signal.aborted) {
-          setVerifyState({ status: 'verifying' });
-        }
+        if (controllerRef.current !== controller || controller.signal.aborted) return;
+        setVerifyState({ status: 'verifying' });
       },
     }).then((result) => {
-      if (controllerRef.current === controller) {
-        controllerRef.current = null;
+      if (controllerRef.current !== controller) {
+        return;
       }
+      controllerRef.current = null;
       if (controller.signal.aborted || result.status === 'aborted') {
         setVerifyState({ status: 'idle' });
         return;
@@ -639,12 +640,14 @@ function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: 
 
 function DownloadVerifyStatus({
   asset,
+  directHref,
   state,
   text,
   onRetry,
   onCancel,
 }: {
   asset: DownloadAsset;
+  directHref: string;
   state: DownloadVerifyState;
   text: DownloadCopy;
   onRetry: () => void;
@@ -675,6 +678,9 @@ function DownloadVerifyStatus({
     return (
       <div className={styles.verifyBanner} data-download-verify-state="verifying" role="status">
         <span className={styles.verifyStatusText}>{text.verifyingHash}</span>
+        <button type="button" className={styles.verifyActionButton} onClick={onCancel}>
+          {text.verifyCancel}
+        </button>
       </div>
     );
   }
@@ -747,6 +753,16 @@ function DownloadVerifyStatus({
         <button type="button" className={styles.verifyActionButton} onClick={onRetry}>
           {text.retry} ↻
         </button>
+        {directHref && (
+          <a
+            className={styles.verifyBypassLink}
+            href={directHref}
+            download={asset.name}
+            data-direct-fallback-link
+          >
+            {text.directDownloadFallback} ↓
+          </a>
+        )}
         {githubSource && (
           <a
             className={styles.verifyBypassLink}
@@ -789,6 +805,7 @@ function PortableDownloadSection({
   const descriptionId = useId();
   const { verifyState, handlePrimaryClick, startVerifiedDownload, cancelDownload } =
     useVerifiedDownload(asset, verifyHref, source);
+  const isDownloadBusy = verifyState.status === 'downloading' || verifyState.status === 'verifying';
 
   return (
     <div
@@ -801,6 +818,9 @@ function PortableDownloadSection({
         className={styles.portableStub}
         href={primaryHref}
         aria-describedby={descriptionId}
+        aria-disabled={isDownloadBusy || undefined}
+        aria-busy={isDownloadBusy || undefined}
+        data-download-busy={isDownloadBusy ? 'true' : 'false'}
         data-auto-source={useEdge ? 'edge' : 'official'}
         onClick={handlePrimaryClick}
       >
@@ -817,6 +837,7 @@ function PortableDownloadSection({
       </a>
       <DownloadVerifyStatus
         asset={asset}
+        directHref={primaryHref}
         state={verifyState}
         text={text}
         onRetry={startVerifiedDownload}
@@ -864,6 +885,7 @@ function AssetCard({
   const showRecommended = Boolean(isRecommended);
   const { verifyState, handlePrimaryClick, startVerifiedDownload, cancelDownload } =
     useVerifiedDownload(asset, verifyHref, source);
+  const isDownloadBusy = verifyState.status === 'downloading' || verifyState.status === 'verifying';
 
   return (
     <article
@@ -886,6 +908,9 @@ function AssetCard({
         className={styles.download}
         href={primaryHref}
         aria-label={`${text.download} ${asset.name}`}
+        aria-disabled={isDownloadBusy || undefined}
+        aria-busy={isDownloadBusy || undefined}
+        data-download-busy={isDownloadBusy ? 'true' : 'false'}
         data-auto-source={useEdge?'edge':'official'}
         onClick={handlePrimaryClick}
       >
@@ -894,6 +919,7 @@ function AssetCard({
       </a>
       <DownloadVerifyStatus
         asset={asset}
+        directHref={primaryHref}
         state={verifyState}
         text={text}
         onRetry={startVerifiedDownload}
