@@ -35,6 +35,57 @@ test("AssetCard retains its aria-label starting with visible download text", () 
   assert.match(assetCardMatch[0], /aria-label=\{`\$\{text\.download\} \$\{asset\.name\}`\}/);
 });
 
+test("AssetIntegrity and DownloadVerifyStatus append sr-only asset names to disambiguate repeated controls", () => {
+  const integrityMatch = downloadPage.match(/function AssetIntegrity\([\s\S]*$/);
+  assert.ok(integrityMatch, "AssetIntegrity must exist");
+  const integrity = integrityMatch[0];
+
+  const srAssetSuffix = /<span className="sr-only">\{` \(\$\{asset\.name\}\)`\}<\/span>/g;
+  assert.equal(
+    integrity.match(srAssetSuffix)?.length ?? 0,
+    5,
+    "AssetIntegrity must append sr-only asset name to all 5 controls (summary, local file label, copy button, checksum link, GitHub fallback link)",
+  );
+  assert.match(
+    integrity,
+    /<summary className=\{styles\.integritySummary\}>[\s\S]*?\{text\.integrity\}[\s\S]*?<span className="sr-only">\{` \(\$\{asset\.name\}\)`\}<\/span>/,
+  );
+  assert.match(
+    integrity,
+    /<label htmlFor=\{fileInputId\} className=\{styles\.verifyFileTrigger\}>[\s\S]*?\{text\.verifyLocalFile\}[\s\S]*?<span className="sr-only">\{` \(\$\{asset\.name\}\)`\}<\/span>/,
+  );
+  assert.match(
+    integrity,
+    /data-copy-sha256[\s\S]*?\{copyState === ['"]copied['"] \? text\.copied : text\.copy\}[\s\S]*?<span className="sr-only">\{` \(\$\{asset\.name\}\)`\}<\/span>/,
+  );
+  assert.match(
+    integrity,
+    /data-checksum-link[\s\S]*?\{text\.checksum\} ↗<span className="sr-only">\{` \(\$\{asset\.name\}\)`\}<\/span>/,
+  );
+  assert.match(
+    integrity,
+    /data-github-fallback-link[\s\S]*?\{text\.githubFallback\} ↗<span className="sr-only">\{` \(\$\{asset\.name\}\)`\}<\/span>/,
+  );
+
+  const statusMatch = downloadPage.match(
+    /function DownloadVerifyStatus\([\s\S]*?\n\}\n\nfunction PortableDownloadSection/,
+  );
+  assert.ok(statusMatch, "DownloadVerifyStatus must exist");
+  const status = statusMatch[0];
+  assert.match(
+    status,
+    /\{text\.verifyCancel\}[\s\S]*?<span className="sr-only">\{` \(\$\{asset\.name\}\)`\}<\/span>/,
+  );
+  assert.match(
+    status,
+    /\{text\.retry\} ↻<span className="sr-only">\{` \(\$\{asset\.name\}\)`\}<\/span>/,
+  );
+  assert.match(
+    status,
+    /\{text\.githubBypass\} ↗<span className="sr-only">\{` \(\$\{asset\.name\}\)`\}<\/span>/,
+  );
+});
+
 test("SponsorPage platform cards use visible labels and expose action context via aria-describedby", () => {
   assert.doesNotMatch(sponsorPage, /aria-label=\{getPlatformAriaLabel/);
   assert.match(sponsorPage, /aria-describedby=\{descriptionId\}/);

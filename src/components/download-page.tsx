@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useId, useRef, useState, useTransition, type ChangeEvent, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useTransition, type ChangeEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, m } from 'motion/react';
@@ -287,7 +287,7 @@ export function DownloadPageView({
         </m.p>
       )}
     </AnimatePresence>
-    <div aria-busy={busy} aria-live="polite" className={styles.results}>
+    <div aria-busy={busy} className={styles.results}>
       {busy ? <div className={styles.state}><span className={styles.loader} aria-hidden="true"/><h2>{text.loading}</h2></div> : release ? (
         <ChannelTransition
           transitionKey={`${release.channel}-${release.version}`}
@@ -532,17 +532,56 @@ type DownloadVerifyState =
   | { status: 'mismatch'; expectedSha256: string; actualSha256: string }
   | { status: 'error'; reason: 'http_error' | 'network_error'; httpStatus?: number };
 
+type DownloadVerifyLiveNotice =
+  | { kind: 'idle'; seq: number }
+  | { kind: 'downloading'; seq: number }
+  | { kind: 'verifying'; seq: number }
+  | { kind: 'verified'; seq: number }
+  | { kind: 'canceled'; seq: number }
+  | { kind: 'mismatch'; seq: number }
+  | { kind: 'error'; seq: number; httpStatus?: number };
+
+type PendingVerifyFocusTarget = 'trigger' | 'cancel' | null;
+
 function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: SourceId) {
   const [verifyState, setVerifyState] = useState<DownloadVerifyState>({ status: 'idle' });
+  const [liveNotice, setLiveNotice] = useState<DownloadVerifyLiveNotice>({ kind: 'idle', seq: 0 });
   const controllerRef = useRef<AbortController | null>(null);
   const lastProgressUpdateRef = useRef<number>(0);
+  const primaryTriggerRef = useRef<HTMLAnchorElement>(null);
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  const pendingFocusTargetRef = useRef<PendingVerifyFocusTarget>(null);
+
+  const isBusy = verifyState.status === 'downloading' || verifyState.status === 'verifying';
 
   useEffect(() => {
     return () => {
+      pendingFocusTargetRef.current = null;
       controllerRef.current?.abort();
       controllerRef.current = null;
     };
   }, [asset.key, asset.sha256, primaryHref]);
+
+  useEffect(() => {
+    const target = pendingFocusTargetRef.current;
+    if (!target) return;
+    pendingFocusTargetRef.current = null;
+    if (target === 'cancel' && verifyState.status === 'downloading' && cancelButtonRef.current) {
+      cancelButtonRef.current.focus();
+      return;
+    }
+    primaryTriggerRef.current?.focus();
+  }, [verifyState.status]);
+
+  const queueTriggerFocusIfCancelFocused = useCallback(() => {
+    if (
+      typeof document !== 'undefined' &&
+      cancelButtonRef.current &&
+      document.activeElement === cancelButtonRef.current
+    ) {
+      pendingFocusTargetRef.current = 'trigger';
+    }
+  }, []);
 
   const startVerifiedDownload = useCallback(() => {
     controllerRef.current?.abort();
@@ -550,6 +589,7 @@ function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: 
     controllerRef.current = controller;
     lastProgressUpdateRef.current = 0;
     setVerifyState({ status: 'downloading', receivedBytes: 0, totalBytes: asset.size });
+    setLiveNotice((prev) => ({ kind: 'downloading', seq: prev.seq + 1 }));
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(DOWNLOAD_STARTED_EVENT));
     }
@@ -572,7 +612,9 @@ function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: 
       },
       onVerifying: () => {
         if (!controller.signal.aborted) {
+          queueTriggerFocusIfCancelFocused();
           setVerifyState({ status: 'verifying' });
+          setLiveNotice((prev) => ({ kind: 'verifying', seq: prev.seq + 1 }));
         }
       },
     }).then((result) => {
@@ -583,9 +625,11 @@ function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: 
         setVerifyState({ status: 'idle' });
         return;
       }
+      queueTriggerFocusIfCancelFocused();
       if (result.status === 'verified') {
         saveVerifiedBytes(result.bytes, asset.name);
         setVerifyState({ status: 'verified', actualSha256: result.actualSha256 });
+        setLiveNotice((prev) => ({ kind: 'verified', seq: prev.seq + 1 }));
         return;
       }
       if (result.status === 'mismatch') {
@@ -594,20 +638,30 @@ function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: 
           expectedSha256: result.expectedSha256,
           actualSha256: result.actualSha256,
         });
+        setLiveNotice((prev) => ({ kind: 'mismatch', seq: prev.seq + 1 }));
         return;
       }
       if (result.status === 'http_error') {
         setVerifyState({ status: 'error', reason: 'http_error', httpStatus: result.httpStatus });
+        setLiveNotice((prev) => ({ kind: 'error', seq: prev.seq + 1, httpStatus: result.httpStatus }));
         return;
       }
       setVerifyState({ status: 'error', reason: 'network_error' });
+      setLiveNotice((prev) => ({ kind: 'error', seq: prev.seq + 1 }));
     });
-  }, [asset.name, asset.sha256, asset.size, primaryHref]);
+  }, [asset.name, asset.sha256, asset.size, primaryHref, queueTriggerFocusIfCancelFocused]);
+
+  const retryDownload = useCallback(() => {
+    pendingFocusTargetRef.current = 'cancel';
+    startVerifiedDownload();
+  }, [startVerifiedDownload]);
 
   const cancelDownload = useCallback(() => {
+    pendingFocusTargetRef.current = 'trigger';
     controllerRef.current?.abort();
     controllerRef.current = null;
     setVerifyState({ status: 'idle' });
+    setLiveNotice((prev) => ({ kind: 'canceled', seq: prev.seq + 1 }));
   }, []);
 
   const handlePrimaryClick = useCallback(
@@ -626,77 +680,105 @@ function useVerifiedDownload(asset: DownloadAsset, primaryHref: string, source: 
         return;
       }
       event.preventDefault();
-      if (verifyState.status === 'downloading' || verifyState.status === 'verifying') {
+      if (isBusy) {
         return;
       }
       startVerifiedDownload();
     },
-    [source, startVerifiedDownload, verifyState.status],
+    [isBusy, source, startVerifiedDownload],
   );
 
-  return { verifyState, handlePrimaryClick, startVerifiedDownload, cancelDownload };
+  return {
+    verifyState,
+    liveNotice,
+    isBusy,
+    primaryTriggerRef,
+    cancelButtonRef,
+    handlePrimaryClick,
+    retryDownload,
+    cancelDownload,
+  };
 }
 
 function DownloadVerifyStatus({
   asset,
   state,
+  liveNotice,
   text,
+  cancelButtonRef,
   onRetry,
   onCancel,
 }: {
   asset: DownloadAsset;
   state: DownloadVerifyState;
+  liveNotice: DownloadVerifyLiveNotice;
   text: DownloadCopy;
+  cancelButtonRef: RefObject<HTMLButtonElement | null>;
   onRetry: () => void;
   onCancel: () => void;
 }) {
-  if (state.status === 'idle') return null;
   const githubSource = asset.sources.find((item) => item.id === 'github') ?? null;
+  const liveSuffix = liveNotice.seq % 2 === 1 ? '\u00A0' : '';
+  const politeAnnouncement =
+    liveNotice.kind === 'downloading'
+      ? `${text.verifyingDownload} (${asset.name})${liveSuffix}`
+      : liveNotice.kind === 'verifying'
+        ? `${text.verifyingHash} (${asset.name})${liveSuffix}`
+        : liveNotice.kind === 'verified'
+          ? `${text.verifyPassed} (${asset.name})${liveSuffix}`
+          : liveNotice.kind === 'canceled'
+            ? `${text.verifyCanceled} (${asset.name})${liveSuffix}`
+            : '';
+  const alertAnnouncement =
+    liveNotice.kind === 'mismatch'
+      ? `${text.verifyMismatch} (${asset.name})${liveSuffix}`
+      : liveNotice.kind === 'error'
+        ? `${text.verifyError}${liveNotice.httpStatus ? ` (HTTP ${liveNotice.httpStatus})` : ''} (${asset.name})${liveSuffix}`
+        : '';
 
+  let banner: ReactNode = null;
   if (state.status === 'downloading') {
     const pct =
       state.totalBytes > 0
         ? Math.min(100, Math.round((state.receivedBytes / state.totalBytes) * 100))
         : null;
-    return (
-      <div className={styles.verifyBanner} data-download-verify-state="downloading" role="status">
+    banner = (
+      <div className={styles.verifyBanner} data-download-verify-state="downloading">
         <span className={styles.verifyStatusText}>
           {text.verifyingDownload}
           {pct !== null ? ` ${pct}%` : ''}
         </span>
-        <button type="button" className={styles.verifyActionButton} onClick={onCancel}>
+        <button
+          ref={cancelButtonRef}
+          type="button"
+          className={styles.verifyActionButton}
+          onClick={onCancel}
+        >
           {text.verifyCancel}
+          <span className="sr-only">{` (${asset.name})`}</span>
         </button>
       </div>
     );
-  }
-
-  if (state.status === 'verifying') {
-    return (
-      <div className={styles.verifyBanner} data-download-verify-state="verifying" role="status">
+  } else if (state.status === 'verifying') {
+    banner = (
+      <div className={styles.verifyBanner} data-download-verify-state="verifying">
         <span className={styles.verifyStatusText}>{text.verifyingHash}</span>
       </div>
     );
-  }
-
-  if (state.status === 'verified') {
-    return (
+  } else if (state.status === 'verified') {
+    banner = (
       <div
         className={`${styles.verifyBanner} ${styles.verifyBannerVerified}`}
         data-download-verify-state="verified"
-        role="status"
       >
         <span className={styles.verifyStatusText}>{text.verifyPassed}</span>
       </div>
     );
-  }
-
-  if (state.status === 'mismatch') {
-    return (
+  } else if (state.status === 'mismatch') {
+    banner = (
       <div
         className={`${styles.verifyBanner} ${styles.verifyBannerError}`}
         data-download-verify-state="mismatch"
-        role="alert"
       >
         <p className={styles.verifyErrorTitle}>{text.verifyMismatch}</p>
         <dl className={styles.verifyDigestList}>
@@ -715,7 +797,7 @@ function DownloadVerifyStatus({
         </dl>
         <div className={styles.verifyBannerActions}>
           <button type="button" className={styles.verifyActionButton} onClick={onRetry}>
-            {text.retry} ↻
+            {text.retry} ↻<span className="sr-only">{` (${asset.name})`}</span>
           </button>
           {githubSource && (
             <a
@@ -725,7 +807,35 @@ function DownloadVerifyStatus({
               target="_blank"
               rel="noopener noreferrer"
             >
-              {text.githubBypass} ↗
+              {text.githubBypass} ↗<span className="sr-only">{` (${asset.name})`}</span>
+            </a>
+          )}
+        </div>
+      </div>
+    );
+  } else if (state.status === 'error') {
+    banner = (
+      <div
+        className={`${styles.verifyBanner} ${styles.verifyBannerError}`}
+        data-download-verify-state="error"
+      >
+        <p className={styles.verifyErrorTitle}>
+          {text.verifyError}
+          {state.reason === 'http_error' && state.httpStatus ? ` (HTTP ${state.httpStatus})` : ''}
+        </p>
+        <div className={styles.verifyBannerActions}>
+          <button type="button" className={styles.verifyActionButton} onClick={onRetry}>
+            {text.retry} ↻<span className="sr-only">{` (${asset.name})`}</span>
+          </button>
+          {githubSource && (
+            <a
+              className={styles.verifyBypassLink}
+              href={githubSource.url}
+              data-digest-bypass-link
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {text.githubBypass} ↗<span className="sr-only">{` (${asset.name})`}</span>
             </a>
           )}
         </div>
@@ -734,32 +844,26 @@ function DownloadVerifyStatus({
   }
 
   return (
-    <div
-      className={`${styles.verifyBanner} ${styles.verifyBannerError}`}
-      data-download-verify-state="error"
-      role="alert"
-    >
-      <p className={styles.verifyErrorTitle}>
-        {text.verifyError}
-        {state.reason === 'http_error' && state.httpStatus ? ` (HTTP ${state.httpStatus})` : ''}
-      </p>
-      <div className={styles.verifyBannerActions}>
-        <button type="button" className={styles.verifyActionButton} onClick={onRetry}>
-          {text.retry} ↻
-        </button>
-        {githubSource && (
-          <a
-            className={styles.verifyBypassLink}
-            href={githubSource.url}
-            data-digest-bypass-link
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {text.githubBypass} ↗
-          </a>
-        )}
+    <>
+      <div
+        className="sr-only"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-download-verify-live
+      >
+        {politeAnnouncement}
       </div>
-    </div>
+      <div
+        className="sr-only"
+        role="alert"
+        aria-atomic="true"
+        data-download-verify-alert
+      >
+        {alertAnnouncement}
+      </div>
+      {banner}
+    </>
   );
 }
 
@@ -787,8 +891,16 @@ function PortableDownloadSection({
   const edgeDirectHref = mirrorCandidates(asset, channel)?.edge ?? null;
   const verifyHref = resolveVerifiedDownloadUrl(primaryHref, useEdge, edgeDirectHref);
   const descriptionId = useId();
-  const { verifyState, handlePrimaryClick, startVerifiedDownload, cancelDownload } =
-    useVerifiedDownload(asset, verifyHref, source);
+  const {
+    verifyState,
+    liveNotice,
+    isBusy,
+    primaryTriggerRef,
+    cancelButtonRef,
+    handlePrimaryClick,
+    retryDownload,
+    cancelDownload,
+  } = useVerifiedDownload(asset, verifyHref, source);
 
   return (
     <div
@@ -798,9 +910,12 @@ function PortableDownloadSection({
       data-asset-sha256={asset.sha256}
     >
       <a
+        ref={primaryTriggerRef}
         className={styles.portableStub}
         href={primaryHref}
         aria-describedby={descriptionId}
+        aria-busy={isBusy || undefined}
+        aria-disabled={isBusy || undefined}
         data-auto-source={useEdge ? 'edge' : 'official'}
         onClick={handlePrimaryClick}
       >
@@ -818,8 +933,10 @@ function PortableDownloadSection({
       <DownloadVerifyStatus
         asset={asset}
         state={verifyState}
+        liveNotice={liveNotice}
         text={text}
-        onRetry={startVerifiedDownload}
+        cancelButtonRef={cancelButtonRef}
+        onRetry={retryDownload}
         onCancel={cancelDownload}
       />
       <AssetIntegrity asset={asset} source={source} text={text} />
@@ -862,8 +979,16 @@ function AssetCard({
   const title = overrideTitle ?? (asset.kind.startsWith('windows-installer') ? text.windows : text.portable);
   const hint = overrideHint ?? (asset.kind.startsWith('windows-installer') ? text.windowsHint : text.portableHint);
   const showRecommended = Boolean(isRecommended);
-  const { verifyState, handlePrimaryClick, startVerifiedDownload, cancelDownload } =
-    useVerifiedDownload(asset, verifyHref, source);
+  const {
+    verifyState,
+    liveNotice,
+    isBusy,
+    primaryTriggerRef,
+    cancelButtonRef,
+    handlePrimaryClick,
+    retryDownload,
+    cancelDownload,
+  } = useVerifiedDownload(asset, verifyHref, source);
 
   return (
     <article
@@ -883,9 +1008,12 @@ function AssetCard({
       <h2>{title}</h2>
       <p>{hint}</p>
       <a
+        ref={primaryTriggerRef}
         className={styles.download}
         href={primaryHref}
         aria-label={`${text.download} ${asset.name}`}
+        aria-busy={isBusy || undefined}
+        aria-disabled={isBusy || undefined}
         data-auto-source={useEdge?'edge':'official'}
         onClick={handlePrimaryClick}
       >
@@ -895,8 +1023,10 @@ function AssetCard({
       <DownloadVerifyStatus
         asset={asset}
         state={verifyState}
+        liveNotice={liveNotice}
         text={text}
-        onRetry={startVerifiedDownload}
+        cancelButtonRef={cancelButtonRef}
+        onRetry={retryDownload}
         onCancel={cancelDownload}
       />
       <AssetIntegrity asset={asset} source={source} text={text} />
@@ -921,7 +1051,9 @@ function AssetIntegrity({
   text: DownloadCopy;
 }) {
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [copySeq, setCopySeq] = useState(0);
   const [fileVerifyState, setFileVerifyState] = useState<LocalFileVerifyState>({ status: 'idle' });
+  const [fileVerifySeq, setFileVerifySeq] = useState(0);
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileCheckSeqRef = useRef(0);
   const fileInputId = useId();
@@ -947,16 +1079,19 @@ function AssetIntegrity({
         typeof navigator.clipboard.writeText !== 'function'
       ) {
         setCopyState('failed');
+        setCopySeq((seq) => seq + 1);
         return;
       }
       await navigator.clipboard.writeText(asset.sha256);
       setCopyState('copied');
+      setCopySeq((seq) => seq + 1);
       resetTimerRef.current = setTimeout(() => {
         setCopyState('idle');
         resetTimerRef.current = null;
       }, COPY_RESET_DELAY_MS);
     } catch {
       setCopyState('failed');
+      setCopySeq((seq) => seq + 1);
     }
   }
 
@@ -966,6 +1101,7 @@ function AssetIntegrity({
     if (!file) return;
     const seq = ++fileCheckSeqRef.current;
     setFileVerifyState({ status: 'checking', fileName: file.name });
+    setFileVerifySeq((prev) => prev + 1);
     try {
       const result = await verifyBlobSha256(file, asset.sha256);
       if (fileCheckSeqRef.current !== seq) return;
@@ -974,16 +1110,49 @@ function AssetIntegrity({
         fileName: file.name,
         actualSha256: result.actualSha256,
       });
+      setFileVerifySeq((prev) => prev + 1);
     } catch {
       if (fileCheckSeqRef.current !== seq) return;
       setFileVerifyState({ status: 'error', fileName: file.name });
+      setFileVerifySeq((prev) => prev + 1);
     }
   }
+
+  const copyLiveSuffix = copySeq % 2 === 1 ? '\u00A0' : '';
+  const copyLiveMessage =
+    copyState === 'copied'
+      ? `${text.copied} (${asset.name})${copyLiveSuffix}`
+      : copyState === 'failed'
+        ? `${text.copyFailed} (${asset.name})${copyLiveSuffix}`
+        : '';
+
+  const fileVerifySuffix = fileVerifySeq % 2 === 1 ? '\u00A0' : '';
+  const fileVerifyMessage =
+    fileVerifyState.status === 'checking'
+      ? `${text.verifyLocalChecking} (${fileVerifyState.fileName})`
+      : fileVerifyState.status === 'match'
+        ? `${text.verifyLocalMatch} (${fileVerifyState.fileName})`
+        : fileVerifyState.status === 'mismatch'
+          ? `${text.verifyLocalMismatch} (${fileVerifyState.fileName})`
+          : fileVerifyState.status === 'error'
+            ? `${text.verifyLocalError} (${fileVerifyState.fileName})`
+            : '';
+  const fileVerifyPoliteMessage =
+    fileVerifyState.status === 'checking' || fileVerifyState.status === 'match'
+      ? `${fileVerifyMessage}${fileVerifySuffix}`
+      : '';
+  const fileVerifyAlertMessage =
+    fileVerifyState.status === 'mismatch' || fileVerifyState.status === 'error'
+      ? `${fileVerifyMessage}${fileVerifySuffix}`
+      : '';
 
   return (
     <details className={styles.integrity} data-asset-integrity={asset.key}>
       <summary className={styles.integritySummary}>
-        <span>{text.integrity}</span>
+        <span>
+          {text.integrity}
+          <span className="sr-only">{` (${asset.name})`}</span>
+        </span>
       </summary>
       <div className={styles.integrityBody}>
         <div className={styles.integrityToolbar}>
@@ -991,6 +1160,7 @@ function AssetIntegrity({
           <div className={styles.integrityToolbarActions}>
             <label htmlFor={fileInputId} className={styles.verifyFileTrigger}>
               {text.verifyLocalFile}
+              <span className="sr-only">{` (${asset.name})`}</span>
               <input
                 id={fileInputId}
                 type="file"
@@ -1007,17 +1177,44 @@ function AssetIntegrity({
               onClick={handleCopy}
             >
               {copyState === 'copied' ? text.copied : text.copy}
+              <span className="sr-only">{` (${asset.name})`}</span>
             </button>
           </div>
         </div>
+        <span
+          className="sr-only"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          data-copy-live
+        >
+          {copyLiveMessage}
+        </span>
         {copyState === 'failed' && (
-          <p className={styles.copyFeedback} data-copy-feedback role="status">
+          <p className={styles.copyFeedback} data-copy-feedback>
             {text.copyFailed}
           </p>
         )}
         <code className={styles.hashCode} data-sha256-value>
           {asset.sha256}
         </code>
+        <div
+          className="sr-only"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          data-file-verify-live
+        >
+          {fileVerifyPoliteMessage}
+        </div>
+        <div
+          className="sr-only"
+          role="alert"
+          aria-atomic="true"
+          data-file-verify-alert
+        >
+          {fileVerifyAlertMessage}
+        </div>
         {fileVerifyState.status !== 'idle' && (
           <div
             className={`${styles.verifyFileResult} ${
@@ -1028,21 +1225,8 @@ function AssetIntegrity({
                   : ''
             }`}
             data-file-verify-state={fileVerifyState.status}
-            role={
-              fileVerifyState.status === 'mismatch' || fileVerifyState.status === 'error'
-                ? 'alert'
-                : 'status'
-            }
           >
-            <p className={styles.verifyFileMessage}>
-              {fileVerifyState.status === 'checking'
-                ? `${text.verifyLocalChecking} (${fileVerifyState.fileName})`
-                : fileVerifyState.status === 'match'
-                  ? `${text.verifyLocalMatch} (${fileVerifyState.fileName})`
-                  : fileVerifyState.status === 'mismatch'
-                    ? `${text.verifyLocalMismatch} (${fileVerifyState.fileName})`
-                    : `${text.verifyLocalError} (${fileVerifyState.fileName})`}
-            </p>
+            <p className={styles.verifyFileMessage}>{fileVerifyMessage}</p>
             {fileVerifyState.status === 'mismatch' && (
               <code className={styles.verifyFileHash} data-file-actual-sha256>
                 {fileVerifyState.actualSha256}
@@ -1058,7 +1242,7 @@ function AssetIntegrity({
             target="_blank"
             rel="noopener noreferrer"
           >
-            {text.checksum} ↗
+            {text.checksum} ↗<span className="sr-only">{` (${asset.name})`}</span>
           </a>
           {source === 'official' && githubSource && (
             <a
@@ -1068,7 +1252,7 @@ function AssetIntegrity({
               target="_blank"
               rel="noopener noreferrer"
             >
-              {text.githubFallback} ↗
+              {text.githubFallback} ↗<span className="sr-only">{` (${asset.name})`}</span>
             </a>
           )}
         </div>

@@ -559,6 +559,15 @@
   box-shadow: 5px 6px 0 rgba(48, 41, 75, 0.28);
 }
 
+.download[aria-disabled="true"] {
+  cursor: progress;
+  opacity: 0.78;
+}
+
+.download[aria-disabled="true"]:hover {
+  transform: none;
+}
+
 /* Tear-off ticket stub with hollowed-out side notches for portable ZIP */
 .portableContainer {
   --stub-border: rgba(106, 90, 205, 0.36);
@@ -638,6 +647,15 @@
   --stub-border: var(--tb-violet);
   transform: translateY(-2px) rotate(0.3deg);
   filter: drop-shadow(4px 6px 0 rgba(106, 90, 205, 0.14));
+}
+
+.portableStub[aria-disabled="true"] {
+  cursor: progress;
+  opacity: 0.78;
+}
+
+.portableStub[aria-disabled="true"]:hover {
+  transform: none;
 }
 
 .portableRow {
