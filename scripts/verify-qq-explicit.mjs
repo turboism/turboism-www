@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
+import { launchHeadlessChromium } from "./playwright-bootstrap.mjs";
 process.env.QQ_ROUTES ||= "/,/sponsor,/download";
 await import("../src/brand/verify-qq.mjs");
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || "playwright");
 const origin = process.env.SITE_ORIGIN || "http://127.0.0.1:3000";
 const descriptions = {
   en: "Tools, plugins, and automation.",
@@ -19,10 +18,7 @@ const removedSponsorLeads = {
 };
 const report = [];
 await mkdir("artifacts/qq-explicit", { recursive: true });
-const browser = await chromium.launch({
-  headless: true,
-  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
-});
+const browser = await launchHeadlessChromium();
 try {
   for (const width of [1440, 390, 320])
     for (const locale of ["en", "zh", "ja", "ko"]) {

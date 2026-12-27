@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
+import { launchHeadlessChromium, waitForUrlReady } from "./playwright-bootstrap.mjs";
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const startServer = process.argv.includes("--start-server");
 const origin =
   process.env.SITE_ORIGIN || (startServer ? "http://127.0.0.1:3107" : "http://127.0.0.1:3000");
@@ -33,18 +33,14 @@ const report = [];
 let browser;
 await mkdir("artifacts/mobile-home", { recursive: true });
 try {
-  for (let attempt = 0; attempt < 90; attempt++) {
-    try {
-      if ((await fetch(origin, { signal: AbortSignal.timeout(2000) })).ok) break;
-    } catch {}
-    if (attempt === 89 || (server && server.exitCode !== null))
-      throw new Error(`Test server failed: ${serverLog}`);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-  }
-  browser = await chromium.launch({
-    headless: true,
-    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
+  await waitForUrlReady(origin, {
+    maxAttempts: 90,
+    intervalMs: 1000,
+    timeoutMs: 2000,
+    errorMessage: () => `Test server failed: ${serverLog}`,
+    shouldAbort: () => Boolean(server && server.exitCode !== null),
   });
+  browser = await launchHeadlessChromium();
   const locales = (process.env.HOME_LOCALES || "en,zh,ja,ko").split(",");
   for (const [width, height] of [
     [320, 568],

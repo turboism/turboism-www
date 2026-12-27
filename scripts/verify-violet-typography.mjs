@@ -1,15 +1,10 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+import { launchHeadlessChromium } from "./playwright-bootstrap.mjs";
 const origin = process.env.SITE_ORIGIN || "http://127.0.0.1:3000";
 const directory = "artifacts/violet/typography";
 await mkdir(directory, { recursive: true });
-const browser = await chromium.launch({
-  headless: true,
-  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
-});
+const browser = await launchHeadlessChromium();
 const report = [];
 const failures = [];
 const check = (name, actual, expected = true) => {

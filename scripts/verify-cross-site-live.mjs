@@ -1,8 +1,7 @@
 /** Read-only public-site acceptance: no account, catalog or download mutations. */
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || "playwright");
+import { launchHeadlessChromium } from "./playwright-bootstrap.mjs";
 const origin = "https://turboism.dev";
 const routes = [
   "/",
@@ -16,7 +15,7 @@ const routes = [
 ];
 const report = [];
 await mkdir("artifacts/cross-site-language", { recursive: true });
-const browser = await chromium.launch({ headless: true });
+const browser = await launchHeadlessChromium();
 try {
   for (const width of [1440, 390]) {
     const context = await browser.newContext({
