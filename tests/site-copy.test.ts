@@ -78,7 +78,11 @@ test("SEO metadata, update API docs, and download/about links stay aligned with 
   assert.match(seo, /operatingSystem:\s*"Windows"/);
   assert.doesNotMatch(seo, /operatingSystem:\s*"Windows,\s*macOS"/);
 
-  assert.match(updateApi, /0\.70\.16.*Stable.*offline GraalJS/);
+  assert.doesNotMatch(updateApi, /offline GraalJS/i);
+  assert.match(
+    updateApi,
+    /0\.70\.16.*Stable.*optional on-demand download.*Turboism Settings > Performance/,
+  );
   assert.match(updateApi, /0\.70\.17\+.*Beta and nightly.*out-of-process Python SDK runtime/);
 
   assert.match(
