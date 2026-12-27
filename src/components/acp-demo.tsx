@@ -11,6 +11,17 @@ type Phase = "working" | "done";
 const INTRO_MS = 2600;
 const CONNECT_MS = 1500;
 const NOTICE_MS = 3200;
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (element) =>
+      !element.hasAttribute("inert") &&
+      !element.closest("[inert]") &&
+      (element.offsetParent !== null || element.getClientRects().length > 0),
+  );
+}
 
 function Glyph({ children }: { children: ReactNode }) {
   return (
@@ -139,6 +150,10 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
   const menuPanelRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const settingsTrigger = useRef<HTMLButtonElement>(null);
+  const settingsReturnFocusRef = useRef<HTMLElement | null>(null);
+  const reopenRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const pendingWindowFocusRef = useRef<"reopen" | "close" | null>(null);
   const menuTriggerRefs = useRef<Partial<Record<MenuKey, HTMLButtonElement | null>>>({});
   const active = draftSession ? null : copy.sessions.items[session];
 
@@ -203,7 +218,22 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
     dialogRef.current?.querySelector<HTMLElement>("input, textarea, select, button")?.focus();
   }, [settingsOpen]);
 
-  function openSettings() {
+  useEffect(() => {
+    const target = pendingWindowFocusRef.current;
+    if (!target) return;
+    pendingWindowFocusRef.current = null;
+    if (closed && target === "reopen") {
+      reopenRef.current?.focus();
+    } else if (!closed && target === "close") {
+      closeRef.current?.focus();
+    }
+  }, [closed]);
+
+  function openSettings(returnTarget?: HTMLElement | null) {
+    settingsReturnFocusRef.current =
+      returnTarget ??
+      (document.activeElement instanceof HTMLElement ? document.activeElement : null) ??
+      settingsTrigger.current;
     setMenu(null);
     setSettingsOpen(true);
   }
@@ -213,7 +243,64 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
   }
   function closeSettings() {
     setSettingsOpen(false);
-    settingsTrigger.current?.focus();
+    const target = settingsReturnFocusRef.current ?? settingsTrigger.current;
+    settingsReturnFocusRef.current = null;
+    window.requestAnimationFrame(() => target?.focus());
+  }
+  function onMenuTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>, key: MenuKey) {
+    if (event.key !== "ArrowDown") return;
+    event.preventDefault();
+    if (menu === key) {
+      menuPanelRef.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
+    } else {
+      setMenu(key);
+    }
+  }
+  function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Tab") {
+      setMenu(null);
+      return;
+    }
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('[role^="menuitem"]'),
+    );
+    if (items.length === 0) return;
+    const currentIndex = items.indexOf(document.activeElement as HTMLElement);
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      items[currentIndex < 0 ? 0 : (currentIndex + 1) % items.length]?.focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      items[currentIndex <= 0 ? items.length - 1 : currentIndex - 1]?.focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      items[0]?.focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      items[items.length - 1]?.focus();
+    }
+  }
+  function onDialogKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "Tab") return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const focusables = getFocusableElements(dialog);
+    if (focusables.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (event.shiftKey) {
+      if (!current || current === first || !dialog.contains(current)) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (!current || current === last || !dialog.contains(current)) {
+      event.preventDefault();
+      first.focus();
+    }
   }
   function showNotice() {
     setNotice((value) => value + 1);
@@ -243,9 +330,7 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
       closeSettings();
     } else if (menu) {
       event.stopPropagation();
-      const openMenu = menu;
-      setMenu(null);
-      window.requestAnimationFrame(() => menuTriggerRefs.current[openMenu]?.focus());
+      closeMenuAndRefocus(menu);
     } else if (maximized) {
       event.stopPropagation();
       setMaximized(false);
@@ -285,7 +370,7 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
         setMenu(null);
         promptRef.current?.focus();
       } else if (key === "agent") {
-        if (value === "manage") openSettings();
+        if (value === "manage") openSettings(menuTriggerRefs.current.agent);
         else closeMenuAndRefocus("agent");
       } else {
         if (key === "approval") setApproval(value === "ask" ? "ask" : "auto");
@@ -311,6 +396,7 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
                 : copy.composer.sdk
         }
         ref={menuPanelRef}
+        onKeyDown={onMenuKeyDown}
       >
         {items.map((item) => (
           <button
@@ -319,6 +405,7 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
             className="vh-acp-pop-item"
             role={radio ? "menuitemradio" : "menuitem"}
             aria-checked={radio ? selected === item.value : undefined}
+            tabIndex={-1}
             onClick={() => pick(item.value)}
           >
             <span className="vh-acp-pop-text">
@@ -350,7 +437,15 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
       <div className="vh-acp-stage">
         {closed ? (
           <div className="vh-acp-closed">
-            <button type="button" className="vh-acp-reopen" onClick={() => setClosed(false)}>
+            <button
+              ref={reopenRef}
+              type="button"
+              className="vh-acp-reopen"
+              onClick={() => {
+                pendingWindowFocusRef.current = "close";
+                setClosed(false);
+              }}
+            >
               {copy.reopen}
             </button>
           </div>
@@ -358,6 +453,7 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
           <div className="vh-acp-frame" data-minimized={minimized} data-maximized={maximized}>
             <div
               className="vh-acp-titlebar"
+              inert={settingsOpen}
               onDoubleClick={(event) => {
                 if (
                   event.target instanceof Element &&
@@ -384,7 +480,7 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
                   className="vh-acp-icon"
                   aria-label={copy.controls.settings}
                   title={copy.controls.settings}
-                  onClick={openSettings}
+                  onClick={() => openSettings(settingsTrigger.current)}
                   data-acp-trigger
                 >
                   <GearIcon />
@@ -411,11 +507,15 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
                   {maximized ? <RestoreIcon /> : <MaximizeIcon />}
                 </button>
                 <button
+                  ref={closeRef}
                   type="button"
                   className="vh-acp-icon vh-acp-close"
                   aria-label={copy.controls.close}
                   title={copy.controls.close}
                   onClick={() => {
+                    pendingWindowFocusRef.current = "reopen";
+                    setMenu(null);
+                    setSettingsOpen(false);
                     setClosed(true);
                     setMaximized(false);
                   }}
@@ -424,7 +524,7 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
                 </button>
               </div>
             </div>
-            <div className="vh-acp-body">
+            <div className="vh-acp-body" inert={settingsOpen}>
               <aside className="vh-acp-sessions" aria-label={copy.sessions.listLabel}>
                 <div className="vh-acp-sessions-head">
                   <span>{copy.sessions.label}</span>
@@ -474,12 +574,15 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
                 </div>
                 <div
                   className="vh-acp-transcript"
-                  role="log"
-                  aria-live="polite"
+                  tabIndex={0}
+                  role="region"
+                  aria-label={copy.transcriptLabel}
                   ref={transcriptRef}
                 >
                   <div
                     className="vh-acp-messages"
+                    role="log"
+                    aria-live="polite"
                     key={`${draftSession ? "new" : session}-${replay}`}
                   >
                     {active ? (
@@ -607,6 +710,7 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
                           aria-expanded={menu === "approval"}
                           title={copy.approval.label}
                           onClick={() => setMenu(menu === "approval" ? null : "approval")}
+                          onKeyDown={(event) => onMenuTriggerKeyDown(event, "approval")}
                         >
                           {approval === "auto" ? copy.approval.auto : copy.approval.ask}
                           <CaretIcon />
@@ -651,6 +755,7 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
                             aria-haspopup="menu"
                             aria-expanded={menu === "quick"}
                             onClick={() => setMenu(menu === "quick" ? null : "quick")}
+                            onKeyDown={(event) => onMenuTriggerKeyDown(event, "quick")}
                           >
                             <CommandIcon />
                             <span className="vh-acp-tool-btn-text">{copy.quick.label}</span>
@@ -671,6 +776,7 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
                             aria-label={`${copy.composer.agent}: Pi`}
                             title={copy.composer.agent}
                             onClick={() => setMenu(menu === "agent" ? null : "agent")}
+                            onKeyDown={(event) => onMenuTriggerKeyDown(event, "agent")}
                           >
                             <AgentIcon />
                             <span className="vh-acp-tool-btn-text">Pi</span>
@@ -690,6 +796,7 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
                             aria-expanded={menu === "sdk"}
                             title={copy.composer.sdk}
                             onClick={() => setMenu(menu === "sdk" ? null : "sdk")}
+                            onKeyDown={(event) => onMenuTriggerKeyDown(event, "sdk")}
                           >
                             <span className="vh-acp-tool-btn-text">
                               SDK {copy.composer.sdks[sdk]}
@@ -746,6 +853,7 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
                   aria-modal="true"
                   aria-labelledby="acp-settings-title"
                   ref={dialogRef}
+                  onKeyDown={onDialogKeyDown}
                 >
                   <div className="vh-acp-dialog-head">
                     <h3 id="acp-settings-title">{copy.settings.title}</h3>

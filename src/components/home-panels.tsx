@@ -262,6 +262,15 @@ export function HomePanels({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest(
+        'input, textarea, select, [contenteditable], [role="dialog"], [role="menu"]',
+      )
+    ) {
+      return;
+    }
     const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
     if (!keys.includes(event.key)) return;
     event.preventDefault();
@@ -304,7 +313,6 @@ export function HomePanels({
       lang={lang === "zh" ? "zh-CN" : lang}
       aria-label={copy.region}
       ref={section}
-      onKeyDown={onKeyDown}
       onFocus={(event) => {
         if (!onRotateControl(event.target)) setFocused(true);
       }}
@@ -320,7 +328,12 @@ export function HomePanels({
       }}
     >
       <div className="vh-acp-tabbar">
-        <div className="vh-acp-tabs" role="tablist" aria-label={copy.tabsLabel}>
+        <div
+          className="vh-acp-tabs"
+          role="tablist"
+          aria-label={copy.tabsLabel}
+          onKeyDown={onKeyDown}
+        >
           {TABS.map((key) => (
             <button
               key={key}
