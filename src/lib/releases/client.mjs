@@ -1,3 +1,4 @@
+import { LimitedBodyError, decodeStrictUtf8Json, readLimitedBytes } from "./http-helpers.mjs";
 import { optionalReleaseNotes } from "./release-details.mjs";
 /** Read-only client for the independent release API; legacy Updates is never queried. */
 export const API_ORIGIN = "https://api.turboism.dev";
@@ -251,37 +252,15 @@ async function fetchUpdateDocument(channel, fetcher, signal) {
     throw new ReleaseFetchError("INVALID_RESPONSE", `unexpected content-type "${type}"`);
   let bytes;
   try {
-    const reader = response.body.getReader();
-    let size = 0;
-    const chunks = [];
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.length;
-        if (size > MAX_DOCUMENT_BYTES) {
-          await reader.cancel();
-          throw new ReleaseFetchError("INVALID_RESPONSE", "oversized update document");
-        }
-        chunks.push(value);
-      }
-    } finally {
-      reader.releaseLock();
-    }
-    bytes = new Uint8Array(size);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.length;
-    }
+    bytes = await readLimitedBytes(response, MAX_DOCUMENT_BYTES);
   } catch (error) {
+    if (error instanceof LimitedBodyError && error.code === "OVERSIZED") {
+      throw new ReleaseFetchError("INVALID_RESPONSE", "oversized update document");
+    }
     throw failureFrom(error);
   }
   try {
-    const document = validateUpdateDocument(
-      JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)),
-      channel,
-    );
+    const document = validateUpdateDocument(decodeStrictUtf8Json(bytes), channel);
     if (document.status === "unavailable")
       console.warn(`[releases] ${channel} API reports status "unavailable"`);
     return document;

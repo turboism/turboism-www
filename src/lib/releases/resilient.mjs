@@ -1,20 +1,10 @@
 import { loadUpdateDocument, validateUpdateDocument } from "./client.mjs";
+import { resolveGithubToken } from "./http-helpers.mjs";
 const REPO = "https://github.com/turboism/Turboism";
 const GITHUB_API_VERSION = "2022-11-28";
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Transport-level failures that say nothing about the content; anything else (e.g. INVALID_RESPONSE) must fail closed. */
 const FALLBACK_CODES = new Set(["TIMEOUT", "NETWORK", "HTTP_ERROR", "BLOCKED", "SYNC_UNAVAILABLE"]);
-
-function resolveGithubToken(options) {
-  const raw =
-    options && "githubToken" in options
-      ? options.githubToken
-      : typeof window === "undefined" && typeof process !== "undefined"
-        ? process.env?.GITHUB_TOKEN
-        : undefined;
-  if (typeof raw !== "string") return "";
-  return raw.trim();
-}
 
 export function parseGitHubReleaseFallback(raw, channel) {
   if (!raw || typeof raw !== "object") return null;
