@@ -322,6 +322,34 @@ test("changelog, download, features, and homepage CSS meet WCAG 2.2 AA contrast 
       bgSelector: ".violet-home",
       expectedToken: "var(--tb-muted)",
     },
+    {
+      file: "violet-home.css",
+      rules: violetHomeRules,
+      fgSelector: ".vh-feat-index",
+      bgSelector: ".vh-feat-card",
+      expectedToken: "var(--tb-violet)",
+    },
+    {
+      file: "violet-home.css",
+      rules: violetHomeRules,
+      fgSelector: ".vh-acp-session[aria-current='true'] .vh-acp-session-date",
+      bgSelector: ".vh-acp-session[aria-current='true']",
+      expectedToken: "var(--tb-on-violet-muted)",
+    },
+    {
+      file: "violet-home.css",
+      rules: violetHomeRules,
+      fgSelector: ".vh-acp-tool[data-state='done'] .vh-acp-tool-state",
+      bgSelector: ".vh-acp-tool",
+      expectedToken: "#16774C",
+    },
+    {
+      file: "violet-home.css",
+      rules: violetHomeRules,
+      fgSelector: ".vh-acp-tool[data-state='wait'] .vh-acp-tool-state",
+      bgSelector: ".vh-acp-tool",
+      expectedToken: "#9A5B13",
+    },
   ];
 
   for (const pairing of explicitPairings) {
