@@ -19,7 +19,7 @@ if (process.env.STAGE_FAIL === '1') { console.error('simulated transport failure
 if (args[0] !== 'curl') process.exit(2);
 switch (args[1]) {
   case '/': process.stdout.write('<h1 id="violet-heading">Just create</h1><a class="vh-primary" href="/download">Download</a><link rel="stylesheet" href="/_next/static/test.css">'); break;
-  case '/_next/static/test.css': process.stdout.write('--font-violet-latin;--font-violet-zh;--font-violet-ja;text-underline-offset'); break;
+  case '/_next/static/test.css': process.stdout.write('--font-violet-latin;--font-violet-zh;--font-violet-ja;.vh-code-pre:focus-visible{outline:2px solid var(--tb-violet);outline-offset:-2px}'); break;
   case '/download': process.stdout.write('Turboism'); break;
   default: process.exit(22);
 }

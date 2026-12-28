@@ -147,8 +147,8 @@ async function main(targetUrl) {
     assert.ok(css.includes(variable), `Missing deployed webfont variable: ${variable}`);
   }
   assert.ok(
-    css.includes("text-underline-offset"),
-    "The borderless keyboard focus treatment must be present",
+    css.includes("vh-code-pre:focus-visible"),
+    "The homepage keyboard focus treatment must be present",
   );
   const download = await read("/download");
   assert.ok(download.includes("Turboism"), "The download route must render the product page");
