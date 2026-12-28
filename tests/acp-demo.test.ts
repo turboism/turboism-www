@@ -96,6 +96,9 @@ test("ACP chrome keeps the lavender title bar, paper card and tabbed composer", 
     source,
     /control\.getBoundingClientRect\(\)\.right - card\.getBoundingClientRect\(\)\.left/,
   );
+  assert.match(source, /!card\.offsetParent \|\|\s*!control\.offsetParent/);
+  assert.match(source, /if \(end <= 14\) return;/);
+  assert.match(source, /void document\.fonts\.ready\.then\(sync\);[\s\S]*?\}, \[lang, closed\]\);/);
   assert.match(source, /"--vh-acp-tab-path": `path\("M 0 14/);
   assert.match(
     homeCss,
@@ -257,14 +260,16 @@ test("ACP message rail counts user turns, marks the current turn and jumps to it
     /node\.scrollTo\(\{\s*top: Math\.max\(0, offset - transcriptInset\(node\)\)/,
   );
   assert.match(source, /prefers-reduced-motion: reduce/);
+  assert.match(homeCss, /\.vh-acp-rail button \{[^}]*width: 27px; height: 24px;/);
+  assert.match(homeCss, /\.vh-acp-rail button::before \{[^}]*width: 15px; height: 3px;/);
   assert.match(
     homeCss,
-    /\.vh-acp-rail button\[data-active='true'\] \{ width: 27px; opacity: 1; \}/,
+    /\.vh-acp-rail button\[data-active='true'\]::before \{ width: 27px; opacity: 1; \}/,
   );
   assert.doesNotMatch(homeCss, /\.vh-acp-rail \{[^}]*pointer-events: none/);
   assert.match(
     homeCss,
-    /\.vh-acp-rail button:focus-visible \{ outline: 2px solid var\(--tb-violet\)/,
+    /\.vh-acp-rail button:focus-visible::before \{ outline: 2px solid var\(--tb-violet\)/,
   );
 });
 
@@ -276,6 +281,8 @@ test("ACP composer puts the model selector next to the agent chip with channel s
   );
   assert.match(source, /note: item\.channel/);
   assert.match(source, /onClick=\{\(\) => setMenu\(menu === "model" \? null : "model"\)\}/);
+  assert.match(source, /data-align=\{key === "sdk" \|\| key === "model" \? "end" : "start"\}/);
+  assert.doesNotMatch(homeCss, /\.vh-acp-sdk\b/);
 });
 
 test("ACP Agent Settings modal traps Tab focus, applies inert to background chrome, and restores focus to the actual opener", () => {

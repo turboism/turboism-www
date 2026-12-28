@@ -280,9 +280,18 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
     let cancelled = false;
     const sync = () => {
       const control = head.lastElementChild;
-      if (cancelled || !control) return;
+      if (cancelled || !(control instanceof HTMLElement)) return;
+      if (
+        !card.offsetParent ||
+        !control.offsetParent ||
+        card.offsetWidth === 0 ||
+        control.offsetWidth === 0
+      ) {
+        return;
+      }
       const end =
         Math.round(control.getBoundingClientRect().right - card.getBoundingClientRect().left) + 2;
+      if (end <= 14) return;
       setTabEnd((value) => (value === end ? value : end));
     };
     sync();
@@ -294,7 +303,7 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
       cancelled = true;
       observer.disconnect();
     };
-  }, [lang]);
+  }, [lang, closed]);
 
   useEffect(() => {
     if (!menu) return;
@@ -495,7 +504,7 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
       <div
         className="vh-acp-pop"
         data-side={side}
-        data-align={key === "sdk" ? "end" : "start"}
+        data-align={key === "sdk" || key === "model" ? "end" : "start"}
         data-acp-menu
         data-wide={key === "quick" ? "true" : undefined}
         role="menu"
