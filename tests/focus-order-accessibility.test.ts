@@ -10,6 +10,14 @@ const changelogPageSource = readFileSync(
   new URL("../src/components/changelog-page.tsx", import.meta.url),
   "utf8",
 );
+const changelogPageCss = readFileSync(
+  new URL("../src/components/changelog-page.module.css", import.meta.url),
+  "utf8",
+);
+const revealSource = readFileSync(
+  new URL("../src/components/motion/reveal.tsx", import.meta.url),
+  "utf8",
+);
 
 test("DownloadPageView keeps one persistent release notes toggle button with aria-expanded, aria-controls, and reduced-motion scrolling", () => {
   // Creates a unique ID for the release notes container and binds it on notesBody.
@@ -152,5 +160,69 @@ test("DownloadPageView restores focus across SHA-256 verification states, scopes
   assert.match(
     integritySource,
     /className="sr-only"\s+role="alert"\s+aria-atomic="true"\s+data-file-verify-alert/,
+  );
+});
+
+test("ChangelogPageView preserves load-more focus during loading, restores focus on error, renders paginated entries immediately, and styles focused headings", () => {
+  // Binds loadMoreButtonRef and uses aria-disabled instead of native disabled so focus never drops to body.
+  assert.match(
+    changelogPageSource,
+    /const\s+loadMoreButtonRef\s*=\s*useRef<HTMLButtonElement>\(null\)/,
+  );
+  const loadMoreButtonMatch = changelogPageSource.match(
+    /<button[\s\S]*?data-changelog-load-more[\s\S]*?>/,
+  );
+  assert.ok(loadMoreButtonMatch, "load-more button must exist");
+  const loadMoreButtonTag = loadMoreButtonMatch[0];
+  assert.match(loadMoreButtonTag, /ref=\{loadMoreButtonRef\}/);
+  assert.match(loadMoreButtonTag, /aria-disabled=\{isLoadingMore \|\| undefined\}/);
+  assert.match(loadMoreButtonTag, /aria-busy=\{isLoadingMore \|\| undefined\}/);
+  assert.doesNotMatch(loadMoreButtonTag, /\bdisabled=\{isLoadingMore\}/);
+
+  // Restores focus to loadMoreButtonRef on both non-ready and catch error paths inside fetchNextBatch.
+  const fetchNextBatchMatch = changelogPageSource.match(
+    /const\s+fetchNextBatch\s*=\s*useCallback\([\s\S]*?\n\s*\);/,
+  );
+  assert.ok(fetchNextBatchMatch, "fetchNextBatch must exist");
+  assert.equal(
+    fetchNextBatchMatch[0].match(/loadMoreButtonRef\.current\?\.focus\(\)/g)?.length ?? 0,
+    2,
+    "fetchNextBatch must restore focus to loadMoreButtonRef on both non-ready and catch failure branches",
+  );
+
+  // Passes immediate prop to Reveal for paginated entries and Reveal supports immediate rendering.
+  assert.match(revealSource, /immediate\?:\s*boolean;/);
+  assert.match(
+    revealSource,
+    /if\s*\(immediate\)\s*\{\s*return\s*<div className=\{className\}>\{children\}<\/div>;\s*\}/,
+  );
+  assert.match(
+    changelogPageSource,
+    /<Reveal\s+key=\{entry\.tag\}\s+index=\{index\}\s+immediate=\{index\s*>=\s*CHANGELOG_PAGE_SIZE\}/,
+  );
+
+  // Marks programmatic heading focus and clears it on blur so focus ring is visible across browsers.
+  assert.match(changelogPageSource, /target\.dataset\.programmaticFocus\s*=\s*"true"/);
+  assert.match(
+    changelogPageSource,
+    /onBlur=\{\(event\)\s*=>\s*\{\s*delete event\.currentTarget\.dataset\.programmaticFocus;\s*\}\}/,
+  );
+
+  // Defines violet focus ring on .entryTitleRow h2 and aria-disabled styles on .loadMoreButton.
+  assert.match(
+    changelogPageCss,
+    /\.entryTitleRow h2:focus:not\(:focus-visible\)\s*\{\s*outline:\s*none;\s*\}/,
+  );
+  assert.match(
+    changelogPageCss,
+    /\.entryTitleRow h2:focus-visible,\s*\.entryTitleRow h2\[data-programmatic-focus="true"\]:focus\s*\{[\s\S]*?outline:\s*2px solid var\(--tb-violet\);[\s\S]*?outline-offset:\s*3px;[\s\S]*?border-radius:\s*4px;[\s\S]*?\}/,
+  );
+  assert.match(
+    changelogPageCss,
+    /\.loadMoreButton:hover:not\(:disabled\):not\(\[aria-disabled="true"\]\)/,
+  );
+  assert.match(
+    changelogPageCss,
+    /\.loadMoreButton:disabled,\s*\.loadMoreButton\[aria-disabled="true"\]\s*\{[\s\S]*?opacity:\s*0\.65;[\s\S]*?cursor:\s*wait;[\s\S]*?\}/,
   );
 });

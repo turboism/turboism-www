@@ -15,8 +15,10 @@ test("homepage removes the requested supporting lines rather than leaving empty 
   assert.match(heroActions, /className="vh-primary"/);
   assert.match(heroActions, /className="vh-secondary"/);
 });
-test("sponsor copy explains personal maintenance and removes the optional note and acknowledgements CTA", () => {
-  assert.match(sponsorCopy, /And I do appreciate you being round\./);
+test("sponsor copy removes placeholder lyrics and keeps support destinations", () => {
+  assert.doesNotMatch(sponsorCopy, /Help!|And I do appreciate you being round\./);
+  assert.match(sponsorCopy, /资金用途拆解/);
+  assert.match(sponsorCopy, /Where your support goes/);
   assert.doesNotMatch(sponsorCopy, /MADE POSSIBLE BY YOU|여러분 덕분에 가능합니다|eyebrow/);
   assert.doesNotMatch(sponsorCopy, /让创作|Keep .*creating|創作を|창작을/);
   assert.doesNotMatch(

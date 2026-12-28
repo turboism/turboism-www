@@ -447,7 +447,7 @@ export function DownloadPageView({
           <ul className={styles.archiveList} data-previous-versions-status="ready">
             {previousReleases.map((item, index) => (
                 <m.li
-                  key={featuresReady ? item.tag : `pending-${item.tag}`}
+                  key={item.tag}
                   className={styles.archiveItem}
                   data-archive-version={item.version}
                   initial={featuresReady ? { opacity: 0, y: REVEAL_OFFSET_PX * 0.6 } : false}
@@ -468,26 +468,31 @@ export function DownloadPageView({
                       <a className={styles.archivePrimaryLink} href={item.installer.url} target="_blank" rel="noopener noreferrer">
                         <span>{text.windows}</span>
                         <span className={styles.archiveSize}>{formatArtifactSize(item.installer.size)}</span>
+                        <span className="sr-only">{` (v${item.version})`}</span>
                       </a>
                     )}
                     {item.installer?.checksumUrl && (
                       <a className={styles.archiveLink} href={item.installer.checksumUrl} target="_blank" rel="noopener noreferrer">
                         {text.installerChecksum}
+                        <span className="sr-only">{` (v${item.version})`}</span>
                       </a>
                     )}
                     {item.portable && (
                       <a className={styles.archiveLink} href={item.portable.url} target="_blank" rel="noopener noreferrer">
                         <span>{text.portable}</span>
                         <span className={styles.archiveSize}>{formatArtifactSize(item.portable.size)}</span>
+                        <span className="sr-only">{` (v${item.version})`}</span>
                       </a>
                     )}
                     {item.portable?.checksumUrl && (
                       <a className={styles.archiveLink} href={item.portable.checksumUrl} target="_blank" rel="noopener noreferrer">
                         {text.portableChecksum}
+                        <span className="sr-only">{` (v${item.version})`}</span>
                       </a>
                     )}
                     <a className={styles.archiveLink} href={item.githubReleaseUrl} target="_blank" rel="noopener noreferrer">
                       {text.githubRelease} ↗
+                      <span className="sr-only">{` (v${item.version})`}</span>
                     </a>
                   </div>
                 </m.li>

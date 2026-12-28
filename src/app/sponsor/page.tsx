@@ -7,7 +7,8 @@ import { buildPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Sponsor",
-  description: "Support the development of Turboism.",
+  description:
+    "Support independent open-source development of Turboism for Live2D Cubism Editor. Review funding allocation, payment options, and individual or studio sponsorship tiers.",
   path: "/sponsor",
 });
 

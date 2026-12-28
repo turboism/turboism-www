@@ -62,11 +62,11 @@ test("DownloadPageView renders installer and portable checksumUrl links independ
   );
   assert.match(
     archiveLinks,
-    /\{item\.installer\?\.checksumUrl && \(\s*<a className=\{styles\.archiveLink\} href=\{item\.installer\.checksumUrl\}[^>]*>\s*\{text\.installerChecksum\}\s*<\/a>\s*\)\}/,
+    /\{item\.installer\?\.checksumUrl && \(\s*<a className=\{styles\.archiveLink\} href=\{item\.installer\.checksumUrl\}[^>]*>\s*\{text\.installerChecksum\}\s*<span className="sr-only">\{` \(v\$\{item\.version\}\)`\}<\/span>\s*<\/a>\s*\)\}/,
   );
   assert.match(
     archiveLinks,
-    /\{item\.portable\?\.checksumUrl && \(\s*<a className=\{styles\.archiveLink\} href=\{item\.portable\.checksumUrl\}[^>]*>\s*\{text\.portableChecksum\}\s*<\/a>\s*\)\}/,
+    /\{item\.portable\?\.checksumUrl && \(\s*<a className=\{styles\.archiveLink\} href=\{item\.portable\.checksumUrl\}[^>]*>\s*\{text\.portableChecksum\}\s*<span className="sr-only">\{` \(v\$\{item\.version\}\)`\}<\/span>\s*<\/a>\s*\)\}/,
   );
   assert.doesNotMatch(archiveLinks, />\s*SHA-256\s*</);
 
@@ -98,11 +98,11 @@ test("ChangelogPageView renders installer and portable checksumUrl links indepen
   );
   assert.match(
     entryLinks,
-    /\{entry\.installer\?\.checksumUrl && \(\s*<a[\s\S]*?className=\{styles\.secondaryLink\}[\s\S]*?href=\{entry\.installer\.checksumUrl\}[\s\S]*?>\s*\{text\.installerChecksum\}\s*<\/a>\s*\)\}/,
+    /\{entry\.installer\?\.checksumUrl && \(\s*<a[\s\S]*?className=\{styles\.secondaryLink\}[\s\S]*?href=\{entry\.installer\.checksumUrl\}[\s\S]*?>\s*\{text\.installerChecksum\}\s*<span className="sr-only">\{` \(v\$\{entry\.version\}\)`\}<\/span>\s*<\/a>\s*\)\}/,
   );
   assert.match(
     entryLinks,
-    /\{entry\.portable\?\.checksumUrl && \(\s*<a[\s\S]*?className=\{styles\.secondaryLink\}[\s\S]*?href=\{entry\.portable\.checksumUrl\}[\s\S]*?>\s*\{text\.portableChecksum\}\s*<\/a>\s*\)\}/,
+    /\{entry\.portable\?\.checksumUrl && \(\s*<a[\s\S]*?className=\{styles\.secondaryLink\}[\s\S]*?href=\{entry\.portable\.checksumUrl\}[\s\S]*?>\s*\{text\.portableChecksum\}\s*<span className="sr-only">\{` \(v\$\{entry\.version\}\)`\}<\/span>\s*<\/a>\s*\)\}/,
   );
   assert.doesNotMatch(entryLinks, /\{text\.checksum\}/);
 

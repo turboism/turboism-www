@@ -36,7 +36,7 @@ export function TextReveal({
     <span className={className}>
       {segments.map((segment, index) => (
         <m.span
-          key={featuresReady ? index : `pending-${index}`}
+          key={index}
           style={{ display: "inline-block" }}
           initial={featuresReady ? { y: REVEAL_OFFSET_PX } : false}
           animate={{ y: 0 }}
