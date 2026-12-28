@@ -135,6 +135,7 @@ export function ChangelogPageView({
 
   const pendingFocusIndexRef = useRef<number | null>(null);
   const entryHeadingRefs = useRef<Map<number, HTMLHeadingElement>>(new Map());
+  const loadMoreButtonRef = useRef<HTMLButtonElement>(null);
   const requestIdRef = useRef(0);
 
   const text = copy;
@@ -208,6 +209,7 @@ export function ChangelogPageView({
         if (result.status !== "ready") {
           pendingFocusIndexRef.current = null;
           setLoadError({ kind: "more", channel, locale });
+          loadMoreButtonRef.current?.focus();
           return;
         }
         const key = makeCacheKey(locale, channel);
@@ -240,6 +242,7 @@ export function ChangelogPageView({
         if (requestId !== requestIdRef.current) return;
         pendingFocusIndexRef.current = null;
         setLoadError({ kind: "more", channel, locale });
+        loadMoreButtonRef.current?.focus();
       } finally {
         if (requestId === requestIdRef.current) {
           setIsLoadingMore(false);
@@ -265,6 +268,7 @@ export function ChangelogPageView({
     const target = entryHeadingRefs.current.get(targetIndex);
     if (!target) return;
     pendingFocusIndexRef.current = null;
+    target.dataset.programmaticFocus = "true";
     target.focus();
   }, [visibleCount, visibleReleases.length]);
 
@@ -420,7 +424,7 @@ export function ChangelogPageView({
                 const compatibility = selectReleaseCompatibility(entry, lang);
 
                 return (
-                  <Reveal key={entry.tag} index={index}>
+                  <Reveal key={entry.tag} index={index} immediate={index >= CHANGELOG_PAGE_SIZE}>
                     <article
                       className={styles.entry}
                       data-changelog-version={entry.version}
@@ -436,6 +440,9 @@ export function ChangelogPageView({
                               } else {
                                 entryHeadingRefs.current.delete(index);
                               }
+                            }}
+                            onBlur={(event) => {
+                              delete event.currentTarget.dataset.programmaticFocus;
                             }}
                           >
                             v{entry.version}
@@ -469,6 +476,7 @@ export function ChangelogPageView({
                               <span className={styles.size}>
                                 {formatArtifactSize(entry.installer.size)}
                               </span>
+                              <span className="sr-only">{` (v${entry.version})`}</span>
                             </a>
                           )}
                           {entry.installer?.checksumUrl && (
@@ -479,6 +487,7 @@ export function ChangelogPageView({
                               rel="noopener noreferrer"
                             >
                               {text.installerChecksum}
+                              <span className="sr-only">{` (v${entry.version})`}</span>
                             </a>
                           )}
                           {entry.portable && (
@@ -492,6 +501,7 @@ export function ChangelogPageView({
                               <span className={styles.size}>
                                 {formatArtifactSize(entry.portable.size)}
                               </span>
+                              <span className="sr-only">{` (v${entry.version})`}</span>
                             </a>
                           )}
                           {entry.portable?.checksumUrl && (
@@ -502,6 +512,7 @@ export function ChangelogPageView({
                               rel="noopener noreferrer"
                             >
                               {text.portableChecksum}
+                              <span className="sr-only">{` (v${entry.version})`}</span>
                             </a>
                           )}
                           <a
@@ -511,6 +522,7 @@ export function ChangelogPageView({
                             rel="noopener noreferrer"
                           >
                             {text.githubRelease} ↗
+                            <span className="sr-only">{` (v${entry.version})`}</span>
                           </a>
                         </div>
                       </header>
@@ -541,10 +553,11 @@ export function ChangelogPageView({
                     </p>
                   )}
                   <button
+                    ref={loadMoreButtonRef}
                     type="button"
                     className={styles.loadMoreButton}
                     data-changelog-load-more
-                    disabled={isLoadingMore}
+                    aria-disabled={isLoadingMore || undefined}
                     aria-busy={isLoadingMore || undefined}
                     onClick={loadMore}
                   >

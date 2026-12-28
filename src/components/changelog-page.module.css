@@ -217,6 +217,17 @@
   margin: 0;
 }
 
+.entryTitleRow h2:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.entryTitleRow h2:focus-visible,
+.entryTitleRow h2[data-programmatic-focus="true"]:focus {
+  outline: 2px solid var(--tb-violet);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
 .channelBadge {
   font:
     600 11px / 1.2 var(--font-mono),
@@ -525,13 +536,14 @@
     color 0.16s ease;
 }
 
-.loadMoreButton:hover:not(:disabled) {
+.loadMoreButton:hover:not(:disabled):not([aria-disabled="true"]) {
   color: var(--tb-violet);
   border-color: rgba(106, 90, 205, 0.55);
   background: var(--tb-soft);
 }
 
-.loadMoreButton:disabled {
+.loadMoreButton:disabled,
+.loadMoreButton[aria-disabled="true"] {
   opacity: 0.65;
   cursor: wait;
 }
