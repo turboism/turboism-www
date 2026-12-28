@@ -96,6 +96,7 @@ function SponsorTicketCard({
 }: SponsorTicketCardProps) {
   const cardRef = useRef<HTMLAnchorElement>(null);
   const pointerXNormRef = useRef(DEFAULT_POINTER_NORM);
+  const requestStubRedrawRef = useRef<(() => void) | null>(null);
   const lastPullRef = useRef({ x: '', y: '', rot: '' });
   const [isHovered, setIsHovered] = useState(false);
 
@@ -103,6 +104,7 @@ function SponsorTicketCard({
     const sample = applyTiltVariables(event.currentTarget, event);
     if (sample) {
       pointerXNormRef.current = Math.min(1, Math.max(0, sample.ratioX));
+      requestStubRedrawRef.current?.();
     }
   };
 
@@ -181,6 +183,7 @@ function SponsorTicketCard({
         ticketNumber={ticketNumber}
         isHovered={isHovered}
         pointerXNormRef={pointerXNormRef}
+        requestRedrawRef={requestStubRedrawRef}
         onPullChange={handlePullChange}
       />
     </a>

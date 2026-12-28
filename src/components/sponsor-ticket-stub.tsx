@@ -33,8 +33,8 @@ const FLECK_COUNT = 26;
 const HOVER_PEEK_RATIO = 0.44;
 const HOVER_LERP_FACTOR = 0.14;
 const HOVER_SETTLE_EPSILON = 0.002;
-const BREATH_FREQUENCY = 0.0042;
-const BREATH_AMPLITUDE = 0.022;
+const REFERENCE_FRAME_MS = 1000 / 60;
+const MAX_FRAME_DELTA_MS = 100;
 
 const MAIN_PULL_X_PX = 2.4;
 const MAIN_PULL_Y_PX = 1.4;
@@ -46,12 +46,12 @@ const PAPER_BOTTOM_TINT = "rgba(241, 238, 249, 0.44)";
 const PAPER_ACCENT_YELLOW = "#eee8aa";
 const INK_COLOR = "#30294b";
 const VIOLET_COLOR = "#6a5acd";
-const LAVENDER_COLOR = "#9c86d8";
+const LAVENDER_COLOR = "#7561c9";
 const BORDER_COLOR = "rgba(106, 90, 205, 0.24)";
 const INNER_FRAME_COLOR = "rgba(106, 90, 205, 0.14)";
 const PERFORATION_COLOR = "rgba(106, 90, 205, 0.5)";
 const PAPER_LINE_COLOR = "rgba(48, 41, 75, 0.024)";
-const DATE_TEXT_COLOR = "rgba(48, 41, 75, 0.62)";
+const DATE_TEXT_COLOR = "rgba(48, 41, 75, 0.78)";
 const BARCODE_COLOR = "rgba(48, 41, 75, 0.56)";
 
 const DISPLAY_FONT_STACK =
@@ -67,6 +67,7 @@ export interface SponsorTicketStubProps {
   readonly ticketNumber: string;
   readonly isHovered: boolean;
   readonly pointerXNormRef: RefObject<number>;
+  readonly requestRedrawRef?: RefObject<(() => void) | null>;
   readonly onPullChange?: (pullX: number, pullY: number, pullRot: number) => void;
 }
 
@@ -257,6 +258,7 @@ export function SponsorTicketStub({
   ticketNumber,
   isHovered,
   pointerXNormRef,
+  requestRedrawRef,
   onPullChange,
 }: SponsorTicketStubProps) {
   const stageRef = useRef<HTMLSpanElement>(null);
@@ -269,6 +271,7 @@ export function SponsorTicketStub({
     hoverPeek: 0,
     targetHoverPeek: 0,
     rafId: null as number | null,
+    pointerRafId: null as number | null,
   });
   const onPullChangeRef = useRef(onPullChange);
 
@@ -276,12 +279,12 @@ export function SponsorTicketStub({
     onPullChangeRef.current = onPullChange;
   }, [onPullChange]);
 
-  const renderStubFrame = useRef<(now: number) => void>(() => {});
+  const renderStubFrame = useRef<() => void>(() => {});
 
   useEffect(() => {
     const textures = getStubStripTextures(platformId);
 
-    renderStubFrame.current = (now: number) => {
+    renderStubFrame.current = () => {
       const canvas = canvasRef.current;
       const offscreen = offscreenRef.current;
       if (!canvas || !offscreen) return;
@@ -295,13 +298,11 @@ export function SponsorTicketStub({
 
       const { width, height, dpr } = sizeRef.current;
       const reducedMotion = prefersReducedMotion();
-      const { isHovered: hovering, hoverPeek } = hoverStateRef.current;
+      const { hoverPeek } = hoverStateRef.current;
 
-      const breath =
-        hovering && !reducedMotion ? Math.sin(now * BREATH_FREQUENCY) * BREATH_AMPLITUDE : 0;
       const effectiveProgress = reducedMotion
         ? 0
-        : Math.min(1, Math.max(0, hoverPeek * HOVER_PEEK_RATIO + breath));
+        : Math.min(1, Math.max(0, hoverPeek * HOVER_PEEK_RATIO));
 
       const pullForce =
         effectiveProgress <= STATIC_PROGRESS_EPSILON ? 0 : Math.sin(effectiveProgress * Math.PI);
@@ -324,7 +325,33 @@ export function SponsorTicketStub({
         textures,
       });
     };
-  }, [platformId, pointerXNormRef]);
+
+    if (requestRedrawRef) {
+      requestRedrawRef.current = () => {
+        const state = hoverStateRef.current;
+        if (
+          state.rafId !== null ||
+          state.pointerRafId !== null ||
+          state.hoverPeek <= STATIC_PROGRESS_EPSILON ||
+          prefersReducedMotion()
+        ) {
+          return;
+        }
+        state.pointerRafId = requestAnimationFrame(() => {
+          state.pointerRafId = null;
+          if (state.rafId === null) {
+            renderStubFrame.current();
+          }
+        });
+      };
+    }
+
+    return () => {
+      if (requestRedrawRef) {
+        requestRedrawRef.current = null;
+      }
+    };
+  }, [platformId, pointerXNormRef, requestRedrawRef]);
 
   // Size canvases responsively and rebuild offscreen stub texture when dimensions or copy change.
   useEffect(() => {
@@ -369,7 +396,7 @@ export function SponsorTicketStub({
         ticketNumber,
         formatLocalTicketDate(),
       );
-      renderStubFrame.current(performance.now());
+      renderStubFrame.current();
     };
 
     syncSizeAndPaint();
@@ -379,7 +406,7 @@ export function SponsorTicketStub({
     return () => observer.disconnect();
   }, [platformId, index, ticketNumber]);
 
-  // Drive the elastic hover pre-tear and breathing loop.
+  // Drive the one-shot elastic hover/focus peel transition and stop rAF once settled.
   useEffect(() => {
     const state = hoverStateRef.current;
     const reducedMotion = prefersReducedMotion();
@@ -387,35 +414,54 @@ export function SponsorTicketStub({
     state.targetHoverPeek = isHovered && !reducedMotion ? 1 : 0;
 
     if (reducedMotion) {
+      if (state.rafId !== null) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+      if (state.pointerRafId !== null) {
+        cancelAnimationFrame(state.pointerRafId);
+        state.pointerRafId = null;
+      }
       state.hoverPeek = 0;
-      renderStubFrame.current(performance.now());
+      renderStubFrame.current();
       return;
+    }
+
+    if (state.pointerRafId !== null) {
+      cancelAnimationFrame(state.pointerRafId);
+      state.pointerRafId = null;
     }
 
     if (state.rafId !== null) return;
 
+    let lastFrameTime: number | null = null;
     const step = (now: number) => {
       if (prefersReducedMotion()) {
         state.hoverPeek = 0;
-        renderStubFrame.current(now);
+        renderStubFrame.current();
         state.rafId = null;
         return;
       }
 
-      state.hoverPeek += (state.targetHoverPeek - state.hoverPeek) * HOVER_LERP_FACTOR;
-      if (
-        Math.abs(state.targetHoverPeek - state.hoverPeek) < HOVER_SETTLE_EPSILON &&
-        state.targetHoverPeek === 0
-      ) {
-        state.hoverPeek = 0;
+      const deltaMs =
+        lastFrameTime === null
+          ? REFERENCE_FRAME_MS
+          : Math.max(0, Math.min(MAX_FRAME_DELTA_MS, now - lastFrameTime));
+      lastFrameTime = now;
+      const lerpAlpha = 1 - Math.pow(1 - HOVER_LERP_FACTOR, deltaMs / REFERENCE_FRAME_MS);
+
+      state.hoverPeek += (state.targetHoverPeek - state.hoverPeek) * lerpAlpha;
+      const settled = Math.abs(state.targetHoverPeek - state.hoverPeek) < HOVER_SETTLE_EPSILON;
+      if (settled) {
+        state.hoverPeek = state.targetHoverPeek;
       }
 
-      renderStubFrame.current(now);
+      renderStubFrame.current();
 
-      if (state.hoverPeek > HOVER_SETTLE_EPSILON || state.isHovered) {
-        state.rafId = requestAnimationFrame(step);
-      } else {
+      if (settled) {
         state.rafId = null;
+      } else {
+        state.rafId = requestAnimationFrame(step);
       }
     };
 
@@ -428,6 +474,10 @@ export function SponsorTicketStub({
       if (state.rafId !== null) {
         cancelAnimationFrame(state.rafId);
         state.rafId = null;
+      }
+      if (state.pointerRafId !== null) {
+        cancelAnimationFrame(state.pointerRafId);
+        state.pointerRafId = null;
       }
     };
   }, []);

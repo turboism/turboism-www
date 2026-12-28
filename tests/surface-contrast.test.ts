@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { PLATFORM_PALETTES } from "../src/components/sponsor-ticket-stub-renderer";
 
 const WCAG_AA_NORMAL_TEXT_RATIO = 4.5;
 
@@ -15,6 +16,14 @@ const downloadCss = readFileSync(
 );
 const featuresCss = readFileSync(
   new URL("../src/components/features-page.module.css", import.meta.url),
+  "utf8",
+);
+const sponsorCss = readFileSync(
+  new URL("../src/components/sponsor-page.module.css", import.meta.url),
+  "utf8",
+);
+const sponsorStubSource = readFileSync(
+  new URL("../src/components/sponsor-ticket-stub.tsx", import.meta.url),
   "utf8",
 );
 const violetHomeCss = readFileSync(new URL("../src/app/violet-home.css", import.meta.url), "utf8");
@@ -390,4 +399,78 @@ test("changelog, download, features, and homepage CSS meet WCAG 2.2 AA contrast 
       );
     }
   }
+});
+
+function extractStubColorConst(name: string): string {
+  const match = sponsorStubSource.match(new RegExp(`const\\s+${name}\\s*=\\s*["']([^"']+)["']`));
+  assert.ok(match, `Expected constant ${name} in sponsor-ticket-stub.tsx`);
+  return match[1];
+}
+
+function interpolateColor(a: RgbaColor, b: RgbaColor, t: number): RgbaColor {
+  return {
+    r: a.r + (b.r - a.r) * t,
+    g: a.g + (b.g - a.g) * t,
+    b: a.b + (b.b - a.b) * t,
+    a: a.a + (b.a - a.a) * t,
+  };
+}
+
+function contrastRatioRgba(fg: RgbaColor, bg: RgbaColor): number {
+  const compositedFg = compositeOver(fg, bg);
+  const l1 = relativeLuminance(compositedFg);
+  const l2 = relativeLuminance(bg);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+test("SponsorTicketStub Canvas text colors meet WCAG 2.2 AA contrast on composited ticket paper and .supporterLink is underlined at rest", () => {
+  const emptyTokens = new Map<string, string>();
+  const paperBase = parseColor(extractStubColorConst("PAPER_BASE_COLOR"), emptyTokens);
+  const topTint = parseColor(extractStubColorConst("PAPER_TOP_TINT"), emptyTokens);
+  const bottomTint = parseColor(extractStubColorConst("PAPER_BOTTOM_TINT"), emptyTokens);
+
+  const topPaper = compositeOver(topTint, paperBase);
+  const midPaper = compositeOver(interpolateColor(topTint, bottomTint, 0.5), paperBase);
+  const bottomPaper = compositeOver(bottomTint, paperBase);
+
+  for (const [platformId, palette] of Object.entries(PLATFORM_PALETTES)) {
+    const ratio = contrastRatioRgba(parseColor(palette.accent, emptyTokens), topPaper);
+    assert.ok(
+      ratio >= WCAG_AA_NORMAL_TEXT_RATIO,
+      `PLATFORM_PALETTES.${platformId}.accent (${palette.accent}) on top paper is ${ratio.toFixed(2)}:1 (< ${WCAG_AA_NORMAL_TEXT_RATIO}:1)`,
+    );
+  }
+
+  for (const constName of ["INK_COLOR", "VIOLET_COLOR", "LAVENDER_COLOR"]) {
+    const raw = extractStubColorConst(constName);
+    const ratio = contrastRatioRgba(parseColor(raw, emptyTokens), midPaper);
+    assert.ok(
+      ratio >= WCAG_AA_NORMAL_TEXT_RATIO,
+      `${constName} (${raw}) on mid paper is ${ratio.toFixed(2)}:1 (< ${WCAG_AA_NORMAL_TEXT_RATIO}:1)`,
+    );
+  }
+
+  const dateRaw = extractStubColorConst("DATE_TEXT_COLOR");
+  const dateRatio = contrastRatioRgba(parseColor(dateRaw, emptyTokens), bottomPaper);
+  assert.ok(
+    dateRatio >= WCAG_AA_NORMAL_TEXT_RATIO,
+    `DATE_TEXT_COLOR (${dateRaw}) on bottom paper is ${dateRatio.toFixed(2)}:1 (< ${WCAG_AA_NORMAL_TEXT_RATIO}:1)`,
+  );
+
+  const sponsorRules = parseCssRules(sponsorCss);
+  assert.equal(
+    getPropertyForSelector(sponsorRules, ".supporterLink", "text-decoration"),
+    "underline",
+    ".supporterLink must show a non-color underline indicator at rest",
+  );
+  assert.equal(
+    getPropertyForSelector(sponsorRules, ".supporterLink:hover", "color"),
+    "var(--tb-violet)",
+  );
+  assert.equal(
+    getPropertyForSelector(sponsorRules, ".supporterLink:focus-visible", "text-decoration-color"),
+    "currentColor",
+  );
 });

@@ -15,6 +15,10 @@ const sponsorCss = readFileSync(
   new URL("../src/components/sponsor-page.module.css", import.meta.url),
   "utf8",
 );
+const sponsorStubSource = readFileSync(
+  new URL("../src/components/sponsor-ticket-stub.tsx", import.meta.url),
+  "utf8",
+);
 
 test('AnnouncementBanner renders a keyboard-operable pause toggle separated from role="status" with localized labels', () => {
   assert.match(bannerSource, /type="button"/);
@@ -80,6 +84,21 @@ test("SponsorPage removes infinite sponsorFloat animation and keeps reduced-moti
     sponsorCss,
     /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.platformItem\s*\{\s*animation:\s*none;/,
   );
+});
+
+test("SponsorPage ticket stub stops hover/focus motion after settling without infinite CSS or rAF loops", () => {
+  assert.doesNotMatch(sponsorCss, /goldRimShimmer/);
+  assert.doesNotMatch(sponsorCss, /\binfinite\b/);
+  assert.doesNotMatch(sponsorStubSource, /BREATH_FREQUENCY|BREATH_AMPLITUDE/);
+  assert.doesNotMatch(
+    sponsorStubSource,
+    /state\.hoverPeek\s*>\s*HOVER_SETTLE_EPSILON\s*\|\|\s*state\.isHovered/,
+  );
+  assert.match(
+    sponsorStubSource,
+    /const settled = Math\.abs\(state\.targetHoverPeek - state\.hoverPeek\) < HOVER_SETTLE_EPSILON;/,
+  );
+  assert.match(sponsorStubSource, /if \(settled\) \{\s*state\.rafId = null;\s*\}/);
 });
 
 test('Split Motion providers enforce reducedMotion="user", scope to motion routes, and avoid nesting', () => {
