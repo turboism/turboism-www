@@ -10,6 +10,34 @@ const descriptions = {
   ja: "ツール、プラグイン、そして自動化。",
   ko: "도구, 플러그인, 그리고 자동화.",
 };
+const sponsorHeadlines = {
+  en: "Support Turboism",
+  zh: "支持开源 持续进化",
+  ja: "Turboism を 支える",
+  ko: "Turboism을 후원하기",
+};
+const sponsorPlatformHints = {
+  en: {
+    afdian: "WeChat Pay · Alipay",
+    kofi: "PayPal · Card · Tips",
+    unifans: "Memberships · Tips",
+  },
+  zh: {
+    afdian: "微信 · 支付宝",
+    kofi: "PayPal",
+    unifans: "订阅 · 单次赞助",
+  },
+  ja: {
+    afdian: "WeChat Pay · Alipay",
+    kofi: "PayPal · クレジットカード",
+    unifans: "メンバーシップ · 単発支援",
+  },
+  ko: {
+    afdian: "WeChat Pay · Alipay",
+    kofi: "PayPal · 카드 간편 후원",
+    unifans: "멤버십 · 일회성 후원",
+  },
+};
 const removedSponsorLeads = {
   en: "Enjoy Turboism? Help it keep growing",
   zh: "喜欢 Turboism，也可以支持它继续生长",
@@ -58,24 +86,28 @@ try {
         (await hero.locator("h1 + p").innerText()).trim(),
         "The explanation must immediately follow the title",
       );
-      assert.equal(await hero.locator("h1").innerText(), "Help!");
-      assert.ok((await hero.innerText()).includes("And I do appreciate you being round."));
-      assert.equal(
-        await main
-          .locator('a[data-platform="afdian"][href="https://ifdian.net/a/raintrap341"]')
-          .count(),
-        1,
+      const normalizedHeroTitle = (await hero.locator("h1").innerText())
+        .replace(/\s+/g, " ")
+        .trim();
+      assert.equal(normalizedHeroTitle, sponsorHeadlines[locale]);
+      const heroText = await hero.innerText();
+      assert.equal(heroText.includes("Help!"), false);
+      assert.equal(heroText.includes("And I do appreciate you being round."), false);
+      const afdianCard = main.locator(
+        'a[data-platform="afdian"][href="https://ifdian.net/a/raintrap341"]',
       );
-      assert.equal(
-        await main.locator('a[data-platform="kofi"][href="https://ko-fi.com/raintrap341"]').count(),
-        1,
+      const kofiCard = main.locator(
+        'a[data-platform="kofi"][href="https://ko-fi.com/raintrap341"]',
       );
-      assert.equal(
-        await main
-          .locator('a[data-platform="unifans"][href="https://app.unifans.io/c/raintrap341"]')
-          .count(),
-        1,
+      const unifansCard = main.locator(
+        'a[data-platform="unifans"][href="https://app.unifans.io/c/raintrap341"]',
       );
+      assert.equal(await afdianCard.count(), 1);
+      assert.equal(await kofiCard.count(), 1);
+      assert.equal(await unifansCard.count(), 1);
+      assert.ok((await afdianCard.innerText()).includes(sponsorPlatformHints[locale].afdian));
+      assert.ok((await kofiCard.innerText()).includes(sponsorPlatformHints[locale].kofi));
+      assert.ok((await unifansCard.innerText()).includes(sponsorPlatformHints[locale].unifans));
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
         false,
