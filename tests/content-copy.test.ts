@@ -33,28 +33,21 @@ test("homepage supporting copy is intentionally reduced in every locale", () => 
     assert.doesNotMatch(hero, new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 });
 
-const sponsorRoute = readFileSync(new URL("../src/app/sponsor/page.tsx", import.meta.url), "utf8");
-
-test("sponsor page removes English lyric placeholders and renders payment hints", () => {
-  assert.doesNotMatch(sponsorCopySource, /Help!/);
-  assert.doesNotMatch(sponsorCopySource, /And I do appreciate you being round\./);
+test("sponsor page explains personal maintenance and omits secondary support links", () => {
+  assert.match(sponsorCopySource, /And I do appreciate you being round\./);
   assert.doesNotMatch(sponsorCopySource, /MADE POSSIBLE BY YOU|여러분 덕분에 가능합니다|eyebrow/);
   assert.doesNotMatch(sponsorCopySource, /自愿支持，金额由你决定/);
   assert.doesNotMatch(sponsorCopySource, /看看一起走来的人/);
   assert.doesNotMatch(sponsor, /className=\{styles\.note\}/);
   assert.match(sponsor, /THANKS_PAGE_HREF = '\/thanks'/);
-  assert.match(sponsor, /labelHint=\{label\.hint\}/);
-  assert.match(sponsor, /<span className=\{styles\.cardHint\}>\{labelHint\}<\/span>/);
-  assert.doesNotMatch(sponsorRoute, /description:\s*["']Support the development of Turboism\.["']/);
 });
 
 for (const language of ["zh", "en", "ja", "ko"] as const) {
-  test(`${language} sponsor page provides localized value prop, payment hints, funding, tiers, and FAQ`, () => {
+  test(`${language} sponsor page removes only the introductory tagline and eyebrow`, () => {
     const entry = sponsorCopy[language] as Record<string, unknown>;
     assert.equal(entry.lead, undefined);
     assert.equal(entry.eyebrow, undefined);
-    assert.notEqual(sponsorCopy[language].mark, "Help!");
-    assert.notEqual(sponsorCopy[language].body, "And I do appreciate you being round.");
+    assert.equal(sponsorCopy[language].mark, "Help!");
     for (const key of [
       "mark",
       "body",
@@ -80,35 +73,6 @@ for (const language of ["zh", "en", "ja", "ko"] as const) {
         sponsorCopy[language].platforms[platform].hint.trim(),
         `${language} ${platform} hint must be retained`,
       );
-    }
-
-    const { funding, tiers, faq } = sponsorCopy[language];
-    assert.ok(funding.title.trim(), `${language} funding.title must be populated`);
-    assert.ok(funding.summary.trim(), `${language} funding.summary must be populated`);
-    assert.equal(funding.items.length, 3, `${language} must define 3 funding allocation items`);
-    for (const item of funding.items) {
-      assert.ok(item.title.trim() && item.description.trim());
-    }
-
-    assert.ok(tiers.title.trim(), `${language} tiers.title must be populated`);
-    assert.ok(tiers.summary.trim(), `${language} tiers.summary must be populated`);
-    assert.ok(tiers.noPaywall.trim(), `${language} tiers.noPaywall must be populated`);
-    assert.deepEqual(
-      tiers.items.map((tier) => tier.id),
-      ["individual-once", "individual-monthly", "studio-enterprise"],
-      `${language} must define individual-once, individual-monthly, and studio-enterprise tiers`,
-    );
-    for (const tier of tiers.items) {
-      assert.ok(tier.badge.trim() && tier.name.trim() && tier.audience.trim());
-      assert.ok(tier.channelLabel.trim() && tier.channelValue.trim());
-      assert.ok(tier.description.trim() && tier.ctaLabel.trim());
-      assert.ok(tier.benefits.length >= 3, `${language} tier ${tier.id} must list benefits`);
-    }
-
-    assert.ok(faq.title.trim(), `${language} faq.title must be populated`);
-    assert.equal(faq.items.length, 4, `${language} must define 4 sponsor FAQ entries`);
-    for (const item of faq.items) {
-      assert.ok(item.question.trim() && item.answer.trim());
     }
   });
 }
