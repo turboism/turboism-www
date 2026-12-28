@@ -243,7 +243,6 @@ export function SponsorPage({ lang, copy }: { lang: Language; copy: SponsorCopy 
             </section>
 
             <m.section
-              key={featuresReady ? 'more' : 'more-pending'}
               className={styles.more}
               aria-labelledby="other-support"
               initial={featuresReady ? { y: REVEAL_OFFSET_PX * 0.6 } : false}
@@ -273,7 +272,7 @@ export function SponsorPage({ lang, copy }: { lang: Language; copy: SponsorCopy 
                 const descriptionId = `sponsor-platform-desc-${platform.id}`;
                 return (
                   <m.li
-                    key={featuresReady ? platform.id : `pending-${platform.id}`}
+                    key={platform.id}
                     className={styles.platformItem}
                     style={itemStyle}
                     initial={featuresReady ? { x: SPONSOR_CARD_SHIFT_PX } : false}

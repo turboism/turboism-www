@@ -447,7 +447,7 @@ export function DownloadPageView({
           <ul className={styles.archiveList} data-previous-versions-status="ready">
             {previousReleases.map((item, index) => (
                 <m.li
-                  key={featuresReady ? item.tag : `pending-${item.tag}`}
+                  key={item.tag}
                   className={styles.archiveItem}
                   data-archive-version={item.version}
                   initial={featuresReady ? { opacity: 0, y: REVEAL_OFFSET_PX * 0.6 } : false}

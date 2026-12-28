@@ -316,7 +316,6 @@ export function ChangelogPageView({
       <SiteHeader lang={lang} setLang={setLang} />
       <main id="main-content" tabIndex={-1} className={styles.main}>
         <m.section
-          key={featuresReady ? "hero" : "hero-pending"}
           className={styles.hero}
           initial={featuresReady ? { y: REVEAL_OFFSET_PX * 0.7 } : false}
           animate={{ y: 0 }}

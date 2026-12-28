@@ -31,7 +31,6 @@ export function AboutPage({ lang, copy }: { lang: Language; copy: AboutCopy }) {
       <main id="main-content" tabIndex={-1} className={styles.main} lang={toHtmlLang(lang)}>
         <section className={styles.hero} aria-labelledby="about-title">
           <m.p
-            key={featuresReady ? "eyebrow" : "eyebrow-pending"}
             className={styles.eyebrow}
             initial={featuresReady ? { y: REVEAL_OFFSET_PX * 0.5 } : false}
             animate={{ y: 0 }}
@@ -48,7 +47,6 @@ export function AboutPage({ lang, copy }: { lang: Language; copy: AboutCopy }) {
             <TextReveal segments={markSegments} baseDelaySec={ABOUT_TITLE_DELAY_SEC + 0.07} />
           </h1>
           <m.p
-            key={featuresReady ? "lead" : "lead-pending"}
             className={styles.lead}
             initial={featuresReady ? { y: REVEAL_OFFSET_PX * 0.6 } : false}
             animate={{ y: 0 }}

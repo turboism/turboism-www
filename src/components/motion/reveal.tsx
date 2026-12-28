@@ -37,14 +37,14 @@ export function Reveal({
     return <div className={className}>{children}</div>;
   }
 
-  if (prefersReducedMotion || !featuresReady) {
+  if (prefersReducedMotion) {
     return <div className={className}>{children}</div>;
   }
 
   return (
     <m.div
       className={className}
-      initial={{ opacity: 0, y: REVEAL_OFFSET_PX }}
+      initial={featuresReady ? { opacity: 0, y: REVEAL_OFFSET_PX } : false}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={VIEWPORT_ONCE}
       transition={{
