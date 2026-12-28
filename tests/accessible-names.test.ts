@@ -6,6 +6,10 @@ const downloadPage = readFileSync(
   new URL("../src/components/download-page.tsx", import.meta.url),
   "utf8",
 );
+const changelogPage = readFileSync(
+  new URL("../src/components/changelog-page.tsx", import.meta.url),
+  "utf8",
+);
 const sponsorPage = readFileSync(
   new URL("../src/components/sponsor-page.tsx", import.meta.url),
   "utf8",
@@ -119,4 +123,70 @@ test("SDK code card is keyboard focusable with a localized region name and visib
   assert.ok(focusVisibleMatch, ".vh-code-pre:focus-visible rule must exist in violet-home.css");
   assert.match(focusVisibleMatch[0], /outline:\s*2px solid var\(--tb-violet\);/);
   assert.match(focusVisibleMatch[0], /outline-offset:\s*-2px;/);
+});
+
+test("Changelog cards and Download previous versions append sr-only version context to all 5 repeated links", () => {
+  const entryLinksMatch = changelogPage.match(
+    /<div className=\{styles\.entryLinks\}>[\s\S]*?<\/div>\s*<\/header>/,
+  );
+  assert.ok(entryLinksMatch, "Changelog entryLinks container must exist");
+  const entryLinks = entryLinksMatch[0];
+  const entryVersionSuffix = /<span className="sr-only">\{` \(v\$\{entry\.version\}\)`\}<\/span>/g;
+  assert.equal(
+    entryLinks.match(entryVersionSuffix)?.length ?? 0,
+    5,
+    "Changelog entryLinks must append sr-only version suffix to all 5 links",
+  );
+  assert.match(
+    entryLinks,
+    /\{text\.windows\}[\s\S]*?<span className="sr-only">\{` \(v\$\{entry\.version\}\)`\}<\/span>/,
+  );
+  assert.match(
+    entryLinks,
+    /\{text\.installerChecksum\}\s*<span className="sr-only">\{` \(v\$\{entry\.version\}\)`\}<\/span>/,
+  );
+  assert.match(
+    entryLinks,
+    /\{text\.portable\}[\s\S]*?<span className="sr-only">\{` \(v\$\{entry\.version\}\)`\}<\/span>/,
+  );
+  assert.match(
+    entryLinks,
+    /\{text\.portableChecksum\}\s*<span className="sr-only">\{` \(v\$\{entry\.version\}\)`\}<\/span>/,
+  );
+  assert.match(
+    entryLinks,
+    /\{text\.githubRelease\} ↗\s*<span className="sr-only">\{` \(v\$\{entry\.version\}\)`\}<\/span>/,
+  );
+
+  const archiveLinksMatch = downloadPage.match(
+    /<div className=\{styles\.archiveLinks\}>[\s\S]*?<\/div>\s*<\/m\.li>/,
+  );
+  assert.ok(archiveLinksMatch, "Download archiveLinks container must exist");
+  const archiveLinks = archiveLinksMatch[0];
+  const itemVersionSuffix = /<span className="sr-only">\{` \(v\$\{item\.version\}\)`\}<\/span>/g;
+  assert.equal(
+    archiveLinks.match(itemVersionSuffix)?.length ?? 0,
+    5,
+    "Download archiveLinks must append sr-only version suffix to all 5 links",
+  );
+  assert.match(
+    archiveLinks,
+    /\{text\.windows\}[\s\S]*?<span className="sr-only">\{` \(v\$\{item\.version\}\)`\}<\/span>/,
+  );
+  assert.match(
+    archiveLinks,
+    /\{text\.installerChecksum\}\s*<span className="sr-only">\{` \(v\$\{item\.version\}\)`\}<\/span>/,
+  );
+  assert.match(
+    archiveLinks,
+    /\{text\.portable\}[\s\S]*?<span className="sr-only">\{` \(v\$\{item\.version\}\)`\}<\/span>/,
+  );
+  assert.match(
+    archiveLinks,
+    /\{text\.portableChecksum\}\s*<span className="sr-only">\{` \(v\$\{item\.version\}\)`\}<\/span>/,
+  );
+  assert.match(
+    archiveLinks,
+    /\{text\.githubRelease\} ↗\s*<span className="sr-only">\{` \(v\$\{item\.version\}\)`\}<\/span>/,
+  );
 });

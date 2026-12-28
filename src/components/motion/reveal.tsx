@@ -18,13 +18,24 @@ interface RevealProps {
   index?: number;
   delaySec?: number;
   className?: string;
+  immediate?: boolean;
 }
 
 /** Fades and translates content upward once when entering the viewport. */
-export function Reveal({ children, index = 0, delaySec, className }: RevealProps) {
+export function Reveal({
+  children,
+  index = 0,
+  delaySec,
+  className,
+  immediate = false,
+}: RevealProps) {
   const prefersReducedMotion = useReducedMotion();
   const featuresReady = useMotionFeaturesReady();
   const resolvedDelay = delaySec ?? computeStaggerDelay(index);
+
+  if (immediate) {
+    return <div className={className}>{children}</div>;
+  }
 
   if (prefersReducedMotion || !featuresReady) {
     return <div className={className}>{children}</div>;
