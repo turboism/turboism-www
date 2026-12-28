@@ -267,16 +267,21 @@ test("SSR heroes and TextReveal render visible on initial paint without opacity:
     "utf8",
   );
 
-  const visibleGuardIndex = revealSource.indexOf("if (prefersReducedMotion || !featuresReady)");
-  const hiddenInitialIndex = revealSource.indexOf("initial={{ opacity: 0, y: REVEAL_OFFSET_PX }}");
   assert.match(revealSource, /useMotionFeaturesReady\(\)/);
-  assert.ok(
-    visibleGuardIndex > -1,
-    "Reveal must render static, visible output until async Motion features resolve",
+  assert.match(
+    revealSource,
+    /initial=\{featuresReady \? \{ opacity: 0, y: REVEAL_OFFSET_PX \} : false\}/,
+    "Reveal must gate its hidden initial state on featuresReady via initial={... : false}",
   );
-  assert.ok(
-    hiddenInitialIndex > visibleGuardIndex,
-    "Reveal must only hide content inside the guarded motion branch",
+  assert.doesNotMatch(
+    revealSource,
+    /if\s*\([^)]*!featuresReady[^)]*\)/,
+    "Reveal must keep a stable <m.div> element type instead of swapping <div> to <m.div> when featuresReady flips",
+  );
+  assert.doesNotMatch(
+    revealSource,
+    /initial=\{\{/,
+    "Reveal must not paint an initial hidden state before features resolve",
   );
 
   assert.doesNotMatch(textRevealSource, /opacity:\s*0/);
@@ -287,8 +292,9 @@ test("SSR heroes and TextReveal render visible on initial paint without opacity:
   assert.doesNotMatch(changelogSource, /initial=\{\{[^}]*opacity:\s*0/);
 });
 
-test("Hidden motion initial states stay visible until LazyMotion features resolve", () => {
+test("Hidden motion initial states stay visible until LazyMotion features resolve without remounting", () => {
   const gatedSources = [
+    ["../src/components/motion/reveal.tsx", 2],
     ["../src/components/motion/text-reveal.tsx", 1],
     ["../src/components/motion/sliding-number.tsx", 1],
     ["../src/components/about-page.tsx", 2],
@@ -307,6 +313,16 @@ test("Hidden motion initial states stay visible until LazyMotion features resolv
       /initial=\{\{/,
       `${sourcePath} must not paint an initial hidden state before features resolve`,
     );
+    assert.doesNotMatch(
+      source,
+      /key=\{[^}]*featuresReady/,
+      `${sourcePath} must not flip React keys when featuresReady changes`,
+    );
+    assert.doesNotMatch(
+      source,
+      /pending-|-pending/,
+      `${sourcePath} must not use pending key prefixes or suffixes that remount subtrees`,
+    );
     assert.equal(
       gateCount,
       expected,
@@ -317,6 +333,10 @@ test("Hidden motion initial states stay visible until LazyMotion features resolv
   const revealSource = readFileSync(
     new URL("../src/components/motion/reveal.tsx", import.meta.url),
     "utf8",
+  );
+  assert.match(
+    revealSource,
+    /initial=\{featuresReady \? \{ opacity: 0, y: REVEAL_OFFSET_PX \} : false\}/,
   );
   assert.match(revealSource, /initial=\{featuresReady \? \{ opacity: 0, x: offset \} : false\}/);
 });
