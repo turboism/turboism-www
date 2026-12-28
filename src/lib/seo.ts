@@ -5,6 +5,15 @@ export const SITE_URL = `https://${siteConfig.domain}`;
 export const SITE_NAME = siteConfig.name;
 export const DEFAULT_DESCRIPTION = siteConfig.description;
 export const TITLE_TEMPLATE = "%s · Turboism";
+export const CHANGELOG_RSS_PATH = "/changelog/rss.xml";
+export const CHANGELOG_RSS_ALTERNATES: NonNullable<NonNullable<Metadata["alternates"]>["types"]> = {
+  "application/rss+xml": [
+    {
+      url: CHANGELOG_RSS_PATH,
+      title: `${SITE_NAME} Changelog`,
+    },
+  ],
+};
 
 export const SITE_KEYWORDS = [
   "Turboism",
@@ -59,6 +68,7 @@ export interface PageMetadataInput {
   description: string;
   path: string;
   absoluteTitle?: boolean;
+  alternatesTypes?: NonNullable<NonNullable<Metadata["alternates"]>["types"]>;
 }
 
 /** Builds consistent page-level SEO, Open Graph, and Twitter metadata. */
@@ -67,6 +77,7 @@ export function buildPageMetadata({
   description,
   path,
   absoluteTitle = false,
+  alternatesTypes,
 }: PageMetadataInput): Metadata {
   const displayTitle = absoluteTitle ? title : `${title} · ${SITE_NAME}`;
   const canonicalUrl = path === "/" ? SITE_URL : `${SITE_URL}${path}`;
@@ -74,7 +85,10 @@ export function buildPageMetadata({
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,
-    alternates: { canonical: path },
+    alternates: {
+      canonical: path,
+      ...(alternatesTypes ? { types: alternatesTypes } : {}),
+    },
     openGraph: {
       type: "website",
       siteName: SITE_NAME,

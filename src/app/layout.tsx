@@ -8,6 +8,7 @@ import { LocaleProvider } from "@/components/locale-provider";
 import { siteConfig } from "@/data/site";
 import { DEFAULT_LANGUAGE, LOCALE_SYNC_SCRIPT, toHtmlLang } from "@/lib/i18n";
 import {
+  CHANGELOG_RSS_ALTERNATES,
   DEFAULT_DESCRIPTION,
   DEFAULT_ROBOTS,
   SITE_KEYWORDS,
@@ -33,7 +34,10 @@ export const metadata: Metadata = {
   creator: SITE_NAME,
   publisher: SITE_NAME,
   robots: DEFAULT_ROBOTS,
-  alternates: { canonical: "/" },
+  alternates: {
+    canonical: "/",
+    types: CHANGELOG_RSS_ALTERNATES,
+  },
   openGraph: {
     type: "website",
     siteName: SITE_NAME,

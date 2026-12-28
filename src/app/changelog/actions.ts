@@ -22,6 +22,7 @@ export async function loadChangelogBatch(
 
   return renderChangelogBatch(history, {
     channel: input.channel,
+    query: input.query,
     offset: input.offset,
     limit: input.limit,
     locale,
