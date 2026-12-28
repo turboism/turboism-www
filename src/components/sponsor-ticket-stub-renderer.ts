@@ -44,11 +44,11 @@ export const PLATFORM_PALETTES: Record<SponsorPlatformId, PlatformPalette> = {
   },
   kofi: {
     holo: ["rgba(146, 130, 238, 0.1)", "rgba(255, 255, 255, 0.22)", "rgba(244, 172, 224, 0.12)"],
-    accent: "#d4883a",
+    accent: "#9a5b13",
   },
   unifans: {
     holo: ["rgba(82, 111, 212, 0.1)", "rgba(255, 255, 255, 0.22)", "rgba(103, 232, 249, 0.12)"],
-    accent: "#526fd4",
+    accent: "#4f6cd1",
   },
 };
 
