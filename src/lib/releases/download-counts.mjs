@@ -3,15 +3,26 @@ import { decodeStrictUtf8Json, readLimitedBytes, resolveGithubToken } from "./ht
 
 const GITHUB_RELEASES_URL = "https://api.github.com/repos/turboism/Turboism/releases";
 const RELEASE_PAGE_SIZE = 100;
-const MAX_RELEASE_PAGES = 10;
+export const MAX_RELEASE_PAGES = 100;
+const RELEASE_PAGE_CONCURRENCY = 4;
 const RELEASE_TIMEOUT_MS = 15000;
+const STATISTICS_TIMEOUT_MS = 10000;
 const STATISTICS_CONCURRENCY = 8;
+export const DEFAULT_ACTIVE_VERSION_WINDOW = 10;
+export const DEFAULT_ACTIVE_VERSION_TTL_MS = 900 * 1000;
+export const DEFAULT_HISTORICAL_VERSION_TTL_MS = 86_400 * 1000;
+const DEFAULT_STATISTICS_MAX_RETRIES = 2;
+const DEFAULT_STATISTICS_RETRY_DELAY_MS = 100;
 const DEFAULT_CACHE_MODE = "no-store";
+const HTTP_NOT_MODIFIED = 304;
 const HTTP_NOT_FOUND = 404;
+const HTTP_SERVER_ERROR_MIN = 500;
+const HTTP_SERVER_ERROR_MAX = 599;
 const EMPTY_COUNT = 0;
 const FIRST_PAGE = 1;
 const JSON_ACCEPT = { Accept: "application/json" };
-const NEXT_PAGE_LINK = /rel="next"/;
+const NEXT_PAGE_LINK = /rel="next"/i;
+const LAST_PAGE_LINK = /<([^>]+)>\s*;\s*rel="last"/i;
 const LEGACY_DEDUP_WINDOW_SECONDS = 1800;
 const DAILY_DEDUP_WINDOW_SECONDS = 86400;
 const SUPPORTED_DEDUP_WINDOWS = new Set([LEGACY_DEDUP_WINDOW_SECONDS, DAILY_DEDUP_WINDOW_SECONDS]);
@@ -19,6 +30,20 @@ const LEGACY_ASSET_COUNT = 4;
 const STANDARD_ASSET_COUNT = 2;
 const RELEASE_TAG_PREFIX = "v";
 const INCOMPLETE_RELEASE_ERROR = "Release enumeration was incomplete";
+
+class TransientStatisticsError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "TransientStatisticsError";
+  }
+}
+
+class FatalStatisticsError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "FatalStatisticsError";
+  }
+}
 
 function downloadAssetNames(version, legacy = false) {
   const installer = `TurboismInstaller-${version}.exe`;
@@ -121,11 +146,81 @@ export function validateDownloadCounts(value, version) {
   };
 }
 
+const isNonNegativeSafeInt = (value) =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+function isValidCachedVersionSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== "object") return false;
+  if (snapshot.kind === "untracked") return true;
+  if (snapshot.kind === "official") {
+    return (
+      isNonNegativeSafeInt(snapshot.officialCount) &&
+      isNonNegativeSafeInt(snapshot.total) &&
+      (snapshot.internalBaseline === undefined || isNonNegativeSafeInt(snapshot.internalBaseline))
+    );
+  }
+  return false;
+}
+
+export function createTieredVersionCache({
+  now = Date.now,
+  activeTtlMs = DEFAULT_ACTIVE_VERSION_TTL_MS,
+  historicalTtlMs = DEFAULT_HISTORICAL_VERSION_TTL_MS,
+} = {}) {
+  const entries = new Map();
+  const staleSnapshots = new Map();
+
+  return {
+    async getOrLoad(version, tier, loader) {
+      const ttlMs = tier === "historical" ? historicalTtlMs : activeTtlMs;
+      const currentTime = now();
+      const existing = entries.get(version);
+      if (existing && existing.tier === tier && currentTime < existing.expiresAt) {
+        return existing.snapshot;
+      }
+      const snapshot = await loader();
+      if (!isValidCachedVersionSnapshot(snapshot)) {
+        throw new FatalStatisticsError("Invalid download statistics snapshot");
+      }
+      entries.set(version, {
+        tier,
+        snapshot,
+        expiresAt: now() + ttlMs,
+      });
+      staleSnapshots.set(version, snapshot);
+      return snapshot;
+    },
+    getStale(version) {
+      return staleSnapshots.get(version) ?? null;
+    },
+    setStale(version, snapshot) {
+      if (isValidCachedVersionSnapshot(snapshot)) {
+        staleSnapshots.set(version, snapshot);
+      }
+    },
+  };
+}
+
+function sleepWithSignal(ms, signal) {
+  if (ms <= 0 || signal?.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 async function readDownloadCounts(version, fetcher, signal, options = {}) {
   if (!validVersion(version) || signal?.aborted) return null;
   const cache = options?.cache ?? DEFAULT_CACHE_MODE;
   try {
-    const timeout = AbortSignal.timeout(10000);
+    const timeout = AbortSignal.timeout(STATISTICS_TIMEOUT_MS);
     const response = await fetcher(`${API_ORIGIN}/v1/downloads/${version}.json`, {
       headers: { Accept: "application/json" },
       redirect: "error",
@@ -145,6 +240,87 @@ async function readDownloadCounts(version, fetcher, signal, options = {}) {
   } catch {
     return null;
   }
+}
+
+async function fetchVersionStatisticsOnce(version, fetcher, signal, options = {}) {
+  if (!validVersion(version)) return { status: "invalid" };
+  if (signal?.aborted) return { status: "aborted" };
+  const cache = options?.cache ?? DEFAULT_CACHE_MODE;
+  try {
+    const timeout = AbortSignal.timeout(STATISTICS_TIMEOUT_MS);
+    const response = await fetcher(`${API_ORIGIN}/v1/downloads/${version}.json`, {
+      headers: { Accept: "application/json" },
+      redirect: "error",
+      cache,
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+    if (signal?.aborted) return { status: "aborted" };
+    if (response.status === HTTP_NOT_FOUND) {
+      return { status: "untracked", snapshot: { kind: "untracked" } };
+    }
+    if (response.status >= HTTP_SERVER_ERROR_MIN && response.status <= HTTP_SERVER_ERROR_MAX) {
+      return { status: "transient_error" };
+    }
+    if (
+      !response.ok ||
+      !response.headers.get("content-type")?.includes("application/json") ||
+      !response.body
+    ) {
+      return { status: "invalid" };
+    }
+    const bytes = await readLimitedBytes(response, 16384);
+    if (signal?.aborted) return { status: "aborted" };
+    const statistics = validateDownloadCounts(decodeStrictUtf8Json(bytes), version);
+    if (
+      statistics.status !== "ready" ||
+      statistics.total === null ||
+      statistics.official.count === null
+    ) {
+      return { status: "invalid" };
+    }
+    return {
+      status: "ready",
+      snapshot: {
+        kind: "official",
+        officialCount: statistics.official.count,
+        total: statistics.total,
+        ...(statistics.github.internalBaseline === undefined
+          ? {}
+          : { internalBaseline: statistics.github.internalBaseline }),
+      },
+    };
+  } catch (error) {
+    if (signal?.aborted) return { status: "aborted" };
+    if (
+      error?.name === "LimitedBodyError" ||
+      error instanceof SyntaxError ||
+      error?.message === "Invalid download statistics"
+    ) {
+      return { status: "invalid" };
+    }
+    return { status: "transient_error" };
+  }
+}
+
+async function fetchVersionStatisticsWithRetry(version, fetcher, signal, options = {}) {
+  const maxRetries =
+    Number.isSafeInteger(options?.maxRetries) && options.maxRetries >= 0
+      ? options.maxRetries
+      : DEFAULT_STATISTICS_MAX_RETRIES;
+  const retryDelayMs =
+    Number.isSafeInteger(options?.retryDelayMs) && options.retryDelayMs >= 0
+      ? options.retryDelayMs
+      : DEFAULT_STATISTICS_RETRY_DELAY_MS;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const outcome = await fetchVersionStatisticsOnce(version, fetcher, signal, options);
+    if (outcome.status !== "transient_error" || attempt === maxRetries) {
+      return outcome;
+    }
+    await sleepWithSignal(retryDelayMs * 2 ** attempt, signal);
+    if (signal?.aborted) return { status: "aborted" };
+  }
+  return { status: "transient_error" };
 }
 
 export async function loadDownloadCounts(version, fetcher = fetch, signal, options) {
@@ -171,6 +347,38 @@ export async function loadChannelDownloadCount(channel, fetcher = fetch, signal)
   }
 }
 
+async function resolveVersionSnapshot(version, tier, fetcher, signal, options) {
+  const versionCache = options?.versionCache;
+  const loadLiveSnapshot = async () => {
+    const outcome = await fetchVersionStatisticsWithRetry(version, fetcher, signal, options);
+    if (outcome.status === "ready" || outcome.status === "untracked") {
+      return outcome.snapshot;
+    }
+    if (outcome.status === "transient_error") {
+      throw new TransientStatisticsError(`Transient statistics error for ${version}`);
+    }
+    throw new FatalStatisticsError(`Invalid or aborted statistics for ${version}`);
+  };
+
+  try {
+    const snapshot = versionCache?.getOrLoad
+      ? await versionCache.getOrLoad(version, tier, loadLiveSnapshot)
+      : await loadLiveSnapshot();
+    if (!isValidCachedVersionSnapshot(snapshot)) return null;
+    await versionCache?.setStale?.(version, snapshot);
+    return snapshot;
+  } catch (error) {
+    if (signal?.aborted) return null;
+    if (error instanceof TransientStatisticsError) {
+      const stale = await versionCache?.getStale?.(version);
+      if (isValidCachedVersionSnapshot(stale)) {
+        return stale;
+      }
+    }
+    return null;
+  }
+}
+
 export async function loadCumulativeDownloadCount(fetcher = fetch, signal, options = {}) {
   if (signal?.aborted) return null;
   const requestedConcurrency = options?.concurrency;
@@ -178,7 +386,18 @@ export async function loadCumulativeDownloadCount(fetcher = fetch, signal, optio
     Number.isSafeInteger(requestedConcurrency) && requestedConcurrency > 0
       ? requestedConcurrency
       : STATISTICS_CONCURRENCY;
+  const requestedActiveWindow = options?.activeWindowSize;
+  const activeWindowSize =
+    Number.isSafeInteger(requestedActiveWindow) && requestedActiveWindow >= 0
+      ? requestedActiveWindow
+      : DEFAULT_ACTIVE_VERSION_WINDOW;
   const cache = options?.cache ?? DEFAULT_CACHE_MODE;
+  const versionOptions = {
+    cache,
+    versionCache: options?.versionCache,
+    maxRetries: options?.maxRetries,
+    retryDelayMs: options?.retryDelayMs,
+  };
   try {
     const versions = await loadPublishedDownloadCounts(fetcher, signal, options);
     const entries = [...versions.entries()];
@@ -196,23 +415,31 @@ export async function loadCumulativeDownloadCount(fetcher = fetch, signal, optio
         const index = nextIndex++;
         if (index >= entries.length) return;
         const [version, githubCount] = entries[index];
-        const statistics = await readDownloadCounts(version, fetcher, workerSignal, { cache });
+        const tier = index < activeWindowSize ? "active" : "historical";
+        const snapshot = await resolveVersionSnapshot(
+          version,
+          tier,
+          fetcher,
+          workerSignal,
+          versionOptions,
+        );
         if (failed || workerSignal.aborted) return;
-        let versionTotal;
-        // Untracked releases predate the official mirror and retain their GitHub counts.
-        if (statistics === undefined) {
-          versionTotal = githubCount;
-        } else if (statistics?.total == null) {
+        if (!snapshot) {
           failed = true;
           poolController.abort();
           return;
+        }
+        let versionTotal;
+        // Untracked releases predate the official mirror and retain their GitHub counts.
+        if (snapshot.kind === "untracked") {
+          versionTotal = githubCount;
         } else {
-          const baseline = statistics.github.internalBaseline;
+          const baseline = snapshot.internalBaseline;
           // Historical API snapshots retain official totals but stop refreshing GitHub counts.
           versionTotal =
             baseline === undefined
-              ? statistics.total
-              : statistics.official.count + Math.max(EMPTY_COUNT, githubCount - baseline);
+              ? snapshot.total
+              : snapshot.officialCount + Math.max(EMPTY_COUNT, githubCount - baseline);
         }
         total += versionTotal;
         if (!count(total)) {
@@ -230,45 +457,150 @@ export async function loadCumulativeDownloadCount(fetcher = fetch, signal, optio
   }
 }
 
+function parseLastPageFromLinkHeader(linkHeader) {
+  if (typeof linkHeader !== "string" || !linkHeader) return null;
+  for (const part of linkHeader.split(",")) {
+    const match = LAST_PAGE_LINK.exec(part);
+    if (!match) continue;
+    try {
+      const pageParam = new URL(match[1]).searchParams.get("page");
+      const parsed = Number(pageParam);
+      if (Number.isSafeInteger(parsed) && parsed >= FIRST_PAGE) {
+        return parsed;
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+async function fetchReleasePage(page, fetcher, signal, { baseHeaders, cache, releasePageCache }) {
+  const cachedPage = releasePageCache?.get?.(page);
+  const headers = cachedPage?.etag
+    ? { ...baseHeaders, "If-None-Match": cachedPage.etag }
+    : baseHeaders;
+  const timeout = AbortSignal.timeout(RELEASE_TIMEOUT_MS);
+  const response = await fetcher(
+    `${GITHUB_RELEASES_URL}?per_page=${RELEASE_PAGE_SIZE}&page=${page}`,
+    {
+      headers,
+      redirect: "error",
+      cache,
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    },
+  );
+  if (response.status === HTTP_NOT_MODIFIED && cachedPage && Array.isArray(cachedPage.releases)) {
+    const etag = response.headers.get("etag") ?? cachedPage.etag;
+    const linkHeader = response.headers.get("link") ?? cachedPage.linkHeader ?? "";
+    if (etag !== cachedPage.etag || linkHeader !== cachedPage.linkHeader) {
+      releasePageCache?.set?.(page, { etag, releases: cachedPage.releases, linkHeader });
+    }
+    return { releases: cachedPage.releases, linkHeader };
+  }
+  require(response.ok && response.headers.get("content-type")?.includes("application/json"));
+  const releases = await response.json();
+  require(Array.isArray(releases) && !signal?.aborted);
+  const linkHeader = response.headers.get("link") ?? "";
+  const etag = response.headers.get("etag");
+  if (etag && releasePageCache?.set) {
+    releasePageCache.set(page, { etag, releases, linkHeader });
+  }
+  return { releases, linkHeader };
+}
+
+function collectReleaseCounts(releases, versions) {
+  for (const release of releases) {
+    if (release?.draft) continue;
+    const version = release?.tag_name?.slice(RELEASE_TAG_PREFIX.length);
+    if (!release?.tag_name?.startsWith(RELEASE_TAG_PREFIX) || !validVersion(version)) continue;
+    require(Array.isArray(release.assets));
+    const names = new Set([...downloadAssetNames(version), ...downloadAssetNames(version, true)]);
+    const assets = release.assets.filter((asset) => names.has(asset?.name));
+    if (!assets.length) continue;
+    require(new Set(assets.map((asset) => asset.name)).size === assets.length);
+    let total = EMPTY_COUNT;
+    for (const asset of assets) {
+      require(asset.download_count !== null && count(asset.download_count));
+      total += asset.download_count;
+      require(count(total));
+    }
+    versions.set(version, total);
+  }
+}
+
 /** Complete enumeration prevents channel rotation from removing historical downloads. */
 async function loadPublishedDownloadCounts(fetcher, signal, options = {}) {
   const versions = new Map();
   const githubToken = resolveGithubToken(options);
-  const headers = githubToken
+  const baseHeaders = githubToken
     ? { ...JSON_ACCEPT, Authorization: `Bearer ${githubToken}` }
     : JSON_ACCEPT;
-  for (let page = FIRST_PAGE; page <= MAX_RELEASE_PAGES; page++) {
-    const timeout = AbortSignal.timeout(RELEASE_TIMEOUT_MS);
-    const response = await fetcher(
-      `${GITHUB_RELEASES_URL}?per_page=${RELEASE_PAGE_SIZE}&page=${page}`,
-      {
-        headers,
-        redirect: "error",
-        cache: "no-store",
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      },
-    );
-    require(response.ok && response.headers.get("content-type")?.includes("application/json"));
-    const releases = await response.json();
-    require(Array.isArray(releases) && !signal?.aborted);
-    for (const release of releases) {
-      if (release?.draft) continue;
-      const version = release?.tag_name?.slice(RELEASE_TAG_PREFIX.length);
-      if (!release?.tag_name?.startsWith(RELEASE_TAG_PREFIX) || !validVersion(version)) continue;
-      require(Array.isArray(release.assets));
-      const names = new Set([...downloadAssetNames(version), ...downloadAssetNames(version, true)]);
-      const assets = release.assets.filter((asset) => names.has(asset?.name));
-      if (!assets.length) continue;
-      require(new Set(assets.map((asset) => asset.name)).size === assets.length);
-      let total = EMPTY_COUNT;
-      for (const asset of assets) {
-        require(asset.download_count !== null && count(asset.download_count));
-        total += asset.download_count;
-        require(count(total));
+  const cache = options?.releasesCache ?? options?.cache ?? DEFAULT_CACHE_MODE;
+  const requestedMaxPages = options?.maxReleasePages;
+  const maxReleasePages =
+    Number.isSafeInteger(requestedMaxPages) && requestedMaxPages >= FIRST_PAGE
+      ? requestedMaxPages
+      : MAX_RELEASE_PAGES;
+  const pageOptions = {
+    baseHeaders,
+    cache,
+    releasePageCache: options?.releasePageCache,
+  };
+
+  const firstPage = await fetchReleasePage(FIRST_PAGE, fetcher, signal, pageOptions);
+  const collectedPages = [firstPage.releases];
+
+  if (NEXT_PAGE_LINK.test(firstPage.linkHeader) && firstPage.releases.length > 0) {
+    const lastPage = parseLastPageFromLinkHeader(firstPage.linkHeader);
+    let nextPage = FIRST_PAGE + 1;
+
+    if (lastPage !== null && lastPage > FIRST_PAGE) {
+      if (lastPage > maxReleasePages) {
+        throw new Error(INCOMPLETE_RELEASE_ERROR);
       }
-      versions.set(version, total);
+      const remainingCount = lastPage - FIRST_PAGE;
+      const pageResults = new Array(remainingCount);
+      let cursor = 0;
+      const workerCount = Math.min(RELEASE_PAGE_CONCURRENCY, remainingCount);
+      await Promise.all(
+        Array.from({ length: workerCount }, async () => {
+          while (true) {
+            const slot = cursor++;
+            if (slot >= remainingCount) return;
+            const pageNumber = FIRST_PAGE + 1 + slot;
+            pageResults[slot] = await fetchReleasePage(pageNumber, fetcher, signal, pageOptions);
+          }
+        }),
+      );
+      for (const pageResult of pageResults) {
+        collectedPages.push(pageResult.releases);
+      }
+      const tailPage = pageResults[pageResults.length - 1];
+      if (!NEXT_PAGE_LINK.test(tailPage.linkHeader) || tailPage.releases.length === 0) {
+        for (const releases of collectedPages) {
+          collectReleaseCounts(releases, versions);
+        }
+        return versions;
+      }
+      nextPage = lastPage + 1;
     }
-    if (!NEXT_PAGE_LINK.test(response.headers.get("link") ?? "")) return versions;
+
+    for (let page = nextPage; page <= maxReleasePages; page++) {
+      const pageResult = await fetchReleasePage(page, fetcher, signal, pageOptions);
+      collectedPages.push(pageResult.releases);
+      if (!NEXT_PAGE_LINK.test(pageResult.linkHeader) || pageResult.releases.length === 0) {
+        for (const releases of collectedPages) {
+          collectReleaseCounts(releases, versions);
+        }
+        return versions;
+      }
+    }
+    throw new Error(INCOMPLETE_RELEASE_ERROR);
   }
-  throw new Error(INCOMPLETE_RELEASE_ERROR);
+
+  for (const releases of collectedPages) {
+    collectReleaseCounts(releases, versions);
+  }
+  return versions;
 }
