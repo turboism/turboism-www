@@ -8,7 +8,7 @@ import {
   type CSSProperties,
   type PointerEvent,
 } from 'react';
-import { Star } from 'lucide-react';
+import { ArrowUpRight, Check, Mail, ShieldCheck, Star } from 'lucide-react';
 import { m } from 'motion/react';
 import { useLocale } from '@/components/locale-provider';
 import { MarketingViewportShell } from '@/components/marketing-viewport-shell';
@@ -36,6 +36,7 @@ import styles from './sponsor-page.module.css';
 const EXTERNAL_LINK_TARGET = '_blank';
 const EXTERNAL_LINK_REL = 'noopener noreferrer';
 const THANKS_PAGE_HREF = '/thanks';
+const STUDIO_CONTACT_HREF = 'mailto:contact@turboism.dev';
 const MAX_VISIBLE_SUPPORTERS = 10;
 const SPONSOR_MORE_DELAY_SEC = 0.24;
 const SPONSOR_CARD_BASE_DELAY_SEC = 0.12;
@@ -81,6 +82,7 @@ function getPlatformAriaLabel(
 interface SponsorTicketCardProps {
   readonly platform: PlatformMeta;
   readonly labelName: string;
+  readonly labelHint: string;
   readonly descriptionId: string;
   readonly ticketNumber: string;
 }
@@ -91,6 +93,7 @@ interface SponsorTicketCardProps {
 function SponsorTicketCard({
   platform,
   labelName,
+  labelHint,
   descriptionId,
   ticketNumber,
 }: SponsorTicketCardProps) {
@@ -172,6 +175,7 @@ function SponsorTicketCard({
               <span className={styles.cardSlashMark} aria-hidden="true" />
               <span className={styles.cardTitle}>{labelName}</span>
             </span>
+            <span className={styles.cardHint}>{labelHint}</span>
           </span>
         </span>
       </span>
@@ -188,8 +192,8 @@ function SponsorTicketCard({
 }
 
 /**
- * Renders the single-viewport sponsorship page with a two-column editorial
- * layout and holographic 3D ticket-stub sponsorship cards.
+ * Renders the sponsorship page with an editorial above-the-fold ticket stage
+ * followed by funding transparency, sponsorship tiers, and FAQ sections.
  */
 export function SponsorPage({ lang, copy }: { lang: Language; copy: SponsorCopy }) {
   const { setLang } = useLocale();
@@ -197,8 +201,7 @@ export function SponsorPage({ lang, copy }: { lang: Language; copy: SponsorCopy 
   const featuresReady = useMotionFeaturesReady();
   const [supporters, setSupporters] = useState<Contributor[]>([]);
   const [totalSupporters, setTotalSupporters] = useState<number | null>(null);
-  const headlineSegments = [
-    text.first,
+  const markSegments = [
     <em key="mark">{text.mark}</em>,
     text.end,
   ].filter((segment) => segment !== '');
@@ -234,99 +237,202 @@ export function SponsorPage({ lang, copy }: { lang: Language; copy: SponsorCopy 
       mainClassName={styles.main}
     >
       <div className={styles.stage}>
-          <div className={styles.intro}>
-            <section className={styles.hero} aria-labelledby="sponsor-title">
-              <h1 id="sponsor-title">
-                <TextReveal segments={headlineSegments} />
-              </h1>
-              <p className={styles.body}>{text.body}</p>
-            </section>
+        <div className={styles.intro}>
+          <section className={styles.hero} aria-labelledby="sponsor-title">
+            <h1 id="sponsor-title">
+              {text.first ? (
+                <TextReveal segments={[text.first]} className={styles.titleLine} />
+              ) : null}
+              <TextReveal segments={markSegments} baseDelaySec={text.first ? 0.06 : 0} />
+            </h1>
+            <p className={styles.body}>{text.body}</p>
+          </section>
 
-            <m.section
-              key={featuresReady ? 'more' : 'more-pending'}
-              className={styles.more}
-              aria-labelledby="other-support"
-              initial={featuresReady ? { y: REVEAL_OFFSET_PX * 0.6 } : false}
-              animate={{ y: 0 }}
-              transition={{ duration: DURATION_BASE_SEC, delay: SPONSOR_MORE_DELAY_SEC, ease: VIOLET_EASE }}
+          <m.section
+            key={featuresReady ? 'more' : 'more-pending'}
+            className={styles.more}
+            aria-labelledby="other-support"
+            initial={featuresReady ? { y: REVEAL_OFFSET_PX * 0.6 } : false}
+            animate={{ y: 0 }}
+            transition={{ duration: DURATION_BASE_SEC, delay: SPONSOR_MORE_DELAY_SEC, ease: VIOLET_EASE }}
+          >
+            <h2 id="other-support">{text.other}</h2>
+            <p>{text.contribute}</p>
+            <a
+              className={styles.starButton}
+              href={SPONSOR_URLS.github}
+              target={EXTERNAL_LINK_TARGET}
+              rel={EXTERNAL_LINK_REL}
             >
-              <h2 id="other-support">{text.other}</h2>
-              <p>{text.contribute}</p>
-              <a
-                className={styles.starButton}
-                href={SPONSOR_URLS.github}
-                target={EXTERNAL_LINK_TARGET}
-                rel={EXTERNAL_LINK_REL}
-              >
-                <BorderBeam variant="warm" />
-                <Star size={15} strokeWidth={1.85} aria-hidden="true" />
-                <span>{text.githubStar}</span>
-              </a>
-            </m.section>
-          </div>
+              <BorderBeam variant="warm" />
+              <Star size={15} strokeWidth={1.85} aria-hidden="true" />
+              <span>{text.githubStar}</span>
+            </a>
+          </m.section>
+        </div>
 
-          <div className={styles.deck}>
-            <ul className={styles.platformList}>
-              {SPONSOR_PLATFORMS.map((platform, idx) => {
-                const label = text.platforms[platform.id];
-                const itemStyle = { '--float-index': idx } as CSSProperties;
-                const descriptionId = `sponsor-platform-desc-${platform.id}`;
-                return (
-                  <m.li
-                    key={featuresReady ? platform.id : `pending-${platform.id}`}
-                    className={styles.platformItem}
-                    style={itemStyle}
-                    initial={featuresReady ? { x: SPONSOR_CARD_SHIFT_PX } : false}
-                    animate={{ x: 0 }}
-                    transition={{
-                      duration: DURATION_BASE_SEC,
-                      delay: SPONSOR_CARD_BASE_DELAY_SEC + idx * SPONSOR_CARD_STEP_SEC,
-                      ease: VIOLET_EASE,
-                    }}
-                  >
-                    <SponsorTicketCard
-                      platform={platform}
-                      labelName={label.name}
-                      descriptionId={descriptionId}
-                      ticketNumber={ticketNumber}
-                    />
-                    <span id={descriptionId} className="sr-only">
-                      {getPlatformAriaLabel(platform.id, text)}
-                    </span>
-                  </m.li>
-                );
-              })}
+        <div className={styles.deck} id="sponsor-platforms">
+          <ul className={styles.platformList}>
+            {SPONSOR_PLATFORMS.map((platform, idx) => {
+              const label = text.platforms[platform.id];
+              const itemStyle = { '--float-index': idx } as CSSProperties;
+              const descriptionId = `sponsor-platform-desc-${platform.id}`;
+              return (
+                <m.li
+                  key={featuresReady ? platform.id : `pending-${platform.id}`}
+                  className={styles.platformItem}
+                  style={itemStyle}
+                  initial={featuresReady ? { x: SPONSOR_CARD_SHIFT_PX } : false}
+                  animate={{ x: 0 }}
+                  transition={{
+                    duration: DURATION_BASE_SEC,
+                    delay: SPONSOR_CARD_BASE_DELAY_SEC + idx * SPONSOR_CARD_STEP_SEC,
+                    ease: VIOLET_EASE,
+                  }}
+                >
+                  <SponsorTicketCard
+                    platform={platform}
+                    labelName={label.name}
+                    labelHint={label.hint}
+                    descriptionId={descriptionId}
+                    ticketNumber={ticketNumber}
+                  />
+                  <span id={descriptionId} className="sr-only">
+                    {getPlatformAriaLabel(platform.id, text)}
+                  </span>
+                </m.li>
+              );
+            })}
+          </ul>
+        </div>
+
+        {supporters.length > 0 && (
+          <aside className={styles.supporters} aria-labelledby="sponsor-supporters-title">
+            <h2 id="sponsor-supporters-title" className={styles.supportersTitle}>
+              {text.supportersTitle}
+            </h2>
+            <ul className={styles.supportersList}>
+              {supporters.map((contributor) => (
+                <li key={contributor.name} className={styles.supporterItem}>
+                  {contributor.profileUrl ? (
+                    <a
+                      className={styles.supporterLink}
+                      href={contributor.profileUrl}
+                      target={EXTERNAL_LINK_TARGET}
+                      rel={EXTERNAL_LINK_REL}
+                    >
+                      {contributor.name}
+                    </a>
+                  ) : (
+                    <span className={styles.supporterName}>{contributor.name}</span>
+                  )}
+                </li>
+              ))}
             </ul>
+            <a className={styles.supportersViewAll} href={THANKS_PAGE_HREF}>
+              {text.viewAllSupporters}
+            </a>
+          </aside>
+        )}
+      </div>
+
+      <div className={styles.details}>
+        <section className={styles.detailSection} aria-labelledby="sponsor-funding-title">
+          <div className={styles.sectionHeader}>
+            <h2 id="sponsor-funding-title" className={styles.sectionTitle}>
+              {text.funding.title}
+            </h2>
+            <p className={styles.sectionSummary}>{text.funding.summary}</p>
+          </div>
+          <ol className={styles.fundingGrid}>
+            {text.funding.items.map((item) => (
+              <li key={item.index} className={styles.fundingCard}>
+                <span className={styles.fundingIndex} aria-hidden="true">
+                  {item.index}
+                </span>
+                <h3 className={styles.fundingTitle}>{item.title}</h3>
+                <p className={styles.fundingDesc}>{item.description}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className={styles.detailSection} aria-labelledby="sponsor-tiers-title">
+          <div className={styles.sectionHeader}>
+            <h2 id="sponsor-tiers-title" className={styles.sectionTitle}>
+              {text.tiers.title}
+            </h2>
+            <p className={styles.sectionSummary}>{text.tiers.summary}</p>
           </div>
 
-          {supporters.length > 0 && (
-            <aside className={styles.supporters} aria-labelledby="sponsor-supporters-title">
-              <h2 id="sponsor-supporters-title" className={styles.supportersTitle}>
-                {text.supportersTitle}
-              </h2>
-              <ul className={styles.supportersList}>
-                {supporters.map((contributor) => (
-                  <li key={contributor.name} className={styles.supporterItem}>
-                    {contributor.profileUrl ? (
-                      <a
-                        className={styles.supporterLink}
-                        href={contributor.profileUrl}
-                        target={EXTERNAL_LINK_TARGET}
-                        rel={EXTERNAL_LINK_REL}
-                      >
-                        {contributor.name}
-                      </a>
+          <div className={styles.pledge}>
+            <ShieldCheck size={17} strokeWidth={1.9} className={styles.pledgeIcon} aria-hidden="true" />
+            <p className={styles.pledgeText}>{text.tiers.noPaywall}</p>
+          </div>
+
+          <ul className={styles.tierGrid}>
+            {text.tiers.items.map((tier) => {
+              const isContact = tier.actionKind === 'contact';
+              return (
+                <li
+                  key={tier.id}
+                  className={styles.tierCard}
+                  data-tier={tier.id}
+                >
+                  <div className={styles.tierHead}>
+                    <span className={styles.tierBadge}>{tier.badge}</span>
+                    <h3 className={styles.tierName}>{tier.name}</h3>
+                    <p className={styles.tierAudience}>{tier.audience}</p>
+                  </div>
+
+                  <p className={styles.tierDesc}>{tier.description}</p>
+
+                  <div className={styles.tierChannel}>
+                    <span className={styles.tierChannelLabel}>{tier.channelLabel}</span>
+                    <span className={styles.tierChannelValue}>{tier.channelValue}</span>
+                  </div>
+
+                  <ul className={styles.tierBenefits}>
+                    {tier.benefits.map((benefit) => (
+                      <li key={benefit} className={styles.tierBenefitItem}>
+                        <Check size={14} strokeWidth={2.2} className={styles.tierCheck} aria-hidden="true" />
+                        <span>{benefit}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <a
+                    className={isContact ? styles.tierCtaPrimary : styles.tierCta}
+                    href={isContact ? STUDIO_CONTACT_HREF : '#sponsor-platforms'}
+                  >
+                    {isContact ? (
+                      <Mail size={14} strokeWidth={1.9} aria-hidden="true" />
                     ) : (
-                      <span className={styles.supporterName}>{contributor.name}</span>
+                      <ArrowUpRight size={14} strokeWidth={1.9} aria-hidden="true" />
                     )}
-                  </li>
-                ))}
-              </ul>
-              <a className={styles.supportersViewAll} href={THANKS_PAGE_HREF}>
-                {text.viewAllSupporters}
-              </a>
-            </aside>
-          )}
+                    <span>{tier.ctaLabel}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section className={styles.detailSection} aria-labelledby="sponsor-faq-title">
+          <div className={styles.sectionHeader}>
+            <h2 id="sponsor-faq-title" className={styles.sectionTitle}>
+              {text.faq.title}
+            </h2>
+          </div>
+          <dl className={styles.faqGrid}>
+            {text.faq.items.map((item) => (
+              <div key={item.question} className={styles.faqCard}>
+                <dt className={styles.faqQuestion}>{item.question}</dt>
+                <dd className={styles.faqAnswer}>{item.answer}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       </div>
     </MarketingViewportShell>
   );
