@@ -7,13 +7,20 @@ import {
   type ReleaseHistoryResult,
   type ReleaseHistoryStatus,
 } from "@/lib/releases/history.mjs";
-import { selectReleaseNotes } from "@/lib/releases/release-details.mjs";
+import { selectReleaseCompatibility, selectReleaseNotes } from "@/lib/releases/release-details.mjs";
 import { CHANGELOG_PAGE_SIZE } from "@/components/changelog-copy";
+import {
+  CHANGELOG_QUERY_MAX_LENGTH,
+  normalizeChangelogQuery,
+} from "@/components/changelog-constants";
 import type { ChangelogFilter, PreRenderedReleaseNotes } from "@/components/changelog-page";
 import { ReleaseNotes } from "@/components/release-notes";
 
+export { CHANGELOG_QUERY_MAX_LENGTH, normalizeChangelogQuery };
+
 export interface ChangelogBatchRequest {
   channel?: unknown;
+  query?: unknown;
   offset?: unknown;
   limit?: unknown;
   locale?: unknown;
@@ -85,9 +92,49 @@ export function clampChangelogLimit(value?: unknown): number {
   return Math.min(CHANGELOG_PAGE_SIZE, truncated);
 }
 
+function tokenizeChangelogQuery(query: string): string[] {
+  const normalized = normalizeChangelogQuery(query);
+  if (!normalized) {
+    return [];
+  }
+  return normalized.toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+function matchesChangelogQuery(
+  entry: HistoricalRelease,
+  tokens: readonly string[],
+  locale: Language,
+): boolean {
+  if (tokens.length === 0) {
+    return true;
+  }
+
+  const localizedNotes = selectReleaseNotes(entry, locale).text;
+  const englishNotes = locale === "en" ? "" : selectReleaseNotes(entry, "en").text;
+  const localizedCompatibility = selectReleaseCompatibility(entry, locale).summary ?? "";
+  const englishCompatibility =
+    locale === "en" ? "" : (selectReleaseCompatibility(entry, "en").summary ?? "");
+
+  const haystack = [
+    entry.version,
+    entry.tag,
+    entry.name,
+    entry.buildNumber !== null ? String(entry.buildNumber) : "",
+    localizedCompatibility,
+    englishCompatibility,
+    localizedNotes,
+    englishNotes,
+  ]
+    .filter(Boolean)
+    .join("\n")
+    .toLowerCase();
+
+  return tokens.every((token) => haystack.includes(token));
+}
+
 export function sliceChangelogHistory(
   history: ReleaseHistoryResult,
-  options: Pick<ChangelogBatchRequest, "channel" | "offset" | "limit"> = {},
+  options: Pick<ChangelogBatchRequest, "channel" | "query" | "offset" | "limit" | "locale"> = {},
 ): SlicedChangelogHistory {
   if (!history || history.status !== "ready" || !Array.isArray(history.releases)) {
     return {
@@ -100,13 +147,19 @@ export function sliceChangelogHistory(
   }
 
   const channel = parseChannelFilter(options.channel);
+  const locale = parseChangelogLocale(options.locale);
+  const tokens = tokenizeChangelogQuery(normalizeChangelogQuery(options.query));
   const offset = clampChangelogOffset(options.offset);
   const limit = clampChangelogLimit(options.limit);
 
-  const filtered =
+  const channelFiltered =
     channel === "all"
       ? history.releases
       : history.releases.filter((item) => item.channel === channel);
+  const filtered =
+    tokens.length === 0
+      ? channelFiltered
+      : channelFiltered.filter((item) => matchesChangelogQuery(item, tokens, locale));
   const totalCount = filtered.length;
   const pageReleases = filtered.slice(offset, offset + limit);
   const hasMore = offset + pageReleases.length < totalCount;

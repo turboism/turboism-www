@@ -11,29 +11,35 @@ import { ChangelogPageView, type PreRenderedReleaseNotes } from "@/components/ch
 import changelogStyles from "@/components/changelog-page.module.css";
 import { ReleaseNotes } from "@/components/release-notes";
 import { LayoutMotionProvider } from "@/components/motion/layout-motion-provider";
-import { buildPageMetadata } from "@/lib/seo";
-import { parseChannelFilter, sliceChangelogHistory } from "./batch";
+import { CHANGELOG_RSS_ALTERNATES, buildPageMetadata } from "@/lib/seo";
+import { normalizeChangelogQuery, parseChannelFilter, sliceChangelogHistory } from "./batch";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Changelog",
   description:
     "Live release history and localized release notes for Turboism Stable, Beta, and Nightly builds.",
   path: "/changelog",
+  alternatesTypes: CHANGELOG_RSS_ALTERNATES,
 });
 
 export default async function ChangelogPage({
   searchParams,
 }: {
-  searchParams: Promise<{ channel?: string }>;
+  searchParams: Promise<{ channel?: string | string[]; q?: string | string[] }>;
 }) {
-  const [{ channel: requested }, locale, history] = await Promise.all([
+  const [params, locale, history] = await Promise.all([
     searchParams,
     resolveRequestLocale(),
     getSharedReleaseHistory(),
   ]);
-  const initialChannel = parseChannelFilter(requested);
+  const requestedChannel = Array.isArray(params.channel) ? params.channel[0] : params.channel;
+  const requestedQuery = Array.isArray(params.q) ? params.q[0] : params.q;
+  const initialChannel = parseChannelFilter(requestedChannel);
+  const initialQuery = normalizeChangelogQuery(requestedQuery);
   const initialBatch = sliceChangelogHistory(history, {
     channel: initialChannel,
+    query: initialQuery,
+    locale,
     offset: 0,
     limit: CHANGELOG_PAGE_SIZE,
   });
@@ -66,6 +72,7 @@ export default async function ChangelogPage({
         initialHistory={strippedHistory}
         renderedNotesByTag={renderedNotesByTag}
         initialChannel={initialChannel}
+        initialQuery={initialQuery}
         initialHistoryLocale={locale}
         initialTotalCount={initialBatch.totalCount}
       />

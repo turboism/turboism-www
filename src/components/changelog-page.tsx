@@ -3,14 +3,17 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
   useTransition,
+  type FormEvent,
   type ReactNode,
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Rss, Search, X } from "lucide-react";
 import { m } from "motion/react";
 import { loadChangelogBatch } from "@/app/changelog/actions";
 import { useLocale } from "@/components/locale-provider";
@@ -36,7 +39,11 @@ import {
   selectReleaseCompatibility,
   type ReleaseNotesMeta,
 } from "@/lib/releases/release-details.mjs";
-import { CHANGELOG_PAGE_SIZE } from "./changelog-constants";
+import {
+  CHANGELOG_PAGE_SIZE,
+  CHANGELOG_QUERY_MAX_LENGTH,
+  normalizeChangelogQuery,
+} from "./changelog-constants";
 import type { ChangelogCopy } from "./changelog-copy";
 import styles from "./changelog-page.module.css";
 
@@ -47,6 +54,7 @@ export interface PreRenderedReleaseNotes extends ReleaseNotesMeta {
 export { CHANGELOG_PAGE_SIZE };
 
 const FILTERS: readonly ChangelogFilter[] = ["all", "stable", "beta", "nightly"];
+const SEARCH_DEBOUNCE_MS = 250;
 
 interface CachedChannelState {
   status: ReleaseHistoryStatus;
@@ -59,11 +67,29 @@ interface CachedChannelState {
 interface LoadErrorState {
   kind: "channel" | "more";
   channel: ChangelogFilter;
+  query: string;
   locale: Language;
 }
 
-function makeCacheKey(locale: Language, channel: ChangelogFilter): string {
-  return `${locale}:${channel}`;
+function makeCacheKey(locale: Language, channel: ChangelogFilter, query: string): string {
+  return `${locale}:${channel}:${normalizeChangelogQuery(query).toLowerCase()}`;
+}
+
+function buildChangelogUrl(channel: ChangelogFilter, query: string): string {
+  const params = new URLSearchParams();
+  if (channel !== "all") {
+    params.set("channel", channel);
+  }
+  const normalized = normalizeChangelogQuery(query);
+  if (normalized) {
+    params.set("q", normalized);
+  }
+  const qs = params.toString();
+  return qs ? `/changelog?${qs}` : "/changelog";
+}
+
+function buildRssUrl(channel: ChangelogFilter): string {
+  return channel === "all" ? "/changelog/rss.xml" : `/changelog/rss.xml?channel=${channel}`;
 }
 
 function buildInitialChannelState(
@@ -89,6 +115,7 @@ export function ChangelogPageView({
   initialHistory,
   renderedNotesByTag = {},
   initialChannel = "all",
+  initialQuery = "",
   initialHistoryLocale,
   initialTotalCount,
 }: {
@@ -97,22 +124,27 @@ export function ChangelogPageView({
   initialHistory: ReleaseHistoryResult;
   renderedNotesByTag?: Record<string, PreRenderedReleaseNotes>;
   initialChannel?: ChangelogFilter;
+  initialQuery?: string;
   initialHistoryLocale?: Language;
   initialTotalCount?: number;
 }) {
   const { setLang } = useLocale();
   const lang = locale;
   const router = useRouter();
+  const searchInputId = useId();
   const [isPending, startTransition] = useTransition();
   const featuresReady = useMotionFeaturesReady();
   const serverLocale = initialHistoryLocale ?? lang;
-  const initialCacheKey = makeCacheKey(serverLocale, initialChannel);
+  const normalizedInitialQuery = normalizeChangelogQuery(initialQuery);
+  const initialCacheKey = makeCacheKey(serverLocale, initialChannel, normalizedInitialQuery);
   const initialChannelState = useMemo(
     () => buildInitialChannelState(initialHistory, renderedNotesByTag, initialTotalCount),
     [initialHistory, renderedNotesByTag, initialTotalCount],
   );
 
   const [filter, setFilter] = useState<ChangelogFilter>(initialChannel);
+  const [searchInput, setSearchInput] = useState<string>(normalizedInitialQuery);
+  const [activeQuery, setActiveQuery] = useState<string>(normalizedInitialQuery);
   const [visibleCount, setVisibleCount] = useState<number>(CHANGELOG_PAGE_SIZE);
   const [switchDirection, setSwitchDirection] = useState<"forward" | "backward" | null>(null);
   const [channelCache, setChannelCache] = useState<Record<string, CachedChannelState>>(() => ({
@@ -136,6 +168,7 @@ export function ChangelogPageView({
   const pendingFocusIndexRef = useRef<number | null>(null);
   const entryHeadingRefs = useRef<Map<number, HTMLHeadingElement>>(new Map());
   const loadMoreButtonRef = useRef<HTMLButtonElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const requestIdRef = useRef(0);
 
   const text = copy;
@@ -148,7 +181,41 @@ export function ChangelogPageView({
     [lang],
   );
 
-  const activeCacheKey = makeCacheKey(serverLocale, filter);
+  const syncUrl = useCallback((nextChannel: ChangelogFilter, nextQuery: string) => {
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", buildChangelogUrl(nextChannel, nextQuery));
+    }
+  }, []);
+
+  const commitQuery = useCallback(
+    (nextRaw: string, nextChannel: ChangelogFilter = filter) => {
+      const normalized = normalizeChangelogQuery(nextRaw);
+      pendingFocusIndexRef.current = null;
+      requestIdRef.current += 1;
+      setSwitchDirection(null);
+      setActiveQuery(normalized);
+      setVisibleCount(CHANGELOG_PAGE_SIZE);
+      setIsLoadingMore(false);
+      setLoadError(null);
+      syncUrl(nextChannel, normalized);
+    },
+    [filter, syncUrl],
+  );
+
+  useEffect(() => {
+    const normalized = normalizeChangelogQuery(searchInput);
+    if (normalized === activeQuery) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      commitQuery(normalized, filter);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [activeQuery, commitQuery, filter, searchInput]);
+
+  const activeCacheKey = makeCacheKey(serverLocale, filter, activeQuery);
   const currentChannelState =
     channelCache[activeCacheKey] ??
     (activeCacheKey === initialCacheKey ? initialChannelState : null);
@@ -162,6 +229,7 @@ export function ChangelogPageView({
     const requestId = ++requestIdRef.current;
     void loadChangelogBatch({
       channel: filter,
+      query: activeQuery,
       offset: 0,
       limit: CHANGELOG_PAGE_SIZE,
       locale: serverLocale,
@@ -169,10 +237,15 @@ export function ChangelogPageView({
       .then((result) => {
         if (cancelled || requestId !== requestIdRef.current) return;
         if (result.status !== "ready") {
-          setLoadError({ kind: "channel", channel: filter, locale: serverLocale });
+          setLoadError({
+            kind: "channel",
+            channel: filter,
+            query: activeQuery,
+            locale: serverLocale,
+          });
           return;
         }
-        const key = makeCacheKey(serverLocale, filter);
+        const key = makeCacheKey(serverLocale, filter, activeQuery);
         setChannelCache((prev) => ({
           ...prev,
           [key]: {
@@ -186,21 +259,33 @@ export function ChangelogPageView({
       })
       .catch(() => {
         if (cancelled || requestId !== requestIdRef.current) return;
-        setLoadError({ kind: "channel", channel: filter, locale: serverLocale });
+        setLoadError({
+          kind: "channel",
+          channel: filter,
+          query: activeQuery,
+          locale: serverLocale,
+        });
       });
     return () => {
       cancelled = true;
     };
-  }, [currentChannelState, filter, loadError?.kind, serverLocale]);
+  }, [activeQuery, currentChannelState, filter, loadError?.kind, serverLocale]);
 
   const fetchNextBatch = useCallback(
-    async (channel: ChangelogFilter, locale: Language, offset: number, nextTarget: number) => {
+    async (
+      channel: ChangelogFilter,
+      query: string,
+      locale: Language,
+      offset: number,
+      nextTarget: number,
+    ) => {
       const requestId = ++requestIdRef.current;
       setIsLoadingMore(true);
       setLoadError(null);
       try {
         const result = await loadChangelogBatch({
           channel,
+          query,
           offset,
           limit: CHANGELOG_PAGE_SIZE,
           locale,
@@ -208,11 +293,11 @@ export function ChangelogPageView({
         if (requestId !== requestIdRef.current) return;
         if (result.status !== "ready") {
           pendingFocusIndexRef.current = null;
-          setLoadError({ kind: "more", channel, locale });
+          setLoadError({ kind: "more", channel, query, locale });
           loadMoreButtonRef.current?.focus();
           return;
         }
-        const key = makeCacheKey(locale, channel);
+        const key = makeCacheKey(locale, channel, query);
         setChannelCache((prev) => {
           const existing = prev[key] ?? {
             status: "ready" as const,
@@ -241,7 +326,7 @@ export function ChangelogPageView({
       } catch {
         if (requestId !== requestIdRef.current) return;
         pendingFocusIndexRef.current = null;
-        setLoadError({ kind: "more", channel, locale });
+        setLoadError({ kind: "more", channel, query, locale });
         loadMoreButtonRef.current?.focus();
       } finally {
         if (requestId === requestIdRef.current) {
@@ -275,19 +360,29 @@ export function ChangelogPageView({
   function selectFilter(next: ChangelogFilter) {
     const currentIndex = FILTERS.indexOf(filter);
     const nextIndex = FILTERS.indexOf(next);
+    const normalizedQuery = normalizeChangelogQuery(searchInput);
     pendingFocusIndexRef.current = null;
     requestIdRef.current += 1;
     setSwitchDirection(
       nextIndex === currentIndex ? null : nextIndex > currentIndex ? "forward" : "backward",
     );
     setFilter(next);
+    setActiveQuery(normalizedQuery);
     setVisibleCount(CHANGELOG_PAGE_SIZE);
     setIsLoadingMore(false);
     setLoadError(null);
-    if (typeof window !== "undefined") {
-      const target = next === "all" ? "/changelog" : `/changelog?channel=${next}`;
-      window.history.replaceState(null, "", target);
-    }
+    syncUrl(next, normalizedQuery);
+  }
+
+  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    commitQuery(searchInput, filter);
+  }
+
+  function clearSearch() {
+    setSearchInput("");
+    commitQuery("", filter);
+    searchInputRef.current?.focus();
   }
 
   function loadMore() {
@@ -298,11 +393,25 @@ export function ChangelogPageView({
       setVisibleCount(nextTarget);
       return;
     }
-    void fetchNextBatch(filter, serverLocale, currentChannelState.entries.length, nextTarget);
+    void fetchNextBatch(
+      filter,
+      activeQuery,
+      serverLocale,
+      currentChannelState.entries.length,
+      nextTarget,
+    );
   }
 
   const effectiveStatus: ReleaseHistoryStatus =
     currentChannelState?.status ?? initialHistory.status;
+  const rssHref = buildRssUrl(filter);
+  const countLabel =
+    currentChannelState?.status === "ready"
+      ? (activeQuery ? text.matchCount : text.totalCount).replace(
+          "{count}",
+          String(currentChannelState.totalCount),
+        )
+      : null;
 
   function retry() {
     setSwitchDirection(null);
@@ -327,37 +436,92 @@ export function ChangelogPageView({
         </m.section>
 
         <div className={styles.controls}>
-          <div className={styles.filters} role="group" aria-label={text.filterLabel}>
-            {FILTERS.map((value) => (
-              <button
-                key={value}
-                type="button"
-                data-changelog-channel={value}
-                aria-pressed={filter === value}
-                onClick={() => selectFilter(value)}
-              >
-                {filter === value && (
-                  <m.span
-                    layoutId="changelog-filter-pill"
-                    className={styles.filterIndicator}
-                    transition={SPRING_SNAPPY}
-                    aria-hidden="true"
-                  />
-                )}
-                <span className={styles.filterLabel}>{text[value]}</span>
-              </button>
-            ))}
+          <div className={styles.controlsTopRow}>
+            <div className={styles.filters} role="group" aria-label={text.filterLabel}>
+              {FILTERS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  data-changelog-channel={value}
+                  aria-pressed={filter === value}
+                  onClick={() => selectFilter(value)}
+                >
+                  {filter === value && (
+                    <m.span
+                      layoutId="changelog-filter-pill"
+                      className={styles.filterIndicator}
+                      transition={SPRING_SNAPPY}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className={styles.filterLabel}>{text[value]}</span>
+                </button>
+              ))}
+            </div>
+            <div className={styles.headerLinks}>
+              <a href={rssHref} className={styles.rssLink} data-changelog-rss-link>
+                <Rss size={14} aria-hidden="true" />
+                <span>{text.rssFeed}</span>
+              </a>
+              <Link href="/download">{text.downloadPage} →</Link>
+              <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
+                {text.githubReleases} ↗
+              </a>
+            </div>
           </div>
-          <div className={styles.headerLinks}>
-            <Link href="/download">{text.downloadPage} →</Link>
-            <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
-              {text.githubReleases} ↗
-            </a>
+
+          <div className={styles.searchRow}>
+            <form
+              className={styles.searchForm}
+              role="search"
+              onSubmit={handleSearchSubmit}
+              noValidate
+            >
+              <label htmlFor={searchInputId} className="sr-only">
+                {text.searchLabel}
+              </label>
+              <Search size={15} className={styles.searchIcon} aria-hidden="true" />
+              <input
+                ref={searchInputRef}
+                id={searchInputId}
+                type="search"
+                name="q"
+                className={styles.searchInput}
+                value={searchInput}
+                maxLength={CHANGELOG_QUERY_MAX_LENGTH}
+                placeholder={text.searchPlaceholder}
+                autoComplete="off"
+                spellCheck={false}
+                data-changelog-search-input
+                onChange={(event) => setSearchInput(event.target.value)}
+              />
+              {searchInput.length > 0 && (
+                <button
+                  type="button"
+                  className={styles.clearButton}
+                  aria-label={text.clearSearch}
+                  data-changelog-search-clear
+                  onClick={clearSearch}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              )}
+            </form>
+            {countLabel && (
+              <p
+                className={styles.matchCount}
+                aria-live="polite"
+                aria-atomic="true"
+                data-changelog-match-count
+              >
+                {countLabel}
+              </p>
+            )}
           </div>
         </div>
 
         <ChannelTransition
-          transitionKey={`${effectiveStatus}-${filter}`}
+          transitionKey={`${effectiveStatus}-${filter}-${activeQuery}`}
           direction={switchDirection}
         >
           {isLoadingChannel && !currentChannelState ? (
@@ -403,10 +567,18 @@ export function ChangelogPageView({
               </div>
             </section>
           ) : visibleReleases.length === 0 ? (
-            <section className={styles.state} data-changelog-status="empty">
-              <h2>{text.empty}</h2>
-              <p>{text.emptyText}</p>
+            <section
+              className={styles.state}
+              data-changelog-status={activeQuery ? "search-empty" : "empty"}
+            >
+              <h2>{activeQuery ? text.searchEmpty : text.empty}</h2>
+              <p>{activeQuery ? text.searchEmptyText : text.emptyText}</p>
               <div className={styles.stateActions}>
+                {activeQuery && (
+                  <button type="button" onClick={clearSearch} data-changelog-reset-search>
+                    {text.clearSearch}
+                  </button>
+                )}
                 {filter !== "all" && (
                   <button type="button" onClick={() => selectFilter("all")}>
                     {text.all}
@@ -426,6 +598,7 @@ export function ChangelogPageView({
                 return (
                   <Reveal key={entry.tag} index={index} immediate={index >= CHANGELOG_PAGE_SIZE}>
                     <article
+                      id={entry.tag}
                       className={styles.entry}
                       data-changelog-version={entry.version}
                       data-changelog-entry-channel={entry.channel}

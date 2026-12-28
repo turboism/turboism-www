@@ -14,6 +14,12 @@ const en = {
   nightly: "Nightly",
   downloadPage: "Download latest",
   githubReleases: "GitHub Releases",
+  rssFeed: "RSS Feed",
+  searchLabel: "Search releases",
+  searchPlaceholder: "Search version, build, or notes…",
+  clearSearch: "Clear search",
+  matchCount: "{count} matching releases",
+  totalCount: "{count} releases",
   windows: "Windows installer",
   portable: "Portable ZIP",
   installerChecksum: "Installer SHA-256",
@@ -31,6 +37,9 @@ const en = {
   empty: "No releases in this channel",
   emptyText:
     "No published releases matched this channel filter. Switch channels or browse all releases on GitHub.",
+  searchEmpty: "No matching releases found",
+  searchEmptyText:
+    "No published releases matched your search query. Clear the search or switch back to all channels.",
   unavailable: "Release history is temporarily unavailable",
   unavailableText:
     "Could not load published releases from GitHub right now. You can browse all releases directly on GitHub or visit the download page.",
@@ -53,6 +62,12 @@ export const changelogCopy: Record<Language, ChangelogCopy> = {
     nightly: "Nightly",
     downloadPage: "최신 버전 다운로드",
     githubReleases: "GitHub 릴리스",
+    rssFeed: "RSS 피드",
+    searchLabel: "릴리스 검색",
+    searchPlaceholder: "버전, 빌드 번호 또는 키워드 검색…",
+    clearSearch: "검색어 지우기",
+    matchCount: "일치하는 릴리스 {count}개",
+    totalCount: "총 {count}개 릴리스",
     windows: "Windows 설치 프로그램",
     portable: "포터블 ZIP",
     installerChecksum: "설치 프로그램 SHA-256",
@@ -69,6 +84,9 @@ export const changelogCopy: Record<Language, ChangelogCopy> = {
     empty: "이 채널의 릴리스가 없습니다",
     emptyText:
       "선택한 채널에 해당하는 게시된 릴리스가 없습니다. 다른 채널을 선택하거나 GitHub에서 전체 릴리스를 확인하세요.",
+    searchEmpty: "일치하는 릴리스가 없습니다",
+    searchEmptyText:
+      "입력한 검색어와 일치하는 게시된 릴리스가 없습니다. 검색어를 지우거나 전체 채널로 전환해 보세요.",
     unavailable: "릴리스 기록을 일시적으로 불러올 수 없습니다",
     unavailableText:
       "지금은 GitHub에서 게시된 릴리스 목록을 불러올 수 없습니다. GitHub 릴리스 페이지나 다운로드 페이지를 이용해 주세요.",
@@ -86,6 +104,12 @@ export const changelogCopy: Record<Language, ChangelogCopy> = {
     nightly: "Nightly",
     downloadPage: "下载最新版本",
     githubReleases: "GitHub 发行页",
+    rssFeed: "RSS 订阅",
+    searchLabel: "搜索版本记录",
+    searchPlaceholder: "搜索版本号、构建号或关键词…",
+    clearSearch: "清空搜索",
+    matchCount: "找到 {count} 个匹配版本",
+    totalCount: "共 {count} 个版本",
     windows: "Windows 安装器",
     portable: "ZIP 便携包",
     installerChecksum: "安装器 SHA-256",
@@ -101,6 +125,8 @@ export const changelogCopy: Record<Language, ChangelogCopy> = {
     retryLoad: "重试",
     empty: "当前通道暂无已发布版本",
     emptyText: "当前筛选条件下没有匹配的历史版本，请切换其他通道或前往 GitHub 查看全部发行版。",
+    searchEmpty: "未找到匹配的版本记录",
+    searchEmptyText: "没有找到与当前关键词匹配的已发布版本，请清空搜索词或切换回全部通道。",
     unavailable: "暂时无法加载更新日志",
     unavailableText:
       "暂时无法从 GitHub 获取已发布版本列表，请直接访问 GitHub Releases 或前往下载页。",
@@ -119,6 +145,12 @@ export const changelogCopy: Record<Language, ChangelogCopy> = {
     nightly: "Nightly",
     downloadPage: "最新版をダウンロード",
     githubReleases: "GitHub Releases",
+    rssFeed: "RSS フィード",
+    searchLabel: "リリースを検索",
+    searchPlaceholder: "バージョン・ビルド番号・キーワードを検索…",
+    clearSearch: "検索をクリア",
+    matchCount: "{count} 件の一致するリリース",
+    totalCount: "全 {count} 件のリリース",
     windows: "Windows インストーラー",
     portable: "ポータブル ZIP",
     installerChecksum: "インストーラー SHA-256",
@@ -135,6 +167,9 @@ export const changelogCopy: Record<Language, ChangelogCopy> = {
     empty: "このチャンネルのリリースはありません",
     emptyText:
       "選択したチャンネルに一致する公開済みリリースはありません。別のチャンネルを選ぶか、GitHub で全履歴を確認してください。",
+    searchEmpty: "一致するリリースが見つかりません",
+    searchEmptyText:
+      "入力したキーワードに一致する公開済みリリースはありません。検索をクリアするか、すべてのチャンネルに切り替えてください。",
     unavailable: "リリース履歴を一時的に取得できません",
     unavailableText:
       "現在 GitHub から公開済みリリースを読み込めません。GitHub Releases またはダウンロードページをご利用ください。",
