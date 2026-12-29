@@ -473,8 +473,10 @@
 .vh-acp-field { display: flex; flex-direction: column; gap: 4px; font-size: 9.5px; color: #6E6885; }
 .vh-acp-field > span:first-child { color: #3B3552; font-size: 10px; }
 .vh-acp-field input,
-.vh-acp-field textarea { width: 100%; box-sizing: border-box; padding: 6px 7px; border: 1px solid #E4E0F2; border-radius: 5px; background: #fff; color: #30294B; font: 10.5px/1.45 var(--tb-sans); }
+.vh-acp-field textarea { width: 100%; box-sizing: border-box; padding: 6px 7px; border: 1px solid var(--tb-input-border); border-radius: 5px; background: #fff; color: #30294B; font: 10.5px/1.45 var(--tb-sans); }
 .vh-acp-field textarea { resize: none; }
+.vh-acp-field input:hover:not(:disabled),
+.vh-acp-field textarea:hover:not(:disabled) { border-color: var(--tb-input-border-hover); }
 .vh-acp-field input:focus-visible,
 .vh-acp-field textarea:focus-visible { border-color: transparent; outline: 2px solid #6A5ACD; outline-offset: -1px; }
 .vh-acp-hint { margin: 0; font-size: 9px; line-height: 1.45; color: var(--tb-muted); word-break: break-all; }
