@@ -28,7 +28,7 @@ import {
   type Contributor,
 } from '@/lib/contributors';
 import type { Language } from '@/lib/i18n';
-import { applyTiltVariables, resetTiltVariables } from '@/lib/tilt-3d';
+import { applyTiltVariables, primeTiltRect, resetTiltVariables } from '@/lib/tilt-3d';
 import type { SponsorCopy, SponsorPlatformId } from './sponsor-copy';
 import { SponsorTicketStub } from './sponsor-ticket-stub';
 import styles from './sponsor-page.module.css';
@@ -147,7 +147,10 @@ function SponsorTicketCard({
       target={EXTERNAL_LINK_TARGET}
       rel={EXTERNAL_LINK_REL}
       aria-describedby={descriptionId}
-      onPointerEnter={() => setIsHovered(true)}
+      onPointerEnter={(event) => {
+        primeTiltRect(event.currentTarget);
+        setIsHovered(true);
+      }}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       onFocus={() => setIsHovered(true)}

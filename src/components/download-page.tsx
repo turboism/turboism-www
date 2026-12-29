@@ -36,7 +36,7 @@ import styles from './download-page.module.css';
 import { DownloadCount } from './download-counts';
 import { useDownloadCounts } from './use-download-counts';
 import { defaultCompatibilityUrl, selectReleaseCompatibility, type ReleaseNotesMeta } from '@/lib/releases/release-details.mjs';
-import { applyTiltVariables, resetTiltVariables } from '@/lib/tilt-3d';
+import { applyTiltVariables, primeTiltRect, resetTiltVariables } from '@/lib/tilt-3d';
 
 const DOWNLOAD_CARD_MAX_TILT_DEG = 3;
 const VERIFY_PROGRESS_THROTTLE_MS = 100;
@@ -1025,6 +1025,7 @@ function AssetCard({
       data-asset-key={asset.key}
       data-asset-sha256={asset.sha256}
       className={`${styles.card} ${showRecommended ? styles.featured : ''}`}
+      onPointerEnter={(event) => primeTiltRect(event.currentTarget)}
       onPointerMove={(event) => applyTiltVariables(event.currentTarget, event, DOWNLOAD_CARD_MAX_TILT_DEG)}
       onPointerLeave={(event) => resetTiltVariables(event.currentTarget)}
     >
