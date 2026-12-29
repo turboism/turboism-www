@@ -1014,7 +1014,7 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
                   onKeyDown={onDialogKeyDown}
                 >
                   <div className="vh-acp-dialog-head">
-                    <h3 id="acp-settings-title">{copy.settings.title}</h3>
+                    <h2 id="acp-settings-title">{copy.settings.title}</h2>
                     <button
                       type="button"
                       className="vh-acp-icon"
