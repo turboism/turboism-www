@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { attachTranscriptRailSync } from "../src/components/acp-demo";
 import { acpCopy } from "../src/components/acp-demo-copy";
 import { panelsCopy } from "../src/components/home-panels-copy";
 
@@ -251,7 +252,8 @@ test("ACP preview transcript is keyboard-focusable with region semantics, live l
 
 test("ACP message rail counts user turns, marks the current turn and jumps to it", () => {
   assert.match(source, /querySelectorAll<HTMLElement>\("\.vh-acp-msg-user"\)/);
-  assert.match(source, /setRailCount\(userTurns\(node\)\.length\)/);
+  assert.match(source, /const turns = userTurns\(node\);[\s\S]*?const nextCount = turns\.length;/);
+  assert.match(source, /setRailCount\(\(value\) => \(value === count \? value : count\)\)/);
   assert.match(source, /aria-label=\{copy\.rail\.label\}/);
   assert.match(source, /aria-current=\{turn === railCurrent \? "true" : undefined\}/);
   assert.match(source, /onClick=\{\(\) => jumpToTurn\(turn\)\}/);
@@ -327,6 +329,294 @@ test("ACP popup menus support WAI-ARIA keyboard navigation and close/reopen butt
     homeCss,
     /\.vh-acp-pop-item:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--tb-violet\);[^}]*outline-offset:\s*-2px;/,
   );
+});
+
+test("ACP transcript scroll sync splits layout measurement from rAF-coalesced scroll syncing", () => {
+  assert.match(source, /const syncScrollPosition = \(\) => \{/);
+  assert.match(source, /const measureLayout = \(\) => \{/);
+  assert.match(source, /const scheduleScrollSync = \(\) => \{/);
+  assert.match(
+    source,
+    /node\.addEventListener\("scroll", scheduleScrollSync, \{ passive: true \}\)/,
+  );
+  assert.match(source, /new ResizeObserver\(measureLayout\)/);
+  assert.match(source, /window\.requestAnimationFrame\(\(\) => \{/);
+  assert.match(source, /window\.cancelAnimationFrame\(rafId\)/);
+});
+
+test("attachTranscriptRailSync caches layout geometry, coalesces scroll with rAF, recovers from hidden panels, and cancels pending rAF on cleanup", () => {
+  const originalWindow = (globalThis as { window?: unknown }).window;
+  const originalGetComputedStyle = (globalThis as { getComputedStyle?: unknown }).getComputedStyle;
+  const originalResizeObserver = (globalThis as { ResizeObserver?: unknown }).ResizeObserver;
+
+  let nextRafId = 1;
+  const rafQueue = new Map<number, FrameRequestCallback>();
+  const canceledRafIds: number[] = [];
+  let getComputedStyleCalls = 0;
+
+  const resizeObservers: Array<{
+    callback: () => void;
+    observed: unknown[];
+    disconnected: boolean;
+  }> = [];
+
+  class MockResizeObserver {
+    private readonly record: { callback: () => void; observed: unknown[]; disconnected: boolean };
+
+    constructor(callback: () => void) {
+      this.record = { callback, observed: [], disconnected: false };
+      resizeObservers.push(this.record);
+    }
+
+    observe(target: unknown) {
+      this.record.observed.push(target);
+    }
+
+    disconnect() {
+      this.record.disconnected = true;
+    }
+  }
+
+  const flushRaf = () => {
+    const entries = [...rafQueue.entries()];
+    rafQueue.clear();
+    for (const [, cb] of entries) {
+      cb(16);
+    }
+  };
+
+  Object.defineProperty(globalThis, "window", {
+    value: {
+      requestAnimationFrame(cb: FrameRequestCallback) {
+        const id = nextRafId;
+        nextRafId += 1;
+        rafQueue.set(id, cb);
+        return id;
+      },
+      cancelAnimationFrame(id: number) {
+        canceledRafIds.push(id);
+        rafQueue.delete(id);
+      },
+    },
+    configurable: true,
+    writable: true,
+  });
+
+  Object.defineProperty(globalThis, "getComputedStyle", {
+    value: () => {
+      getComputedStyleCalls += 1;
+      return { paddingTop: "16px" };
+    },
+    configurable: true,
+    writable: true,
+  });
+
+  Object.defineProperty(globalThis, "ResizeObserver", {
+    value: MockResizeObserver,
+    configurable: true,
+    writable: true,
+  });
+
+  try {
+    const stats = {
+      querySelectorAll: 0,
+      offsetTop: 0,
+      offsetParent: 0,
+      clientHeight: 0,
+      scrollHeight: 0,
+      scrollTop: 0,
+    };
+
+    const sharedParent = {};
+    let visible = true;
+    let scrollTop = 0;
+    const clientHeight = 300;
+    let scrollHeight = 1000;
+    let turnTops = [16, 216, 466, 716];
+
+    const createTurn = (top: number) =>
+      ({
+        get offsetParent() {
+          stats.offsetParent += 1;
+          return visible ? sharedParent : null;
+        },
+        get offsetTop() {
+          stats.offsetTop += 1;
+          return top;
+        },
+      }) as unknown as HTMLElement;
+
+    const listeners = new Map<
+      string,
+      Array<{ listener: () => void; options?: AddEventListenerOptions | boolean }>
+    >();
+    const firstChild = {};
+
+    const node = {
+      firstElementChild: firstChild,
+      get offsetParent() {
+        stats.offsetParent += 1;
+        return visible ? sharedParent : null;
+      },
+      get offsetTop() {
+        stats.offsetTop += 1;
+        return 0;
+      },
+      get clientHeight() {
+        stats.clientHeight += 1;
+        return clientHeight;
+      },
+      get scrollHeight() {
+        stats.scrollHeight += 1;
+        return scrollHeight;
+      },
+      get scrollTop() {
+        stats.scrollTop += 1;
+        return scrollTop;
+      },
+      querySelectorAll(selector: string) {
+        assert.equal(selector, ".vh-acp-msg-user");
+        stats.querySelectorAll += 1;
+        return turnTops.map(createTurn);
+      },
+      addEventListener(
+        type: string,
+        listener: () => void,
+        options?: AddEventListenerOptions | boolean,
+      ) {
+        const list = listeners.get(type) ?? [];
+        list.push({ listener, options });
+        listeners.set(type, list);
+      },
+      removeEventListener(type: string, listener: () => void) {
+        const list = listeners.get(type);
+        if (!list) return;
+        listeners.set(
+          type,
+          list.filter((entry) => entry.listener !== listener),
+        );
+      },
+    } as unknown as HTMLElement;
+
+    const dispatchScroll = () => {
+      for (const entry of listeners.get("scroll") ?? []) {
+        entry.listener();
+      }
+    };
+
+    const counts: number[] = [];
+    const currents: number[] = [];
+    const cleanup = attachTranscriptRailSync(
+      node,
+      (count) => counts.push(count),
+      (current) => currents.push(current),
+    );
+
+    // Initial mount performs exactly one querySelectorAll and one getComputedStyle
+    assert.deepEqual(counts, [4]);
+    assert.deepEqual(currents, [0]);
+    assert.equal(stats.querySelectorAll, 1);
+    assert.equal(getComputedStyleCalls, 1);
+    assert.equal(stats.clientHeight, 1);
+    assert.equal(stats.scrollHeight, 1);
+    assert.equal(stats.scrollTop, 1);
+    assert.deepEqual(listeners.get("scroll")?.[0]?.options, { passive: true });
+    assert.equal(resizeObservers.length, 1);
+    assert.deepEqual(resizeObservers[0]?.observed, [node, firstChild]);
+
+    // Multiple rapid scroll events in the same frame coalesce into one rAF and zero layout/DOM queries
+    scrollTop = 100;
+    dispatchScroll();
+    scrollTop = 210;
+    dispatchScroll();
+    scrollTop = 450;
+    dispatchScroll();
+    assert.equal(rafQueue.size, 1, "same-frame scroll events must coalesce into a single rAF");
+    assert.equal(stats.querySelectorAll, 1);
+    assert.equal(getComputedStyleCalls, 1);
+    assert.equal(stats.scrollTop, 1, "scrollTop must not be read until rAF executes");
+
+    flushRaf();
+    assert.deepEqual(currents, [0, 2]);
+    assert.equal(stats.querySelectorAll, 1, "hot-path scroll must not call querySelectorAll");
+    assert.equal(getComputedStyleCalls, 1, "hot-path scroll must not call getComputedStyle");
+    assert.equal(stats.clientHeight, 1, "hot-path scroll must reuse cached clientHeight");
+    assert.equal(stats.scrollHeight, 1, "hot-path scroll must reuse cached scrollHeight");
+    assert.equal(stats.scrollTop, 2, "hot-path scroll must read scrollTop exactly once per frame");
+
+    // Scrolling within the same turn must not emit redundant railCurrent updates
+    scrollTop = 460;
+    dispatchScroll();
+    flushRaf();
+    assert.deepEqual(currents, [0, 2]);
+    assert.equal(stats.scrollTop, 3);
+
+    // Scrolling to the bottom activates the last turn via cached clientHeight/scrollHeight
+    scrollTop = 700;
+    dispatchScroll();
+    flushRaf();
+    assert.deepEqual(currents, [0, 2, 3]);
+    assert.equal(stats.querySelectorAll, 1);
+
+    // ResizeObserver refreshes cached geometry when turn count or container dimensions change
+    turnTops = [16, 180, 360, 540, 720];
+    scrollHeight = 1200;
+    scrollTop = 350;
+    resizeObservers[0]?.callback();
+    assert.deepEqual(counts, [4, 5]);
+    assert.deepEqual(currents, [0, 2, 3, 2]);
+    assert.equal(stats.querySelectorAll, 2);
+    assert.equal(getComputedStyleCalls, 2);
+
+    // Hidden panel (offsetParent === null) clears cached layout, then lazily re-measures on first scroll after becoming visible
+    visible = false;
+    resizeObservers[0]?.callback();
+    assert.equal(stats.querySelectorAll, 3);
+    visible = true;
+    scrollTop = 530;
+    dispatchScroll();
+    flushRaf();
+    assert.deepEqual(currents, [0, 2, 3, 2, 3]);
+    assert.equal(stats.querySelectorAll, 4, "first scroll after hidden state lazily re-measures");
+
+    // Unmount cleanup cancels any pending rAF, detaches scroll listener, and disconnects ResizeObserver
+    scrollTop = 0;
+    dispatchScroll();
+    assert.equal(rafQueue.size, 1);
+    cleanup();
+    assert.equal(rafQueue.size, 0);
+    assert.equal(canceledRafIds.length, 1);
+    assert.equal(listeners.get("scroll")?.length, 0);
+    assert.equal(resizeObservers[0]?.disconnected, true);
+  } finally {
+    if (originalWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      Object.defineProperty(globalThis, "window", {
+        value: originalWindow,
+        configurable: true,
+        writable: true,
+      });
+    }
+    if (originalGetComputedStyle === undefined) {
+      delete (globalThis as { getComputedStyle?: unknown }).getComputedStyle;
+    } else {
+      Object.defineProperty(globalThis, "getComputedStyle", {
+        value: originalGetComputedStyle,
+        configurable: true,
+        writable: true,
+      });
+    }
+    if (originalResizeObserver === undefined) {
+      delete (globalThis as { ResizeObserver?: unknown }).ResizeObserver;
+    } else {
+      Object.defineProperty(globalThis, "ResizeObserver", {
+        value: originalResizeObserver,
+        configurable: true,
+        writable: true,
+      });
+    }
+  }
 });
 
 test("ACP prompt textarea keeps a visible high-contrast focus-visible outline", () => {
