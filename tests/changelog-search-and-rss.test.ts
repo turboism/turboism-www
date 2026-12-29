@@ -9,7 +9,12 @@ import {
 } from "../src/app/changelog/batch";
 import {
   buildChangelogRssXml,
+  createChangelogRssResponse,
+  DEFAULT_RSS_MAX_ITEMS,
   escapeXml,
+  getChangelogRssPayload,
+  matchesIfNoneMatch,
+  MAX_RSS_SNAPSHOT_CACHE_ENTRIES,
   RSS_CACHE_CONTROL,
   RSS_CONTENT_TYPE,
 } from "../src/app/changelog/rss";
@@ -657,4 +662,230 @@ test("ChangelogPageView uses persistent sr-only live regions outside ChannelTran
     /\brole="alert"/,
     "Conditional data-changelog-status=error must not carry role=alert",
   );
+});
+
+function buildBulkRssHistory(count: number, fetchedAt: string): ReleaseHistoryResult {
+  const rev = "b".repeat(40);
+  const raw = Array.from({ length: count }, (_, index) => {
+    const versionNum = count - index;
+    const isBeta = index % 5 === 1;
+    const tag = isBeta ? `v2.${versionNum}.0-beta.1` : `v2.${versionNum}.0`;
+    const publishedAt = new Date(Date.UTC(2026, 10, 1, 0, 0, 0) - index * 3600_000).toISOString();
+    return {
+      tag_name: tag,
+      name: `Turboism ${tag.slice(1)}`,
+      draft: false,
+      prerelease: isBeta,
+      published_at: publishedAt,
+      body: [
+        `Release notes for ${tag}`,
+        `<!-- turboism-notes-v1 ${JSON.stringify({
+          sourceRevision: rev,
+          locales: {
+            en: `English notes for ${tag} with & <xml> "quotes" 'apos'`,
+            zh: `中文说明 ${tag}`,
+          },
+        })} -->`,
+        `<!-- turboism-build-v1 ${JSON.stringify({ buildNumber: 5000 + versionNum, sourceRevision: rev })} -->`,
+      ].join("\n"),
+      assets: [],
+    };
+  });
+
+  return {
+    status: "ready",
+    releases: parseGitHubReleasesHistory(raw),
+    fetchedAt,
+  };
+}
+
+function instrumentReleaseNotesReads(history: ReleaseHistoryResult) {
+  let reads = 0;
+  const releases = history.releases.map((entry) => {
+    const clone = { ...entry };
+    const locales = entry.notesByLanguage;
+    Object.defineProperty(clone, "notesByLanguage", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        reads += 1;
+        return locales;
+      },
+    });
+    return clone;
+  });
+
+  return {
+    history: {
+      ...history,
+      releases,
+    },
+    getReads: () => reads,
+  };
+}
+
+test("escapeXml single-pass handles boundary control characters, consecutive entities, and preserves whitespace and Unicode", () => {
+  const input = "\u0000\u0008\t\n\u000B\u000C\r\u000E\u001F\u007F\uFFFE\uFFFF&<>\"'&amp;日本語🚀";
+  const escaped = escapeXml(input);
+  assert.equal(escaped, "\t\n\r&amp;&lt;&gt;&quot;&apos;&amp;amp;日本語🚀");
+});
+
+test("buildChangelogRssXml caps default output to DEFAULT_RSS_MAX_ITEMS (30) latest matching releases and respects custom limit", () => {
+  assert.equal(DEFAULT_RSS_MAX_ITEMS, 30);
+  const history = buildBulkRssHistory(55, "2026-11-01T10:00:00Z");
+
+  const defaultXml = buildChangelogRssXml(history);
+  const itemMatches = defaultXml.match(/<item>/g) ?? [];
+  assert.equal(itemMatches.length, DEFAULT_RSS_MAX_ITEMS);
+  // Newest item (v2.55.0) and 30th item (v2.26.0) are present; 31st item (v2.25.0) is excluded
+  assert.match(defaultXml, /<guid isPermaLink="false">turboism-release-v2\.55\.0<\/guid>/);
+  assert.match(defaultXml, /<guid isPermaLink="false">turboism-release-v2\.26\.0<\/guid>/);
+  assert.doesNotMatch(defaultXml, /<guid isPermaLink="false">turboism-release-v2\.25\.0<\/guid>/);
+
+  // Channel filter is applied BEFORE the 30-item cap
+  const stableXml = buildChangelogRssXml(history, { channel: "stable" });
+  const stableItems = stableXml.match(/<item>/g) ?? [];
+  assert.equal(stableItems.length, DEFAULT_RSS_MAX_ITEMS);
+  assert.doesNotMatch(stableXml, /<category>beta<\/category>/);
+
+  // Explicit custom limit and invalid limit fallbacks
+  const customLimitXml = buildChangelogRssXml(history, { limit: 5 });
+  assert.equal((customLimitXml.match(/<item>/g) ?? []).length, 5);
+
+  const clampedLowXml = buildChangelogRssXml(history, { limit: 0 });
+  assert.equal((clampedLowXml.match(/<item>/g) ?? []).length, 1);
+
+  const nanLimitXml = buildChangelogRssXml(history, { limit: Number.NaN });
+  assert.equal((nanLimitXml.match(/<item>/g) ?? []).length, DEFAULT_RSS_MAX_ITEMS);
+});
+
+test("getChangelogRssPayload caches by snapshot key with bounded LRU eviction and bypasses empty fetchedAt", () => {
+  const baseHistory = buildBulkRssHistory(40, "2026-11-02T00:00:00Z");
+
+  // First call serializes and reads notes for capped 30 items
+  const firstReq = instrumentReleaseNotesReads(baseHistory);
+  const firstPayload = getChangelogRssPayload(firstReq.history, { channel: "all", lang: "en" });
+  assert.equal(firstReq.getReads(), DEFAULT_RSS_MAX_ITEMS);
+  assert.match(firstPayload.etag, /^"[0-9a-f]+-[0-9a-f]+"$/);
+
+  // Repeated call with fresh deserialized copy and unnormalized params hits cache with 0 reads
+  const secondReq = instrumentReleaseNotesReads(baseHistory);
+  const secondPayload = getChangelogRssPayload(secondReq.history, {
+    channel: "bogus",
+    lang: "unknown",
+  });
+  assert.equal(secondReq.getReads(), 0);
+  assert.equal(secondPayload.xml, firstPayload.xml);
+  assert.equal(secondPayload.etag, firstPayload.etag);
+
+  // Distinct (channel, lang) builds its own cache slot
+  const zhReq = instrumentReleaseNotesReads(baseHistory);
+  const zhPayload = getChangelogRssPayload(zhReq.history, { channel: "all", lang: "zh" });
+  assert.equal(zhReq.getReads(), DEFAULT_RSS_MAX_ITEMS);
+  assert.notEqual(zhPayload.etag, firstPayload.etag);
+
+  // Empty fetchedAt bypasses module-level snapshot cache
+  const emptyA = instrumentReleaseNotesReads({ ...baseHistory, fetchedAt: "" });
+  getChangelogRssPayload(emptyA.history);
+  assert.equal(emptyA.getReads(), DEFAULT_RSS_MAX_ITEMS);
+
+  const emptyB = instrumentReleaseNotesReads({ ...baseHistory, fetchedAt: "" });
+  getChangelogRssPayload(emptyB.history);
+  assert.equal(emptyB.getReads(), DEFAULT_RSS_MAX_ITEMS);
+
+  // Populate MAX_RSS_SNAPSHOT_CACHE_ENTRIES newer snapshots to evict the oldest (2026-11-02T00:00:00Z)
+  for (let i = 1; i <= MAX_RSS_SNAPSHOT_CACHE_ENTRIES; i += 1) {
+    const minute = String(i).padStart(2, "0");
+    const req = instrumentReleaseNotesReads({
+      ...baseHistory,
+      fetchedAt: `2026-11-02T01:${minute}:00Z`,
+    });
+    getChangelogRssPayload(req.history, { channel: "all", lang: "en" });
+    assert.equal(req.getReads(), DEFAULT_RSS_MAX_ITEMS);
+  }
+
+  // Most recent snapshot is still cached
+  const recentReq = instrumentReleaseNotesReads({
+    ...baseHistory,
+    fetchedAt: `2026-11-02T01:${String(MAX_RSS_SNAPSHOT_CACHE_ENTRIES).padStart(2, "0")}:00Z`,
+  });
+  getChangelogRssPayload(recentReq.history, { channel: "all", lang: "en" });
+  assert.equal(recentReq.getReads(), 0);
+
+  // Oldest snapshot (2026-11-02T00:00:00Z) was evicted and must re-serialize
+  const evictedReq = instrumentReleaseNotesReads(baseHistory);
+  getChangelogRssPayload(evictedReq.history, { channel: "all", lang: "en" });
+  assert.equal(evictedReq.getReads(), DEFAULT_RSS_MAX_ITEMS);
+});
+
+test("matchesIfNoneMatch and createChangelogRssResponse support ETag, 304 Not Modified, and 503 without polluting cache", async () => {
+  const etag = '"deadbeef01234567-100"';
+  assert.equal(matchesIfNoneMatch(null, etag), false);
+  assert.equal(matchesIfNoneMatch("", etag), false);
+  assert.equal(matchesIfNoneMatch("   ", etag), false);
+  assert.equal(matchesIfNoneMatch('"other"', etag), false);
+  assert.equal(matchesIfNoneMatch(etag, etag), true);
+  assert.equal(matchesIfNoneMatch(`W/${etag}`, etag), true);
+  assert.equal(matchesIfNoneMatch(`"other", W/${etag}, "third"`, etag), true);
+  assert.equal(matchesIfNoneMatch("*", etag), true);
+
+  const fetchedAt = "2026-11-03T08:00:00Z";
+  const unavailableHistory: ReleaseHistoryResult = {
+    status: "unavailable",
+    releases: [],
+    fetchedAt,
+  };
+  const unavailableRes = createChangelogRssResponse(
+    new Request("https://turboism.dev/changelog/rss.xml"),
+    unavailableHistory,
+  );
+  assert.equal(unavailableRes.status, 503);
+  assert.equal(unavailableRes.headers.get("cache-control"), "no-store");
+  assert.equal(unavailableRes.headers.get("etag"), null);
+
+  // Ready snapshot with the same fetchedAt must not be polluted by prior 503
+  const readyHistory = buildBulkRssHistory(35, fetchedAt);
+  const okRes = createChangelogRssResponse(
+    new Request("https://turboism.dev/changelog/rss.xml?channel=stable&lang=zh"),
+    readyHistory,
+  );
+  assert.equal(okRes.status, 200);
+  assert.equal(okRes.headers.get("content-type"), RSS_CONTENT_TYPE);
+  assert.equal(okRes.headers.get("cache-control"), RSS_CACHE_CONTROL);
+  const responseEtag = okRes.headers.get("etag");
+  assert.ok(responseEtag, "200 RSS response must include ETag header");
+  const okBody = await okRes.text();
+  assert.match(okBody, /<language>zh-CN<\/language>/);
+
+  // Matching If-None-Match returns 304 Not Modified with empty body and consistent headers
+  const notModifiedRes = createChangelogRssResponse(
+    new Request("https://turboism.dev/changelog/rss.xml?channel=stable&lang=zh", {
+      headers: { "if-none-match": responseEtag },
+    }),
+    readyHistory,
+  );
+  assert.equal(notModifiedRes.status, 304);
+  assert.equal(notModifiedRes.headers.get("etag"), responseEtag);
+  assert.equal(notModifiedRes.headers.get("cache-control"), RSS_CACHE_CONTROL);
+  assert.equal(await notModifiedRes.text(), "");
+
+  // Weak ETag variant also returns 304 Not Modified
+  const weakNotModifiedRes = createChangelogRssResponse(
+    new Request("https://turboism.dev/changelog/rss.xml?channel=stable&lang=zh", {
+      headers: { "if-none-match": `W/${responseEtag}` },
+    }),
+    readyHistory,
+  );
+  assert.equal(weakNotModifiedRes.status, 304);
+  assert.equal(await weakNotModifiedRes.text(), "");
+
+  // Mismatched If-None-Match returns 200 with full XML body
+  const mismatchedRes = createChangelogRssResponse(
+    new Request("https://turboism.dev/changelog/rss.xml?channel=stable&lang=zh", {
+      headers: { "if-none-match": '"stale-etag"' },
+    }),
+    readyHistory,
+  );
+  assert.equal(mismatchedRes.status, 200);
+  assert.equal(await mismatchedRes.text(), okBody);
 });
