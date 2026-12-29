@@ -13,7 +13,13 @@ import {
   RSS_CACHE_CONTROL,
   RSS_CONTENT_TYPE,
 } from "../src/app/changelog/rss";
+import {
+  buildRssUrl,
+  CHANGELOG_PAGE_SIZE,
+  type ChangelogFilter,
+} from "../src/components/changelog-constants";
 import { changelogCopy } from "../src/components/changelog-copy";
+import type { Language } from "../src/lib/i18n";
 import {
   GITHUB_REPO_URL,
   parseGitHubReleasesHistory,
@@ -203,7 +209,18 @@ test("buildChangelogRssXml outputs valid RSS 2.0 XML with channel/lang filtering
     ),
   );
   assert.equal(xmlAll.match(/<item>/g)?.length, 3);
-  assert.match(xmlAll, /<link>https:\/\/turboism\.dev\/changelog#v1\.2\.0<\/link>/);
+  assert.match(
+    xmlAll,
+    /<link>https:\/\/turboism\.dev\/changelog\?channel=stable&amp;q=v1\.2\.0#v1\.2\.0<\/link>/,
+  );
+  assert.match(
+    xmlAll,
+    /<link>https:\/\/turboism\.dev\/changelog\?channel=beta&amp;q=v1\.3\.0-beta\.2#v1\.3\.0-beta\.2<\/link>/,
+  );
+  assert.match(
+    xmlAll,
+    /<link>https:\/\/turboism\.dev\/changelog\?channel=nightly&amp;q=v1\.3\.0-nightly\.20261020#v1\.3\.0-nightly\.20261020<\/link>/,
+  );
   assert.match(xmlAll, /<guid isPermaLink="false">turboism-release-v1\.2\.0<\/guid>/);
   assert.match(xmlAll, /<pubDate>Thu, 15 Oct 2026 10:30:00 GMT<\/pubDate>/);
   assert.match(xmlAll, /<category>stable<\/category>/);
@@ -232,6 +249,80 @@ test("buildChangelogRssXml outputs valid RSS 2.0 XML with channel/lang filtering
   const xmlInvalid = buildChangelogRssXml(history, { channel: "bogus", lang: "xx" });
   assert.equal(xmlInvalid.match(/<item>/g)?.length, 3);
   assert.match(xmlInvalid, /<language>en<\/language>/);
+});
+
+test("buildRssUrl combines channel and lang parameters across all channels and locales", () => {
+  const channels: readonly ChangelogFilter[] = ["all", "stable", "beta", "nightly"];
+  const locales: readonly Language[] = ["en", "zh", "ja", "ko"];
+
+  assert.equal(buildRssUrl("all", "en"), CHANGELOG_RSS_PATH);
+
+  for (const channel of channels) {
+    for (const lang of locales) {
+      const url = buildRssUrl(channel, lang);
+      const parsed = new URL(url, SITE_URL);
+      assert.equal(parsed.pathname, CHANGELOG_RSS_PATH);
+      assert.equal(parsed.searchParams.get("channel"), channel === "all" ? null : channel);
+      assert.equal(parsed.searchParams.get("lang"), lang === "en" ? null : lang);
+    }
+  }
+});
+
+test("RSS item links resolve historical releases beyond CHANGELOG_PAGE_SIZE on first paint", () => {
+  const raw = Array.from({ length: CHANGELOG_PAGE_SIZE + 5 }, (_, index) => {
+    const minor = CHANGELOG_PAGE_SIZE + 5 - index;
+    const tag = `v1.${minor}.0`;
+    const day = String(28 - index).padStart(2, "0");
+    return {
+      tag_name: tag,
+      name: `Turboism 1.${minor}.0`,
+      draft: false,
+      prerelease: false,
+      published_at: `2026-10-${day}T10:00:00Z`,
+      body: `Release notes for ${tag}`,
+      assets: [],
+    };
+  });
+
+  const history: ReleaseHistoryResult = {
+    status: "ready",
+    releases: parseGitHubReleasesHistory(raw),
+    fetchedAt: "2026-10-29T00:00:00Z",
+  };
+
+  // Sanity check: the oldest entry (v1.1.0) is outside the default first page
+  const defaultFirstPage = sliceChangelogHistory(history, {
+    offset: 0,
+    limit: CHANGELOG_PAGE_SIZE,
+    locale: "en",
+  });
+  assert.equal(defaultFirstPage.slicedHistory.releases.length, CHANGELOG_PAGE_SIZE);
+  assert.equal(
+    defaultFirstPage.slicedHistory.releases.some((item) => item.tag === "v1.1.0"),
+    false,
+  );
+
+  // Extract the RSS <item><link> for v1.1.0 and verify its query params surface v1.1.0 on page 1
+  const xml = buildChangelogRssXml(history);
+  const linkMatch = xml.match(
+    /<link>(https:\/\/turboism\.dev\/changelog\?[^<]*v1\.1\.0#v1\.1\.0)<\/link>/,
+  );
+  assert.ok(linkMatch, "RSS XML must contain a deep link for historical release v1.1.0");
+  const parsed = new URL(linkMatch[1].replace(/&amp;/g, "&"));
+  assert.equal(parsed.hash, "#v1.1.0");
+
+  const deepLinkedPage = sliceChangelogHistory(history, {
+    channel: parsed.searchParams.get("channel"),
+    query: parsed.searchParams.get("q"),
+    offset: 0,
+    limit: CHANGELOG_PAGE_SIZE,
+    locale: "en",
+  });
+  assert.equal(
+    deepLinkedPage.slicedHistory.releases.some((item) => item.tag === "v1.1.0"),
+    true,
+    "Historical release beyond CHANGELOG_PAGE_SIZE must appear on the first page when navigated from RSS",
+  );
 });
 
 test("RSS route handler reuses shared release history cache and enforces 503 no-store on outage", () => {
@@ -275,11 +366,23 @@ test("SEO metadata and changelog UI wire RSS autodiscovery, search controls, anc
   assert.match(changelogView, /id=\{entry\.tag\}/);
   assert.match(changelogView, /data-changelog-search-input/);
   assert.match(changelogView, /data-changelog-rss-link/);
+  assert.match(changelogView, /data-changelog-rss-copy/);
+  assert.match(changelogView, /export \{ buildRssUrl,/);
+  assert.match(changelogView, /buildRssUrl\(filter, lang\)/);
+  assert.match(
+    changelogView,
+    /<a[\s\S]*?href=\{rssHref\}[\s\S]*?target="_blank"[\s\S]*?rel="noopener noreferrer"[\s\S]*?data-changelog-rss-link/,
+  );
+  assert.match(changelogView, /aria-live="polite"/);
 
   for (const locale of ["en", "ko", "zh", "ja"] as const) {
     const copy = changelogCopy[locale];
     for (const key of [
       "rssFeed",
+      "rssFeedChannel",
+      "copyRssUrl",
+      "rssUrlCopied",
+      "rssUrlCopiedAnnouncement",
       "searchLabel",
       "searchPlaceholder",
       "clearSearch",
@@ -290,5 +393,9 @@ test("SEO metadata and changelog UI wire RSS autodiscovery, search controls, anc
     ] as const) {
       assert.ok(copy[key].trim().length > 0, `${locale}.${key} must be non-empty`);
     }
+    assert.ok(
+      copy.rssFeedChannel.includes("{channel}"),
+      `${locale}.rssFeedChannel must include {channel} placeholder`,
+    );
   }
 });
