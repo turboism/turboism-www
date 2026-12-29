@@ -12,11 +12,12 @@ import { CHANGELOG_PAGE_SIZE } from "@/components/changelog-copy";
 import {
   CHANGELOG_QUERY_MAX_LENGTH,
   normalizeChangelogQuery,
+  parseChannelFilter,
 } from "@/components/changelog-constants";
-import type { ChangelogFilter, PreRenderedReleaseNotes } from "@/components/changelog-page";
+import type { PreRenderedReleaseNotes } from "@/components/changelog-page";
 import { ReleaseNotes } from "@/components/release-notes";
 
-export { CHANGELOG_QUERY_MAX_LENGTH, normalizeChangelogQuery };
+export { CHANGELOG_QUERY_MAX_LENGTH, normalizeChangelogQuery, parseChannelFilter };
 
 export interface ChangelogBatchRequest {
   channel?: unknown;
@@ -48,13 +49,6 @@ export type ReleaseNotesRenderer = (props: {
   language: string;
   className?: string;
 }) => ReactNode;
-
-export function parseChannelFilter(value?: unknown): ChangelogFilter {
-  if (value === "stable" || value === "beta" || value === "nightly") {
-    return value;
-  }
-  return "all";
-}
 
 export function parseChangelogLocale(value?: unknown, fallback: Language = "en"): Language {
   if (typeof value === "string" && isLanguage(value)) {

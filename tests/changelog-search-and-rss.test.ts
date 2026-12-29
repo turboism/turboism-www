@@ -7,6 +7,7 @@ import {
   renderChangelogBatch,
   sliceChangelogHistory,
 } from "../src/app/changelog/batch";
+import { parseChannelFilter } from "../src/components/changelog-constants";
 import {
   buildChangelogRssXml,
   escapeXml,
@@ -287,8 +288,81 @@ test("SEO metadata and changelog UI wire RSS autodiscovery, search controls, anc
       "totalCount",
       "searchEmpty",
       "searchEmptyText",
+      "channelLoadError",
+      "searchAllChannels",
+      "showAllChannels",
     ] as const) {
       assert.ok(copy[key].trim().length > 0, `${locale}.${key} must be non-empty`);
     }
+    assert.notEqual(
+      copy.channelLoadError,
+      copy.loadError,
+      `${locale}.channelLoadError must be distinct from pagination loadError`,
+    );
   }
+
+  assert.match(changelogCopy.zh.channelLoadError, /[\u4e00-\u9fff]/);
+  assert.match(changelogCopy.zh.searchAllChannels, /[\u4e00-\u9fff]/);
+  assert.match(changelogCopy.zh.showAllChannels, /[\u4e00-\u9fff]/);
+  assert.match(changelogCopy.ja.channelLoadError, /[\u3040-\u30ff]/);
+  assert.match(changelogCopy.ja.searchAllChannels, /[\u3040-\u30ff]/);
+  assert.match(changelogCopy.ja.showAllChannels, /[\u3040-\u30ff]/);
+  assert.match(changelogCopy.ko.channelLoadError, /[가-힣]/);
+  assert.match(changelogCopy.ko.searchAllChannels, /[가-힣]/);
+  assert.match(changelogCopy.ko.showAllChannels, /[가-힣]/);
+});
+
+test("ChangelogPageView wires server route sync, pushState/popstate, flicker-free loading, and unavailable control disabling", () => {
+  assert.equal(parseChannelFilter("stable"), "stable");
+  assert.equal(parseChannelFilter("beta"), "beta");
+  assert.equal(parseChannelFilter("nightly"), "nightly");
+  assert.equal(parseChannelFilter("unknown"), "all");
+  assert.equal(parseChannelFilter(null), "all");
+
+  const changelogView = readFileSync(
+    new URL("../src/components/changelog-page.tsx", import.meta.url),
+    "utf8",
+  );
+  const changelogCss = readFileSync(
+    new URL("../src/components/changelog-page.module.css", import.meta.url),
+    "utf8",
+  );
+
+  // Server route params sync resets filter, searchInput, and activeQuery
+  assert.match(changelogView, /routeParamsChanged/);
+  assert.match(changelogView, /setFilter\(initialChannel\)/);
+  assert.match(changelogView, /setSearchInput\(normalizedInitialQuery\)/);
+  assert.match(changelogView, /setActiveQuery\(normalizedInitialQuery\)/);
+
+  // Browser history pushState + popstate listener
+  assert.match(changelogView, /window\.history\.pushState\(/);
+  assert.doesNotMatch(changelogView, /window\.history\.replaceState\(/);
+  assert.match(changelogView, /window\.addEventListener\("popstate",\s*handlePopState\)/);
+  assert.match(changelogView, /parseChannelFilter\(params\.get\("channel"\)\)/);
+
+  // Stale-while-loading preserves previous timeline & count with inline loading and narrowed transitionKey
+  assert.match(changelogView, /isShowingStaleResults/);
+  assert.match(changelogView, /data-changelog-inline-loading/);
+  assert.match(changelogView, /aria-busy=\{isShowingStaleResults \|\| undefined\}/);
+  assert.match(changelogView, /transitionKey=\{`\$\{panelState\}-\$\{displayedChannel\}`\}/);
+  assert.match(changelogCss, /\.timelineLoading\b/);
+  assert.match(changelogCss, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.timeline\b/);
+
+  // Distinct channel/search error copy & explicit all-channel empty-state CTA
+  const errorBlock = changelogView.match(/data-changelog-status="error"[\s\S]*?<\/section>/);
+  assert.ok(errorBlock, "error section must exist");
+  assert.match(errorBlock[0], /text\.channelLoadError/);
+  assert.doesNotMatch(errorBlock[0], /text\.loadError/);
+  assert.match(changelogView, /text\.searchAllChannels\s*:\s*text\.showAllChannels/);
+
+  // Unavailable state disables filter buttons, search input, and clear button
+  assert.match(changelogView, /const isUnavailable = effectiveStatus === "unavailable"/);
+  assert.equal(
+    [...changelogView.matchAll(/disabled=\{isUnavailable\}/g)].length,
+    3,
+    "channel filter buttons, search input, and clear button must all be disabled when unavailable",
+  );
+  assert.match(changelogCss, /\.filters button:disabled\b/);
+  assert.match(changelogCss, /\.searchInput:disabled\b/);
+  assert.match(changelogCss, /\.clearButton:disabled\b/);
 });
