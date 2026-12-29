@@ -362,3 +362,149 @@ test("changelog route slices initial batch before rendering and Server Action re
   assert.doesNotMatch(actionsSource, /\bloadReleaseHistory\b/);
   assert.match(actionsSource, /renderChangelogBatch\(/);
 });
+
+test("100-release search index caches by (fetchedAt, locale) across repeated and deserialized requests with bounded LRU eviction", () => {
+  const parsed = parseGitHubReleasesHistory(build100ReleaseFixture());
+
+  function instrumentReleases(source: typeof parsed) {
+    let notesReads = 0;
+    const releases = source.map((entry) => {
+      const clone = { ...entry };
+      const locales = entry.notesByLanguage;
+      Object.defineProperty(clone, "notesByLanguage", {
+        enumerable: true,
+        configurable: true,
+        get() {
+          notesReads += 1;
+          return locales;
+        },
+      });
+      return clone;
+    });
+    return {
+      releases,
+      getNotesReads: () => notesReads,
+    };
+  }
+
+  // Empty query must not trigger index construction at all
+  const noQueryFixture = instrumentReleases(parsed);
+  const noQueryResult = sliceChangelogHistory(
+    {
+      status: "ready",
+      releases: noQueryFixture.releases,
+      fetchedAt: "2026-10-01T13:00:00Z",
+    },
+    { query: "", locale: "zh" },
+  );
+  assert.equal(noQueryResult.totalCount, 100);
+  assert.equal(noQueryFixture.getNotesReads(), 0);
+
+  // First query builds the (fetchedAt, zh) index once
+  const firstRequest = instrumentReleases(parsed);
+  const snapshotHistory = {
+    status: "ready" as const,
+    releases: firstRequest.releases,
+    fetchedAt: "2026-10-01T13:05:00Z",
+  };
+  const miss1 = sliceChangelogHistory(snapshotHistory, {
+    query: "不存在的关键词",
+    locale: "zh",
+  });
+  assert.equal(miss1.totalCount, 0);
+  const initialReads = firstRequest.getNotesReads();
+  assert.ok(initialReads >= 100, `Expected initial index build to read notes, got ${initialReads}`);
+
+  // Repeated searches on the same reference hit WeakMap with zero additional note reads
+  const targetRelease = parsed.find((r) => r.version.startsWith("0.75.3"));
+  assert.ok(targetRelease);
+  const versionHit = sliceChangelogHistory(snapshotHistory, {
+    query: "0.75.3",
+    locale: "zh",
+  });
+  assert.equal(versionHit.totalCount, 1);
+  assert.equal(versionHit.slicedHistory.releases[0]?.version, targetRelease.version);
+  assert.equal(firstRequest.getNotesReads(), initialReads);
+
+  const zhBodyHit = sliceChangelogHistory(snapshotHistory, {
+    query: "时间轴性能 10042",
+    locale: "zh",
+  });
+  assert.equal(zhBodyHit.totalCount, 1);
+  assert.equal(zhBodyHit.slicedHistory.releases[0]?.buildNumber, 10042);
+  assert.equal(firstRequest.getNotesReads(), initialReads);
+
+  // Cross-request deserialized copy with the same fetchedAt & signature hits bounded snapshot Map
+  const deserializedRequest = instrumentReleases(parsed);
+  const deserializedHit = sliceChangelogHistory(
+    {
+      status: "ready",
+      releases: deserializedRequest.releases,
+      fetchedAt: "2026-10-01T13:05:00Z",
+    },
+    { query: "0.75.3", locale: "zh" },
+  );
+  assert.equal(deserializedHit.totalCount, 1);
+  assert.equal(deserializedRequest.getNotesReads(), 0);
+  // Returned release must come from the current request's array, not the previous snapshot
+  assert.equal(
+    deserializedHit.slicedHistory.releases[0],
+    deserializedRequest.releases.find((r) => r.version === targetRelease.version),
+  );
+
+  // Empty fetchedAt skips module-level Map cache for new array references
+  const emptyFetchedAt1 = instrumentReleases(parsed);
+  sliceChangelogHistory(
+    { status: "ready", releases: emptyFetchedAt1.releases, fetchedAt: "" },
+    { query: "0.75.3", locale: "zh" },
+  );
+  assert.ok(emptyFetchedAt1.getNotesReads() >= 100);
+
+  const emptyFetchedAt2 = instrumentReleases(parsed);
+  sliceChangelogHistory(
+    { status: "ready", releases: emptyFetchedAt2.releases, fetchedAt: "" },
+    { query: "0.75.3", locale: "zh" },
+  );
+  assert.ok(emptyFetchedAt2.getNotesReads() >= 100);
+
+  // Bounded LRU eviction (max 8 entries): populate 8 newer (fetchedAt, locale) keys so the oldest is evicted
+  for (let i = 1; i <= 8; i += 1) {
+    const req = instrumentReleases(parsed);
+    sliceChangelogHistory(
+      {
+        status: "ready",
+        releases: req.releases,
+        fetchedAt: `2026-10-01T14:0${i}:00Z`,
+      },
+      { query: "0.75.3", locale: "en" },
+    );
+    assert.ok(req.getNotesReads() >= 100);
+  }
+
+  // The most recent entry (i=8) must still be cached on a fresh deserialized copy
+  const recentCheck = instrumentReleases(parsed);
+  sliceChangelogHistory(
+    {
+      status: "ready",
+      releases: recentCheck.releases,
+      fetchedAt: "2026-10-01T14:08:00Z",
+    },
+    { query: "0.75.3", locale: "en" },
+  );
+  assert.equal(recentCheck.getNotesReads(), 0);
+
+  // The oldest entry (13:05:00Z / zh) must have been evicted, so a fresh deserialized copy rebuilds it
+  const evictedCheck = instrumentReleases(parsed);
+  sliceChangelogHistory(
+    {
+      status: "ready",
+      releases: evictedCheck.releases,
+      fetchedAt: "2026-10-01T13:05:00Z",
+    },
+    { query: "0.75.3", locale: "zh" },
+  );
+  assert.ok(
+    evictedCheck.getNotesReads() >= 100,
+    `Expected evicted snapshot to rebuild index, got ${evictedCheck.getNotesReads()} reads`,
+  );
+});

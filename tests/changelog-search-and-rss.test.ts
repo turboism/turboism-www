@@ -181,6 +181,137 @@ test("sliceChangelogHistory supports multi-field case-insensitive AND search acr
   assert.equal("notesByLanguage" in (paged.entries[0] ?? {}), false);
 });
 
+test("sliceChangelogHistory preserves cross-field AND equivalence and invalidates cached search indexes on snapshot changes", () => {
+  const history = buildFixtureHistory();
+
+  // Cross-field AND: metadata (version / build / tag / compatibility) + notes (localized & English fallback)
+  const versionAndZhNotes = sliceChangelogHistory(history, {
+    query: "1.2.0 参数混合",
+    locale: "zh",
+  });
+  assert.equal(versionAndZhNotes.totalCount, 1);
+  assert.equal(versionAndZhNotes.slicedHistory.releases[0]?.tag, "v1.2.0");
+
+  const buildAndEnglishFallback = sliceChangelogHistory(history, {
+    query: "2105 reload",
+    locale: "zh",
+  });
+  assert.equal(buildAndEnglishFallback.totalCount, 1);
+  assert.equal(buildAndEnglishFallback.slicedHistory.releases[0]?.tag, "v1.3.0-beta.2");
+
+  const tagAndZhCompat = sliceChangelogHistory(history, {
+    query: "v1.2.0 支持",
+    locale: "zh",
+  });
+  assert.equal(tagAndZhCompat.totalCount, 1);
+  assert.equal(tagAndZhCompat.slicedHistory.releases[0]?.tag, "v1.2.0");
+
+  const tagAndEnCompatInZh = sliceChangelogHistory(history, {
+    query: "v1.2.0 supports",
+    locale: "zh",
+  });
+  assert.equal(tagAndEnCompatInZh.totalCount, 1);
+  assert.equal(tagAndEnCompatInZh.slicedHistory.releases[0]?.tag, "v1.2.0");
+
+  // Locale without translation falls back to English notes without duplicating or dropping matches
+  const jaFallback = sliceChangelogHistory(history, {
+    query: "v1.3.0-beta.2 experimental",
+    locale: "ja",
+  });
+  assert.equal(jaFallback.totalCount, 1);
+  assert.equal(jaFallback.slicedHistory.releases[0]?.tag, "v1.3.0-beta.2");
+
+  // Updating fetchedAt with modified content invalidates cache
+  const firstTag = history.releases[0].tag;
+  const updatedFetchedAtHistory: ReleaseHistoryResult = {
+    status: "ready",
+    fetchedAt: "2026-10-20T12:05:00Z",
+    releases: history.releases.map((entry, idx) =>
+      idx === 0
+        ? {
+            ...entry,
+            notesByLanguage: {
+              ...entry.notesByLanguage,
+              zh: "### 更新亮点\n\n- 全新缓存失效验证关键字。",
+            },
+          }
+        : entry,
+    ),
+  };
+  const updatedMatch = sliceChangelogHistory(updatedFetchedAtHistory, {
+    query: "缓存失效验证关键字",
+    locale: "zh",
+  });
+  assert.equal(updatedMatch.totalCount, 1);
+  assert.equal(updatedMatch.slicedHistory.releases[0]?.tag, firstTag);
+
+  // Same fetchedAt but different snapshot signature (e.g. different count or first/last metadata) does not return stale index
+  const differentSignatureSameFetchedAt: ReleaseHistoryResult = {
+    status: "ready",
+    fetchedAt: history.fetchedAt,
+    releases: [
+      {
+        ...history.releases[0],
+        name: "Turboism Rebuilt Snapshot",
+        notesByLanguage: {
+          ...history.releases[0].notesByLanguage,
+          zh: "### 更新亮点\n\n- 同时间戳合成快照新内容。",
+        },
+      },
+    ],
+  };
+  const syntheticMatch = sliceChangelogHistory(differentSignatureSameFetchedAt, {
+    query: "同时间戳合成快照新内容",
+    locale: "zh",
+  });
+  assert.equal(syntheticMatch.totalCount, 1);
+  assert.equal(syntheticMatch.slicedHistory.releases[0]?.tag, firstTag);
+
+  // Empty fetchedAt bypasses module-level snapshot Map cache so distinct arrays never collide
+  const emptyFetchedAtA: ReleaseHistoryResult = {
+    status: "ready",
+    fetchedAt: "",
+    releases: history.releases.map((entry, idx) =>
+      idx === 0
+        ? {
+            ...entry,
+            notesByLanguage: {
+              ...entry.notesByLanguage,
+              zh: "### 空时间戳 A\n\n- 仅存在于快照甲。",
+            },
+          }
+        : entry,
+    ),
+  };
+  const emptyFetchedAtB: ReleaseHistoryResult = {
+    status: "ready",
+    fetchedAt: "",
+    releases: history.releases.map((entry, idx) =>
+      idx === 0
+        ? {
+            ...entry,
+            notesByLanguage: {
+              ...entry.notesByLanguage,
+              zh: "### 空时间戳 B\n\n- 仅存在于快照乙。",
+            },
+          }
+        : entry,
+    ),
+  };
+  assert.equal(
+    sliceChangelogHistory(emptyFetchedAtA, { query: "仅存在于快照甲", locale: "zh" }).totalCount,
+    1,
+  );
+  assert.equal(
+    sliceChangelogHistory(emptyFetchedAtB, { query: "仅存在于快照甲", locale: "zh" }).totalCount,
+    0,
+  );
+  assert.equal(
+    sliceChangelogHistory(emptyFetchedAtB, { query: "仅存在于快照乙", locale: "zh" }).totalCount,
+    1,
+  );
+});
+
 test("escapeXml strips illegal XML control characters and escapes all 5 XML entities", () => {
   const dirty = "A & B <tag> \"quoted\" 'single'\u0000\u0007\u000B\u001F\uFFFE\n\tOK";
   const escaped = escapeXml(dirty);
