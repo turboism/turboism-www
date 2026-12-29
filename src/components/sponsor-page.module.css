@@ -804,7 +804,7 @@
 }
 
 :global(.tb-sponsor-page .tb-footer) {
-  padding: clamp(10px, 1.8vh, 18px) 32px;
+  padding: clamp(8px, 1.3vh, 13px) 32px;
 }
 
 @media (max-width: 960px) {
@@ -885,7 +885,7 @@
   }
 
   :global(.tb-sponsor-page .tb-footer) {
-    padding: 17px 20px;
+    padding: 12px 20px;
   }
 
   .hero h1 {
