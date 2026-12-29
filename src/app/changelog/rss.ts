@@ -89,7 +89,11 @@ export function buildChangelogRssXml(
   const itemsXml = releases
     .map((entry) => {
       const itemTitle = `${SITE_NAME} v${entry.version}`;
-      const itemLink = `${SITE_URL}/changelog#${encodeURIComponent(entry.tag)}`;
+      const itemParams = new URLSearchParams({
+        channel: entry.channel,
+        q: entry.tag,
+      });
+      const itemLink = `${SITE_URL}/changelog?${itemParams.toString()}#${encodeURIComponent(entry.tag)}`;
       const guid = `turboism-release-${entry.tag}`;
       const pubDate = formatRssDate(entry.publishedAt);
       const description = buildItemDescription(entry, lang);

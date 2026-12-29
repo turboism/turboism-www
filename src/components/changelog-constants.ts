@@ -1,3 +1,4 @@
+import type { Language } from "@/lib/i18n";
 import type { ReleaseChannel } from "@/lib/releases/client.mjs";
 
 export type ChangelogFilter = "all" | ReleaseChannel;
@@ -17,4 +18,16 @@ export function normalizeChangelogQuery(value?: unknown): string {
     return "";
   }
   return value.trim().replace(/\s+/g, " ").slice(0, CHANGELOG_QUERY_MAX_LENGTH).trim();
+}
+
+export function buildRssUrl(channel: ChangelogFilter, lang: Language): string {
+  const params = new URLSearchParams();
+  if (channel !== "all") {
+    params.set("channel", channel);
+  }
+  if (lang !== "en") {
+    params.set("lang", lang);
+  }
+  const query = params.toString();
+  return query ? `/changelog/rss.xml?${query}` : "/changelog/rss.xml";
 }

@@ -13,7 +13,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Rss, Search, X } from "lucide-react";
+import { Check, Copy, Rss, Search, X } from "lucide-react";
 import { m } from "motion/react";
 import { loadChangelogBatch } from "@/app/changelog/actions";
 import { useLocale } from "@/components/locale-provider";
@@ -40,6 +40,7 @@ import {
   type ReleaseNotesMeta,
 } from "@/lib/releases/release-details.mjs";
 import {
+  buildRssUrl,
   CHANGELOG_PAGE_SIZE,
   CHANGELOG_QUERY_MAX_LENGTH,
   normalizeChangelogQuery,
@@ -53,10 +54,11 @@ export type { ChangelogFilter };
 export interface PreRenderedReleaseNotes extends ReleaseNotesMeta {
   content: ReactNode;
 }
-export { CHANGELOG_PAGE_SIZE };
+export { buildRssUrl, CHANGELOG_PAGE_SIZE };
 
 const FILTERS: readonly ChangelogFilter[] = ["all", "stable", "beta", "nightly"];
 const SEARCH_DEBOUNCE_MS = 250;
+const RSS_COPY_FEEDBACK_MS = 2000;
 
 interface CachedChannelState {
   status: ReleaseHistoryStatus;
@@ -94,10 +96,6 @@ function buildChangelogUrl(channel: ChangelogFilter, query: string): string {
   }
   const qs = params.toString();
   return qs ? `/changelog?${qs}` : "/changelog";
-}
-
-function buildRssUrl(channel: ChangelogFilter): string {
-  return channel === "all" ? "/changelog/rss.xml" : `/changelog/rss.xml?channel=${channel}`;
 }
 
 function buildInitialChannelState(
@@ -175,6 +173,7 @@ export function ChangelogPageView({
   );
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<LoadErrorState | null>(null);
+  const [copiedRssHref, setCopiedRssHref] = useState<string | null>(null);
 
   if (syncedServer.key !== initialCacheKey || syncedServer.history !== initialHistory) {
     const routeParamsChanged =
@@ -215,6 +214,15 @@ export function ChangelogPageView({
     channel: initialChannel,
     query: normalizedInitialQuery,
   });
+  const copyResetTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyResetTimerRef.current !== null) {
+        window.clearTimeout(copyResetTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (
@@ -526,7 +534,10 @@ export function ChangelogPageView({
     );
   }
 
-  const rssHref = buildRssUrl(filter);
+  const rssHref = buildRssUrl(filter, lang);
+  const rssLabel =
+    filter === "all" ? text.rssFeed : text.rssFeedChannel.replace("{channel}", text[filter]);
+  const rssCopied = copiedRssHref === rssHref;
   const countLabel =
     displayedState?.status === "ready"
       ? (displayedQuery ? text.matchCount : text.totalCount).replace(
@@ -542,6 +553,26 @@ export function ChangelogPageView({
         : isUnavailable
           ? "unavailable"
           : "ready";
+
+  async function handleCopyRssUrl() {
+    if (typeof window === "undefined" || !navigator.clipboard?.writeText) {
+      return;
+    }
+    try {
+      const absoluteUrl = new URL(rssHref, window.location.origin).toString();
+      await navigator.clipboard.writeText(absoluteUrl);
+      setCopiedRssHref(rssHref);
+      if (copyResetTimerRef.current !== null) {
+        window.clearTimeout(copyResetTimerRef.current);
+      }
+      copyResetTimerRef.current = window.setTimeout(() => {
+        setCopiedRssHref(null);
+        copyResetTimerRef.current = null;
+      }, RSS_COPY_FEEDBACK_MS);
+    } catch {
+      setCopiedRssHref(null);
+    }
+  }
 
   function retry() {
     setSwitchDirection(null);
@@ -590,10 +621,39 @@ export function ChangelogPageView({
               ))}
             </div>
             <div className={styles.headerLinks}>
-              <a href={rssHref} className={styles.rssLink} data-changelog-rss-link>
-                <Rss size={14} aria-hidden="true" />
-                <span>{text.rssFeed}</span>
-              </a>
+              <div className={styles.rssActions}>
+                <a
+                  href={rssHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.rssLink}
+                  aria-label={rssLabel}
+                  data-changelog-rss-link
+                >
+                  <Rss size={14} aria-hidden="true" />
+                  <span>{rssLabel}</span>
+                </a>
+                <button
+                  type="button"
+                  className={styles.rssCopyButton}
+                  onClick={() => void handleCopyRssUrl()}
+                  data-changelog-rss-copy
+                  data-copied={rssCopied ? "true" : undefined}
+                >
+                  {rssCopied ? (
+                    <Check size={13} aria-hidden="true" />
+                  ) : (
+                    <Copy size={13} aria-hidden="true" />
+                  )}
+                  <span>{rssCopied ? text.rssUrlCopied : text.copyRssUrl}</span>
+                  {!rssCopied && filter !== "all" && (
+                    <span className="sr-only">{` (${text[filter]})`}</span>
+                  )}
+                </button>
+                <span className="sr-only" aria-live="polite" aria-atomic="true">
+                  {rssCopied ? text.rssUrlCopiedAnnouncement : ""}
+                </span>
+              </div>
               <Link href="/download">{text.downloadPage} →</Link>
               <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
                 {text.githubReleases} ↗

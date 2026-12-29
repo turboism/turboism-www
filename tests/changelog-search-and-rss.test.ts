@@ -7,14 +7,20 @@ import {
   renderChangelogBatch,
   sliceChangelogHistory,
 } from "../src/app/changelog/batch";
-import { parseChannelFilter } from "../src/components/changelog-constants";
 import {
   buildChangelogRssXml,
   escapeXml,
   RSS_CACHE_CONTROL,
   RSS_CONTENT_TYPE,
 } from "../src/app/changelog/rss";
+import {
+  buildRssUrl,
+  CHANGELOG_PAGE_SIZE,
+  parseChannelFilter,
+  type ChangelogFilter,
+} from "../src/components/changelog-constants";
 import { changelogCopy } from "../src/components/changelog-copy";
+import type { Language } from "../src/lib/i18n";
 import {
   GITHUB_REPO_URL,
   parseGitHubReleasesHistory,
@@ -182,6 +188,137 @@ test("sliceChangelogHistory supports multi-field case-insensitive AND search acr
   assert.equal("notesByLanguage" in (paged.entries[0] ?? {}), false);
 });
 
+test("sliceChangelogHistory preserves cross-field AND equivalence and invalidates cached search indexes on snapshot changes", () => {
+  const history = buildFixtureHistory();
+
+  // Cross-field AND: metadata (version / build / tag / compatibility) + notes (localized & English fallback)
+  const versionAndZhNotes = sliceChangelogHistory(history, {
+    query: "1.2.0 参数混合",
+    locale: "zh",
+  });
+  assert.equal(versionAndZhNotes.totalCount, 1);
+  assert.equal(versionAndZhNotes.slicedHistory.releases[0]?.tag, "v1.2.0");
+
+  const buildAndEnglishFallback = sliceChangelogHistory(history, {
+    query: "2105 reload",
+    locale: "zh",
+  });
+  assert.equal(buildAndEnglishFallback.totalCount, 1);
+  assert.equal(buildAndEnglishFallback.slicedHistory.releases[0]?.tag, "v1.3.0-beta.2");
+
+  const tagAndZhCompat = sliceChangelogHistory(history, {
+    query: "v1.2.0 支持",
+    locale: "zh",
+  });
+  assert.equal(tagAndZhCompat.totalCount, 1);
+  assert.equal(tagAndZhCompat.slicedHistory.releases[0]?.tag, "v1.2.0");
+
+  const tagAndEnCompatInZh = sliceChangelogHistory(history, {
+    query: "v1.2.0 supports",
+    locale: "zh",
+  });
+  assert.equal(tagAndEnCompatInZh.totalCount, 1);
+  assert.equal(tagAndEnCompatInZh.slicedHistory.releases[0]?.tag, "v1.2.0");
+
+  // Locale without translation falls back to English notes without duplicating or dropping matches
+  const jaFallback = sliceChangelogHistory(history, {
+    query: "v1.3.0-beta.2 experimental",
+    locale: "ja",
+  });
+  assert.equal(jaFallback.totalCount, 1);
+  assert.equal(jaFallback.slicedHistory.releases[0]?.tag, "v1.3.0-beta.2");
+
+  // Updating fetchedAt with modified content invalidates cache
+  const firstTag = history.releases[0].tag;
+  const updatedFetchedAtHistory: ReleaseHistoryResult = {
+    status: "ready",
+    fetchedAt: "2026-10-20T12:05:00Z",
+    releases: history.releases.map((entry, idx) =>
+      idx === 0
+        ? {
+            ...entry,
+            notesByLanguage: {
+              ...entry.notesByLanguage,
+              zh: "### 更新亮点\n\n- 全新缓存失效验证关键字。",
+            },
+          }
+        : entry,
+    ),
+  };
+  const updatedMatch = sliceChangelogHistory(updatedFetchedAtHistory, {
+    query: "缓存失效验证关键字",
+    locale: "zh",
+  });
+  assert.equal(updatedMatch.totalCount, 1);
+  assert.equal(updatedMatch.slicedHistory.releases[0]?.tag, firstTag);
+
+  // Same fetchedAt but different snapshot signature (e.g. different count or first/last metadata) does not return stale index
+  const differentSignatureSameFetchedAt: ReleaseHistoryResult = {
+    status: "ready",
+    fetchedAt: history.fetchedAt,
+    releases: [
+      {
+        ...history.releases[0],
+        name: "Turboism Rebuilt Snapshot",
+        notesByLanguage: {
+          ...history.releases[0].notesByLanguage,
+          zh: "### 更新亮点\n\n- 同时间戳合成快照新内容。",
+        },
+      },
+    ],
+  };
+  const syntheticMatch = sliceChangelogHistory(differentSignatureSameFetchedAt, {
+    query: "同时间戳合成快照新内容",
+    locale: "zh",
+  });
+  assert.equal(syntheticMatch.totalCount, 1);
+  assert.equal(syntheticMatch.slicedHistory.releases[0]?.tag, firstTag);
+
+  // Empty fetchedAt bypasses module-level snapshot Map cache so distinct arrays never collide
+  const emptyFetchedAtA: ReleaseHistoryResult = {
+    status: "ready",
+    fetchedAt: "",
+    releases: history.releases.map((entry, idx) =>
+      idx === 0
+        ? {
+            ...entry,
+            notesByLanguage: {
+              ...entry.notesByLanguage,
+              zh: "### 空时间戳 A\n\n- 仅存在于快照甲。",
+            },
+          }
+        : entry,
+    ),
+  };
+  const emptyFetchedAtB: ReleaseHistoryResult = {
+    status: "ready",
+    fetchedAt: "",
+    releases: history.releases.map((entry, idx) =>
+      idx === 0
+        ? {
+            ...entry,
+            notesByLanguage: {
+              ...entry.notesByLanguage,
+              zh: "### 空时间戳 B\n\n- 仅存在于快照乙。",
+            },
+          }
+        : entry,
+    ),
+  };
+  assert.equal(
+    sliceChangelogHistory(emptyFetchedAtA, { query: "仅存在于快照甲", locale: "zh" }).totalCount,
+    1,
+  );
+  assert.equal(
+    sliceChangelogHistory(emptyFetchedAtB, { query: "仅存在于快照甲", locale: "zh" }).totalCount,
+    0,
+  );
+  assert.equal(
+    sliceChangelogHistory(emptyFetchedAtB, { query: "仅存在于快照乙", locale: "zh" }).totalCount,
+    1,
+  );
+});
+
 test("escapeXml strips illegal XML control characters and escapes all 5 XML entities", () => {
   const dirty = "A & B <tag> \"quoted\" 'single'\u0000\u0007\u000B\u001F\uFFFE\n\tOK";
   const escaped = escapeXml(dirty);
@@ -204,7 +341,18 @@ test("buildChangelogRssXml outputs valid RSS 2.0 XML with channel/lang filtering
     ),
   );
   assert.equal(xmlAll.match(/<item>/g)?.length, 3);
-  assert.match(xmlAll, /<link>https:\/\/turboism\.dev\/changelog#v1\.2\.0<\/link>/);
+  assert.match(
+    xmlAll,
+    /<link>https:\/\/turboism\.dev\/changelog\?channel=stable&amp;q=v1\.2\.0#v1\.2\.0<\/link>/,
+  );
+  assert.match(
+    xmlAll,
+    /<link>https:\/\/turboism\.dev\/changelog\?channel=beta&amp;q=v1\.3\.0-beta\.2#v1\.3\.0-beta\.2<\/link>/,
+  );
+  assert.match(
+    xmlAll,
+    /<link>https:\/\/turboism\.dev\/changelog\?channel=nightly&amp;q=v1\.3\.0-nightly\.20261020#v1\.3\.0-nightly\.20261020<\/link>/,
+  );
   assert.match(xmlAll, /<guid isPermaLink="false">turboism-release-v1\.2\.0<\/guid>/);
   assert.match(xmlAll, /<pubDate>Thu, 15 Oct 2026 10:30:00 GMT<\/pubDate>/);
   assert.match(xmlAll, /<category>stable<\/category>/);
@@ -233,6 +381,80 @@ test("buildChangelogRssXml outputs valid RSS 2.0 XML with channel/lang filtering
   const xmlInvalid = buildChangelogRssXml(history, { channel: "bogus", lang: "xx" });
   assert.equal(xmlInvalid.match(/<item>/g)?.length, 3);
   assert.match(xmlInvalid, /<language>en<\/language>/);
+});
+
+test("buildRssUrl combines channel and lang parameters across all channels and locales", () => {
+  const channels: readonly ChangelogFilter[] = ["all", "stable", "beta", "nightly"];
+  const locales: readonly Language[] = ["en", "zh", "ja", "ko"];
+
+  assert.equal(buildRssUrl("all", "en"), CHANGELOG_RSS_PATH);
+
+  for (const channel of channels) {
+    for (const lang of locales) {
+      const url = buildRssUrl(channel, lang);
+      const parsed = new URL(url, SITE_URL);
+      assert.equal(parsed.pathname, CHANGELOG_RSS_PATH);
+      assert.equal(parsed.searchParams.get("channel"), channel === "all" ? null : channel);
+      assert.equal(parsed.searchParams.get("lang"), lang === "en" ? null : lang);
+    }
+  }
+});
+
+test("RSS item links resolve historical releases beyond CHANGELOG_PAGE_SIZE on first paint", () => {
+  const raw = Array.from({ length: CHANGELOG_PAGE_SIZE + 5 }, (_, index) => {
+    const minor = CHANGELOG_PAGE_SIZE + 5 - index;
+    const tag = `v1.${minor}.0`;
+    const day = String(28 - index).padStart(2, "0");
+    return {
+      tag_name: tag,
+      name: `Turboism 1.${minor}.0`,
+      draft: false,
+      prerelease: false,
+      published_at: `2026-10-${day}T10:00:00Z`,
+      body: `Release notes for ${tag}`,
+      assets: [],
+    };
+  });
+
+  const history: ReleaseHistoryResult = {
+    status: "ready",
+    releases: parseGitHubReleasesHistory(raw),
+    fetchedAt: "2026-10-29T00:00:00Z",
+  };
+
+  // Sanity check: the oldest entry (v1.1.0) is outside the default first page
+  const defaultFirstPage = sliceChangelogHistory(history, {
+    offset: 0,
+    limit: CHANGELOG_PAGE_SIZE,
+    locale: "en",
+  });
+  assert.equal(defaultFirstPage.slicedHistory.releases.length, CHANGELOG_PAGE_SIZE);
+  assert.equal(
+    defaultFirstPage.slicedHistory.releases.some((item) => item.tag === "v1.1.0"),
+    false,
+  );
+
+  // Extract the RSS <item><link> for v1.1.0 and verify its query params surface v1.1.0 on page 1
+  const xml = buildChangelogRssXml(history);
+  const linkMatch = xml.match(
+    /<link>(https:\/\/turboism\.dev\/changelog\?[^<]*v1\.1\.0#v1\.1\.0)<\/link>/,
+  );
+  assert.ok(linkMatch, "RSS XML must contain a deep link for historical release v1.1.0");
+  const parsed = new URL(linkMatch[1].replace(/&amp;/g, "&"));
+  assert.equal(parsed.hash, "#v1.1.0");
+
+  const deepLinkedPage = sliceChangelogHistory(history, {
+    channel: parsed.searchParams.get("channel"),
+    query: parsed.searchParams.get("q"),
+    offset: 0,
+    limit: CHANGELOG_PAGE_SIZE,
+    locale: "en",
+  });
+  assert.equal(
+    deepLinkedPage.slicedHistory.releases.some((item) => item.tag === "v1.1.0"),
+    true,
+    "Historical release beyond CHANGELOG_PAGE_SIZE must appear on the first page when navigated from RSS",
+  );
 });
 
 test("RSS route handler reuses shared release history cache and enforces 503 no-store on outage", () => {
@@ -276,11 +498,23 @@ test("SEO metadata and changelog UI wire RSS autodiscovery, search controls, anc
   assert.match(changelogView, /id=\{entry\.tag\}/);
   assert.match(changelogView, /data-changelog-search-input/);
   assert.match(changelogView, /data-changelog-rss-link/);
+  assert.match(changelogView, /data-changelog-rss-copy/);
+  assert.match(changelogView, /export \{ buildRssUrl,/);
+  assert.match(changelogView, /buildRssUrl\(filter, lang\)/);
+  assert.match(
+    changelogView,
+    /<a[\s\S]*?href=\{rssHref\}[\s\S]*?target="_blank"[\s\S]*?rel="noopener noreferrer"[\s\S]*?data-changelog-rss-link/,
+  );
+  assert.match(changelogView, /aria-live="polite"/);
 
   for (const locale of ["en", "ko", "zh", "ja"] as const) {
     const copy = changelogCopy[locale];
     for (const key of [
       "rssFeed",
+      "rssFeedChannel",
+      "copyRssUrl",
+      "rssUrlCopied",
+      "rssUrlCopiedAnnouncement",
       "searchLabel",
       "searchPlaceholder",
       "clearSearch",
@@ -298,6 +532,10 @@ test("SEO metadata and changelog UI wire RSS autodiscovery, search controls, anc
       copy.channelLoadError,
       copy.loadError,
       `${locale}.channelLoadError must be distinct from pagination loadError`,
+    );
+    assert.ok(
+      copy.rssFeedChannel.includes("{channel}"),
+      `${locale}.rssFeedChannel must include {channel} placeholder`,
     );
   }
 
