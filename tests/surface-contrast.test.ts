@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { PLATFORM_PALETTES } from "../src/components/sponsor-ticket-stub-renderer";
 
 const WCAG_AA_NORMAL_TEXT_RATIO = 4.5;
+const WCAG_AA_NON_TEXT_RATIO = 3.0;
 
 const brandCss = readFileSync(new URL("../src/brand/brand.css", import.meta.url), "utf8");
 const changelogCss = readFileSync(
@@ -472,5 +473,68 @@ test("SponsorTicketStub Canvas text colors meet WCAG 2.2 AA contrast on composit
   assert.equal(
     getPropertyForSelector(sponsorRules, ".supporterLink:focus-visible", "text-decoration-color"),
     "currentColor",
+  );
+});
+
+test("AcpDemo inactive rail indicator and popup item focus-visible outline meet WCAG 2.2 AA non-text contrast (>= 3:1)", () => {
+  const tokens = parseRootTokens(brandCss);
+  const violetHomeRules = parseCssRules(violetHomeCss);
+
+  const workspaceBg = parseColor(
+    getPropertyForSelector(violetHomeRules, ".vh-acp-workspace", "background"),
+    tokens,
+  );
+  const railBg = parseColor(
+    getPropertyForSelector(violetHomeRules, ".vh-acp-rail button::before", "background"),
+    tokens,
+  );
+  const railOpacity = Number(
+    getPropertyForSelector(violetHomeRules, ".vh-acp-rail button::before", "opacity"),
+  );
+  assert.ok(
+    Number.isFinite(railOpacity) && railOpacity > 0 && railOpacity <= 1,
+    `Expected numeric opacity on .vh-acp-rail button::before, got ${railOpacity}`,
+  );
+  const railRatio = contrastRatioRgba({ ...railBg, a: railBg.a * railOpacity }, workspaceBg);
+  assert.ok(
+    railRatio >= WCAG_AA_NON_TEXT_RATIO,
+    `.vh-acp-rail button::before (opacity ${railOpacity}) on .vh-acp-workspace is ${railRatio.toFixed(2)}:1 (< ${WCAG_AA_NON_TEXT_RATIO}:1)`,
+  );
+
+  const focusOutline = getPropertyForSelector(
+    violetHomeRules,
+    ".vh-acp-pop-item:focus-visible",
+    "outline",
+  );
+  assert.notEqual(
+    focusOutline.toLowerCase(),
+    "none",
+    ".vh-acp-pop-item:focus-visible must not remove the focus outline",
+  );
+  const outlineColorMatch = focusOutline.match(/(var\([^)]+\)|#[0-9a-fA-F]{3,6}|rgba?\([^)]+\))$/);
+  assert.ok(
+    outlineColorMatch,
+    `Expected extractable outline color in ".vh-acp-pop-item:focus-visible { outline: ${focusOutline} }"`,
+  );
+  const outlineColor = parseColor(outlineColorMatch[1], tokens);
+  const focusBg = parseColor(
+    getPropertyForSelector(violetHomeRules, ".vh-acp-pop-item:focus-visible", "background"),
+    tokens,
+  );
+  const popBg = parseColor(
+    getPropertyForSelector(violetHomeRules, ".vh-acp-pop", "background"),
+    tokens,
+  );
+
+  const outlineOnFocusBgRatio = contrastRatioRgba(outlineColor, focusBg);
+  assert.ok(
+    outlineOnFocusBgRatio >= WCAG_AA_NON_TEXT_RATIO,
+    `.vh-acp-pop-item:focus-visible outline (${outlineColorMatch[1]}) on focus background is ${outlineOnFocusBgRatio.toFixed(2)}:1 (< ${WCAG_AA_NON_TEXT_RATIO}:1)`,
+  );
+
+  const outlineOnPopBgRatio = contrastRatioRgba(outlineColor, popBg);
+  assert.ok(
+    outlineOnPopBgRatio >= WCAG_AA_NON_TEXT_RATIO,
+    `.vh-acp-pop-item:focus-visible outline (${outlineColorMatch[1]}) on .vh-acp-pop background is ${outlineOnPopBgRatio.toFixed(2)}:1 (< ${WCAG_AA_NON_TEXT_RATIO}:1)`,
   );
 });

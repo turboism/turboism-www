@@ -322,4 +322,9 @@ test("ACP popup menus support WAI-ARIA keyboard navigation and close/reopen butt
   assert.match(source, /pendingWindowFocusRef\.current = "close"/);
   assert.match(source, /reopenRef\.current\?\.focus\(\)/);
   assert.match(source, /closeRef\.current\?\.focus\(\)/);
+  assert.doesNotMatch(homeCss, /\.vh-acp-pop-item:focus-visible\s*\{[^}]*outline:\s*none/);
+  assert.match(
+    homeCss,
+    /\.vh-acp-pop-item:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--tb-violet\);[^}]*outline-offset:\s*-2px;/,
+  );
 });
