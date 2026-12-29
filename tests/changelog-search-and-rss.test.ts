@@ -292,3 +292,57 @@ test("SEO metadata and changelog UI wire RSS autodiscovery, search controls, anc
     }
   }
 });
+
+test("ChangelogPageView uses persistent sr-only live regions outside ChannelTransition instead of conditional aria-live nodes", () => {
+  const changelogView = readFileSync(
+    new URL("../src/components/changelog-page.tsx", import.meta.url),
+    "utf8",
+  );
+
+  const channelTransitionIndex = changelogView.indexOf("<ChannelTransition");
+  assert.ok(channelTransitionIndex > 0, "ChannelTransition must exist in ChangelogPageView");
+
+  const beforeTransition = changelogView.slice(0, channelTransitionIndex);
+  assert.match(
+    beforeTransition,
+    /<div[\s\S]*?className="sr-only"[\s\S]*?role="status"[\s\S]*?aria-live="polite"[\s\S]*?aria-atomic="true"[\s\S]*?data-changelog-live-status[\s\S]*?>/,
+    "Persistent sr-only polite status live region must be mounted outside ChannelTransition",
+  );
+  assert.match(
+    beforeTransition,
+    /<div[\s\S]*?className="sr-only"[\s\S]*?role="alert"[\s\S]*?aria-atomic="true"[\s\S]*?data-changelog-live-alert[\s\S]*?>/,
+    "Persistent sr-only alert live region must be mounted outside ChannelTransition",
+  );
+
+  const matchCountTag = changelogView.match(/<p[^>]*data-changelog-match-count[^>]*>/);
+  assert.ok(matchCountTag, "data-changelog-match-count element must exist");
+  assert.doesNotMatch(
+    matchCountTag[0],
+    /\baria-live=/,
+    "Conditional data-changelog-match-count must not carry aria-live",
+  );
+  assert.doesNotMatch(
+    matchCountTag[0],
+    /\baria-atomic=/,
+    "Conditional data-changelog-match-count must not carry aria-atomic",
+  );
+
+  const loadingSectionTag = changelogView.match(
+    /<section[^>]*data-changelog-status="loading"[^>]*>/,
+  );
+  assert.ok(loadingSectionTag, "data-changelog-status=loading section must exist");
+  assert.match(loadingSectionTag[0], /aria-busy="true"/);
+  assert.doesNotMatch(
+    loadingSectionTag[0],
+    /\baria-live=/,
+    "Conditional data-changelog-status=loading must not carry aria-live",
+  );
+
+  const errorSectionTag = changelogView.match(/<section[^>]*data-changelog-status="error"[^>]*>/);
+  assert.ok(errorSectionTag, "data-changelog-status=error section must exist");
+  assert.doesNotMatch(
+    errorSectionTag[0],
+    /\brole="alert"/,
+    "Conditional data-changelog-status=error must not carry role=alert",
+  );
+});

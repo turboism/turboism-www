@@ -156,6 +156,7 @@ export function ChangelogPageView({
   });
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<LoadErrorState | null>(null);
+  const [liveAnnouncementSeq, setLiveAnnouncementSeq] = useState(0);
 
   if (syncedServer.key !== initialCacheKey || syncedServer.history !== initialHistory) {
     setSyncedServer({ key: initialCacheKey, history: initialHistory });
@@ -163,6 +164,7 @@ export function ChangelogPageView({
     setVisibleCount(CHANGELOG_PAGE_SIZE);
     setIsLoadingMore(false);
     setLoadError(null);
+    setLiveAnnouncementSeq(0);
   }
 
   const pendingFocusIndexRef = useRef<number | null>(null);
@@ -192,6 +194,7 @@ export function ChangelogPageView({
       const normalized = normalizeChangelogQuery(nextRaw);
       pendingFocusIndexRef.current = null;
       requestIdRef.current += 1;
+      setLiveAnnouncementSeq((seq) => seq + 1);
       setSwitchDirection(null);
       setActiveQuery(normalized);
       setVisibleCount(CHANGELOG_PAGE_SIZE);
@@ -363,6 +366,7 @@ export function ChangelogPageView({
     const normalizedQuery = normalizeChangelogQuery(searchInput);
     pendingFocusIndexRef.current = null;
     requestIdRef.current += 1;
+    setLiveAnnouncementSeq((seq) => seq + 1);
     setSwitchDirection(
       nextIndex === currentIndex ? null : nextIndex > currentIndex ? "forward" : "backward",
     );
@@ -412,6 +416,25 @@ export function ChangelogPageView({
           String(currentChannelState.totalCount),
         )
       : null;
+  const liveSuffix = liveAnnouncementSeq % 2 === 1 ? "\u00A0" : "";
+  const hasLiveAnnouncement = liveAnnouncementSeq > 0;
+  const readyAnnouncement =
+    currentChannelState?.status === "ready" && countLabel
+      ? currentChannelState.totalCount === 0
+        ? `${activeQuery ? text.searchEmpty : text.empty} (${countLabel})`
+        : countLabel
+      : "";
+  const politeAnnouncement = !hasLiveAnnouncement
+    ? ""
+    : isLoadingChannel && !currentChannelState
+      ? `${text.loadingChannel}${liveSuffix}`
+      : readyAnnouncement
+        ? `${readyAnnouncement}${liveSuffix}`
+        : "";
+  const alertAnnouncement =
+    hasLiveAnnouncement && !currentChannelState && loadError?.kind === "channel"
+      ? `${text.loadError}${liveSuffix}`
+      : "";
 
   function retry() {
     setSwitchDirection(null);
@@ -508,16 +531,24 @@ export function ChangelogPageView({
               )}
             </form>
             {countLabel && (
-              <p
-                className={styles.matchCount}
-                aria-live="polite"
-                aria-atomic="true"
-                data-changelog-match-count
-              >
+              <p className={styles.matchCount} data-changelog-match-count>
                 {countLabel}
               </p>
             )}
           </div>
+        </div>
+
+        <div
+          className="sr-only"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          data-changelog-live-status
+        >
+          {politeAnnouncement}
+        </div>
+        <div className="sr-only" role="alert" aria-atomic="true" data-changelog-live-alert>
+          {alertAnnouncement}
         </div>
 
         <ChannelTransition
@@ -525,20 +556,21 @@ export function ChangelogPageView({
           direction={switchDirection}
         >
           {isLoadingChannel && !currentChannelState ? (
-            <section
-              className={styles.state}
-              data-changelog-status="loading"
-              aria-live="polite"
-              aria-busy="true"
-            >
+            <section className={styles.state} data-changelog-status="loading" aria-busy="true">
               <p>{text.loadingChannel}</p>
             </section>
           ) : !currentChannelState && loadError?.kind === "channel" ? (
-            <section className={styles.state} data-changelog-status="error" role="alert">
+            <section className={styles.state} data-changelog-status="error">
               <h2>{text.unavailable}</h2>
               <p>{text.loadError}</p>
               <div className={styles.stateActions}>
-                <button type="button" onClick={() => setLoadError(null)}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLiveAnnouncementSeq((seq) => seq + 1);
+                    setLoadError(null);
+                  }}
+                >
                   {text.retryLoad}
                 </button>
                 <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
