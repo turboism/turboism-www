@@ -16,10 +16,106 @@ export interface TiltPointerSample {
   readonly rect: DOMRect;
 }
 
+interface TiltElementState {
+  rect: DOMRect | null;
+  generation: number;
+  rafId: number | null;
+  pendingRx: string;
+  pendingRy: string;
+  pendingMx: string;
+  pendingMy: string;
+}
+
 let reducedMotionMediaQuery: MediaQueryList | null = null;
 let reducedMotionMatchMediaFn: typeof window.matchMedia | null = null;
 let reducedMotionMatches = false;
 let reducedMotionListener: ((event: MediaQueryListEvent) => void) | null = null;
+
+let tiltStates = new WeakMap<HTMLElement, TiltElementState>();
+let layoutGeneration = 0;
+let layoutInvalidationWindow: Window | null = null;
+let layoutInvalidationListener: (() => void) | null = null;
+
+function detachLayoutInvalidationListeners(): void {
+  if (!layoutInvalidationWindow || !layoutInvalidationListener) {
+    return;
+  }
+  if (typeof layoutInvalidationWindow.removeEventListener === "function") {
+    layoutInvalidationWindow.removeEventListener("resize", layoutInvalidationListener);
+    layoutInvalidationWindow.removeEventListener("scroll", layoutInvalidationListener, {
+      capture: true,
+    });
+  }
+  layoutInvalidationWindow = null;
+  layoutInvalidationListener = null;
+}
+
+function ensureLayoutInvalidationListeners(): void {
+  if (typeof window === "undefined" || typeof window.addEventListener !== "function") {
+    return;
+  }
+  if (layoutInvalidationWindow === window && layoutInvalidationListener) {
+    return;
+  }
+  detachLayoutInvalidationListeners();
+  const handleLayoutInvalidation = () => {
+    layoutGeneration += 1;
+  };
+  window.addEventListener("resize", handleLayoutInvalidation, { passive: true });
+  window.addEventListener("scroll", handleLayoutInvalidation, { passive: true, capture: true });
+  layoutInvalidationWindow = window;
+  layoutInvalidationListener = handleLayoutInvalidation;
+}
+
+function getOrCreateTiltState(element: HTMLElement): TiltElementState {
+  let state = tiltStates.get(element);
+  if (!state) {
+    state = {
+      rect: null,
+      generation: -1,
+      rafId: null,
+      pendingRx: "",
+      pendingRy: "",
+      pendingMx: "",
+      pendingMy: "",
+    };
+    tiltStates.set(element, state);
+  }
+  return state;
+}
+
+function cancelPendingTiltFrame(state: TiltElementState): void {
+  if (state.rafId === null) {
+    return;
+  }
+  if (typeof window !== "undefined" && typeof window.cancelAnimationFrame === "function") {
+    window.cancelAnimationFrame(state.rafId);
+  }
+  state.rafId = null;
+}
+
+function writeTiltProperties(
+  element: HTMLElement,
+  rx: string,
+  ry: string,
+  mx: string,
+  my: string,
+): void {
+  element.style.setProperty("--rx", rx);
+  element.style.setProperty("--ry", ry);
+  element.style.setProperty("--mx", mx);
+  element.style.setProperty("--my", my);
+}
+
+/**
+ * Resets the module-level DOMRect cache and detaches layout invalidation listeners.
+ * Primarily intended for deterministic unit tests.
+ */
+export function resetTiltCache(): void {
+  detachLayoutInvalidationListeners();
+  layoutGeneration = 0;
+  tiltStates = new WeakMap<HTMLElement, TiltElementState>();
+}
 
 function detachReducedMotionListener(): void {
   if (!reducedMotionMediaQuery || !reducedMotionListener) {
@@ -74,9 +170,31 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
+ * Pre-warms the cached DOMRect for an interactive element on pointerenter and
+ * ensures global passive resize/scroll invalidation listeners are registered.
+ */
+export function primeTiltRect(element: HTMLElement): DOMRect | null {
+  if (prefersReducedMotion()) {
+    return null;
+  }
+  ensureLayoutInvalidationListeners();
+  const rect = element.getBoundingClientRect();
+  const state = getOrCreateTiltState(element);
+  if (rect.width === 0 || rect.height === 0) {
+    state.rect = null;
+    state.generation = -1;
+    return null;
+  }
+  state.rect = rect;
+  state.generation = layoutGeneration;
+  return rect;
+}
+
+/**
  * Updates CSS custom properties (--rx, --ry, --mx, --my) on an element to
  * drive pointer-tracked 3D tilt and specular highlight effects, returning the
  * sampled pointer ratios and bounding rect so callers can reuse layout reads.
+ * Reuses cached DOMRect geometry and coalesces style writes into one rAF per element.
  */
 export function applyTiltVariables(
   element: HTMLElement,
@@ -84,29 +202,77 @@ export function applyTiltVariables(
   maxTiltDeg: number = DEFAULT_MAX_TILT_DEG,
 ): TiltPointerSample | null {
   if (prefersReducedMotion()) {
+    const existingState = tiltStates.get(element);
+    if (existingState) {
+      cancelPendingTiltFrame(existingState);
+    }
     return null;
   }
-  const rect = element.getBoundingClientRect();
-  if (rect.width === 0 || rect.height === 0) {
-    return null;
+  ensureLayoutInvalidationListeners();
+  const state = getOrCreateTiltState(element);
+  let rect = state.generation === layoutGeneration ? state.rect : null;
+  if (!rect) {
+    const measured = element.getBoundingClientRect();
+    if (measured.width === 0 || measured.height === 0) {
+      state.rect = null;
+      state.generation = -1;
+      return null;
+    }
+    rect = measured;
+    state.rect = rect;
+    state.generation = layoutGeneration;
   }
   const ratioX = (event.clientX - rect.left) / rect.width;
   const ratioY = (event.clientY - rect.top) / rect.height;
   const rotateY = (ratioX - POINTER_CENTER_RATIO) * POINTER_DOUBLE_SCALE * maxTiltDeg;
   const rotateX = (POINTER_CENTER_RATIO - ratioY) * POINTER_DOUBLE_SCALE * maxTiltDeg;
-  element.style.setProperty("--rx", `${rotateX.toFixed(2)}deg`);
-  element.style.setProperty("--ry", `${rotateY.toFixed(2)}deg`);
-  element.style.setProperty("--mx", `${(ratioX * PERCENT_SCALE).toFixed(1)}%`);
-  element.style.setProperty("--my", `${(ratioY * PERCENT_SCALE).toFixed(1)}%`);
+  const rx = `${rotateX.toFixed(2)}deg`;
+  const ry = `${rotateY.toFixed(2)}deg`;
+  const mx = `${(ratioX * PERCENT_SCALE).toFixed(1)}%`;
+  const my = `${(ratioY * PERCENT_SCALE).toFixed(1)}%`;
+
+  if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+    state.pendingRx = rx;
+    state.pendingRy = ry;
+    state.pendingMx = mx;
+    state.pendingMy = my;
+    if (state.rafId === null) {
+      state.rafId = window.requestAnimationFrame(() => {
+        state.rafId = null;
+        if (tiltStates.get(element) !== state || prefersReducedMotion()) {
+          return;
+        }
+        writeTiltProperties(
+          element,
+          state.pendingRx,
+          state.pendingRy,
+          state.pendingMx,
+          state.pendingMy,
+        );
+      });
+    }
+  } else {
+    writeTiltProperties(element, rx, ry, mx, my);
+  }
   return { ratioX, ratioY, rect };
 }
 
 /**
- * Resets pointer-tracked 3D tilt CSS custom properties back to neutral.
+ * Cancels any queued tilt frame, clears the cached DOMRect, and resets
+ * pointer-tracked 3D tilt CSS custom properties back to neutral.
  */
 export function resetTiltVariables(element: HTMLElement): void {
-  element.style.setProperty("--rx", `${RESET_TILT_DEG}deg`);
-  element.style.setProperty("--ry", `${RESET_TILT_DEG}deg`);
-  element.style.setProperty("--mx", `${DEFAULT_POINTER_PERCENT}%`);
-  element.style.setProperty("--my", `${DEFAULT_POINTER_PERCENT}%`);
+  const state = tiltStates.get(element);
+  if (state) {
+    cancelPendingTiltFrame(state);
+    state.rect = null;
+    state.generation = -1;
+  }
+  writeTiltProperties(
+    element,
+    `${RESET_TILT_DEG}deg`,
+    `${RESET_TILT_DEG}deg`,
+    `${DEFAULT_POINTER_PERCENT}%`,
+    `${DEFAULT_POINTER_PERCENT}%`,
+  );
 }

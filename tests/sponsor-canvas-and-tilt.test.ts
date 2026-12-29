@@ -5,7 +5,10 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import {
   applyTiltVariables,
   prefersReducedMotion,
+  primeTiltRect,
   resetReducedMotionCache,
+  resetTiltCache,
+  resetTiltVariables,
 } from "../src/lib/tilt-3d";
 import {
   drawStubFrame,
@@ -71,9 +74,11 @@ function withMockWindow(mockWindow: unknown, fn: () => void): void {
   });
   try {
     resetReducedMotionCache();
+    resetTiltCache();
     fn();
   } finally {
     resetReducedMotionCache();
+    resetTiltCache();
     if (originalWindow === undefined) {
       delete (globalThis as { window?: unknown }).window;
     } else {
@@ -287,7 +292,7 @@ test("applyTiltVariables reads layout once before writing CSS variables and retu
       assert.equal(props.get("--mx"), "75.0%");
       assert.equal(props.get("--my"), "25.0%");
 
-      // Second pointermove reuses cached matchMedia and performs only one read before writes
+      // Second pointermove reuses cached matchMedia and cached DOMRect without re-reading layout
       ops.length = 0;
       const sample2 = applyTiltVariables(element, {
         clientX: 150,
@@ -296,8 +301,9 @@ test("applyTiltVariables reads layout once before writing CSS variables and retu
       assert.ok(sample2);
       assert.equal(sample2.ratioX, 0.25);
       assert.equal(sample2.ratioY, 0.5);
+      assert.equal(sample2.rect, rect);
       assert.equal(matchMediaCalls, 1);
-      assert.deepEqual(ops, ["read", "write:--rx", "write:--ry", "write:--mx", "write:--my"]);
+      assert.deepEqual(ops, ["write:--rx", "write:--ry", "write:--mx", "write:--my"]);
 
       // Reduced motion short-circuits before reading layout or writing styles
       ops.length = 0;
@@ -310,6 +316,215 @@ test("applyTiltVariables reads layout once before writing CSS variables and retu
       assert.deepEqual(ops, []);
     },
   );
+});
+
+test("applyTiltVariables caches DOMRect via primeTiltRect, invalidates on resize/scroll, and batches writes into one rAF", () => {
+  const mql = createMockMediaQueryList(false);
+  const windowListeners = new Map<
+    string,
+    Array<{ listener: () => void; options?: AddEventListenerOptions | boolean }>
+  >();
+  let nextRafId = 1;
+  const rafQueue = new Map<number, FrameRequestCallback>();
+  const canceledRafIds: number[] = [];
+
+  const mockWindow = {
+    matchMedia: () => mql,
+    addEventListener(
+      type: string,
+      listener: () => void,
+      options?: AddEventListenerOptions | boolean,
+    ) {
+      const list = windowListeners.get(type) ?? [];
+      list.push({ listener, options });
+      windowListeners.set(type, list);
+    },
+    removeEventListener(type: string, listener: () => void) {
+      const list = windowListeners.get(type);
+      if (!list) return;
+      windowListeners.set(
+        type,
+        list.filter((entry) => entry.listener !== listener),
+      );
+    },
+    requestAnimationFrame(cb: FrameRequestCallback) {
+      const id = nextRafId;
+      nextRafId += 1;
+      rafQueue.set(id, cb);
+      return id;
+    },
+    cancelAnimationFrame(id: number) {
+      canceledRafIds.push(id);
+      rafQueue.delete(id);
+    },
+  };
+
+  const dispatchWindowEvent = (type: string) => {
+    for (const entry of windowListeners.get(type) ?? []) {
+      entry.listener();
+    }
+  };
+
+  const flushRaf = () => {
+    const entries = [...rafQueue.entries()];
+    rafQueue.clear();
+    for (const [, cb] of entries) {
+      cb(16);
+    }
+  };
+
+  withMockWindow(mockWindow, () => {
+    let rectReads = 0;
+    let currentRect = { left: 100, top: 50, width: 200, height: 100 } as DOMRect;
+    const writes: Array<[string, string]> = [];
+    const props = new Map<string, string>();
+    const element = {
+      getBoundingClientRect() {
+        rectReads += 1;
+        return currentRect;
+      },
+      style: {
+        setProperty(name: string, value: string) {
+          writes.push([name, value]);
+          props.set(name, value);
+        },
+      },
+    } as unknown as HTMLElement;
+
+    // 1. primeTiltRect pre-warms DOMRect and registers passive resize + capture scroll listeners
+    const primed = primeTiltRect(element);
+    assert.equal(primed, currentRect);
+    assert.equal(rectReads, 1);
+    assert.equal(windowListeners.get("resize")?.length, 1);
+    assert.deepEqual(windowListeners.get("resize")?.[0]?.options, { passive: true });
+    assert.equal(windowListeners.get("scroll")?.length, 1);
+    assert.deepEqual(windowListeners.get("scroll")?.[0]?.options, {
+      passive: true,
+      capture: true,
+    });
+
+    // 2. Multiple pointermove calls in one frame reuse cached rect and schedule only one rAF
+    const sample1 = applyTiltVariables(
+      element,
+      { clientX: 250, clientY: 75 } as ReactPointerEvent<HTMLElement>,
+      8,
+    );
+    const sample2 = applyTiltVariables(
+      element,
+      { clientX: 150, clientY: 100 } as ReactPointerEvent<HTMLElement>,
+      8,
+    );
+    const sample3 = applyTiltVariables(
+      element,
+      { clientX: 300, clientY: 50 } as ReactPointerEvent<HTMLElement>,
+      8,
+    );
+    assert.ok(sample1 && sample2 && sample3);
+    assert.equal(sample1.ratioX, 0.75);
+    assert.equal(sample2.ratioX, 0.25);
+    assert.equal(sample3.ratioX, 1);
+    assert.equal(sample3.ratioY, 0);
+    assert.equal(rectReads, 1, "subsequent pointermoves must reuse primed DOMRect");
+    assert.equal(rafQueue.size, 1, "same-frame pointermoves must coalesce into a single rAF");
+    assert.equal(writes.length, 0, "style writes must defer until rAF flushes");
+
+    flushRaf();
+    assert.equal(writes.length, 4, "flushed rAF must write only the latest 4 CSS variables");
+    assert.equal(props.get("--rx"), "8.00deg");
+    assert.equal(props.get("--ry"), "8.00deg");
+    assert.equal(props.get("--mx"), "100.0%");
+    assert.equal(props.get("--my"), "0.0%");
+
+    // 3. scroll invalidates cached DOMRect so next pointermove re-measures once
+    currentRect = { left: 100, top: 20, width: 200, height: 100 } as DOMRect;
+    dispatchWindowEvent("scroll");
+    const afterScroll = applyTiltVariables(
+      element,
+      { clientX: 200, clientY: 70 } as ReactPointerEvent<HTMLElement>,
+      8,
+    );
+    assert.ok(afterScroll);
+    assert.equal(rectReads, 2);
+    assert.equal(afterScroll.rect, currentRect);
+    assert.equal(afterScroll.ratioX, 0.5);
+    assert.equal(afterScroll.ratioY, 0.5);
+    flushRaf();
+
+    // 4. resize invalidates cached DOMRect as well
+    currentRect = { left: 0, top: 0, width: 400, height: 200 } as DOMRect;
+    dispatchWindowEvent("resize");
+    const afterResize = applyTiltVariables(
+      element,
+      { clientX: 200, clientY: 100 } as ReactPointerEvent<HTMLElement>,
+      8,
+    );
+    assert.ok(afterResize);
+    assert.equal(rectReads, 3);
+    assert.equal(afterResize.rect, currentRect);
+
+    // 5. resetTiltVariables cancels pending rAF, clears cached DOMRect, and writes neutral values
+    writes.length = 0;
+    assert.equal(rafQueue.size, 1);
+    resetTiltVariables(element);
+    assert.equal(rafQueue.size, 0, "resetTiltVariables must cancel queued rAF");
+    assert.equal(canceledRafIds.length, 1);
+    assert.equal(writes.length, 4);
+    assert.equal(props.get("--rx"), "0deg");
+    assert.equal(props.get("--ry"), "0deg");
+    assert.equal(props.get("--mx"), "50%");
+    assert.equal(props.get("--my"), "50%");
+
+    // Flushing after reset must not overwrite neutral values
+    writes.length = 0;
+    flushRaf();
+    assert.equal(writes.length, 0);
+
+    // Next pointermove re-measures because resetTiltVariables cleared the cached rect
+    const afterReset = applyTiltVariables(
+      element,
+      { clientX: 300, clientY: 50 } as ReactPointerEvent<HTMLElement>,
+      8,
+    );
+    assert.ok(afterReset);
+    assert.equal(rectReads, 4);
+    assert.equal(rafQueue.size, 1);
+
+    // 6. Switching prefersReducedMotion to true cancels pending rAF and returns null
+    writes.length = 0;
+    mql.dispatchChange(true);
+    const reducedSample = applyTiltVariables(
+      element,
+      { clientX: 100, clientY: 50 } as ReactPointerEvent<HTMLElement>,
+      8,
+    );
+    assert.equal(reducedSample, null);
+    assert.equal(rafQueue.size, 0, "reduced motion must cancel queued rAF");
+    assert.equal(canceledRafIds.length, 2);
+    flushRaf();
+    assert.equal(writes.length, 0);
+
+    // 7. Zero-sized rect returns null and does not poison cache for later valid measurements
+    mql.dispatchChange(false);
+    resetTiltVariables(element);
+    currentRect = { left: 0, top: 0, width: 0, height: 0 } as DOMRect;
+    assert.equal(primeTiltRect(element), null);
+    assert.equal(
+      applyTiltVariables(element, { clientX: 10, clientY: 10 } as ReactPointerEvent<HTMLElement>),
+      null,
+    );
+    currentRect = { left: 0, top: 0, width: 100, height: 100 } as DOMRect;
+    const recovered = applyTiltVariables(element, {
+      clientX: 50,
+      clientY: 50,
+    } as ReactPointerEvent<HTMLElement>);
+    assert.ok(recovered);
+    assert.equal(recovered.ratioX, 0.5);
+    assert.equal(recovered.ratioY, 0.5);
+  });
+
+  // resetTiltCache called in withMockWindow finally must detach global listeners
+  assert.equal(windowListeners.get("resize")?.length, 0);
+  assert.equal(windowListeners.get("scroll")?.length, 0);
 });
 
 test("drawStubFrame takes single-blit static fast path when effectiveProgress <= 0.001", () => {
