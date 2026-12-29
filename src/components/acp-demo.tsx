@@ -32,17 +32,107 @@ function userTurns(transcript: HTMLElement): HTMLElement[] {
  * Layout offsets for each user turn, measured in layout space so the reveal transforms cannot
  * skew them. Returns null when the panel is hidden and no layout box exists.
  */
-function turnOffsets(transcript: HTMLElement): number[] | null {
+function turnOffsets(
+  transcript: HTMLElement,
+  turns: HTMLElement[] = userTurns(transcript),
+): number[] | null {
   const parent = transcript.offsetParent;
   if (!parent) return null;
   const base = transcript.offsetTop;
-  const turns = userTurns(transcript);
   if (turns.some((turn) => turn.offsetParent !== parent)) return null;
   return turns.map((turn) => turn.offsetTop - base);
 }
 
 function transcriptInset(transcript: HTMLElement): number {
   return Number.parseFloat(getComputedStyle(transcript).paddingTop) || 0;
+}
+
+type TranscriptLayout = {
+  offsets: number[];
+  inset: number;
+  clientHeight: number;
+  scrollHeight: number;
+};
+
+/**
+ * Separates transcript geometry measurement from scroll position syncing, caching layout metrics
+ * and coalescing passive scroll events with requestAnimationFrame.
+ */
+export function attachTranscriptRailSync(
+  node: HTMLElement,
+  onRailCount: (count: number) => void,
+  onRailCurrent: (current: number) => void,
+): () => void {
+  let layout: TranscriptLayout | null = null;
+  let rafId: number | null = null;
+  let lastCount: number | null = null;
+  let lastCurrent: number | null = null;
+
+  const syncScrollPosition = () => {
+    if (!layout) {
+      measureLayout();
+      return;
+    }
+    const scrollTop = node.scrollTop;
+    const { offsets, inset, clientHeight, scrollHeight } = layout;
+    const atEnd = scrollTop + clientHeight >= scrollHeight - 1;
+    let current = 0;
+    if (offsets.length > 0) {
+      if (atEnd) current = offsets.length - 1;
+      else
+        offsets.forEach((offset, turn) => {
+          if (offset - inset <= scrollTop + 1) current = turn;
+        });
+    }
+    if (current !== lastCurrent) {
+      lastCurrent = current;
+      onRailCurrent(current);
+    }
+  };
+
+  const measureLayout = () => {
+    const turns = userTurns(node);
+    const nextCount = turns.length;
+    if (nextCount !== lastCount) {
+      lastCount = nextCount;
+      onRailCount(nextCount);
+    }
+    const offsets = turnOffsets(node, turns);
+    if (!offsets) {
+      layout = null;
+      return;
+    }
+    layout = {
+      offsets,
+      inset: transcriptInset(node),
+      clientHeight: node.clientHeight,
+      scrollHeight: node.scrollHeight,
+    };
+    syncScrollPosition();
+  };
+
+  const scheduleScrollSync = () => {
+    if (rafId !== null) return;
+    rafId = window.requestAnimationFrame(() => {
+      rafId = null;
+      syncScrollPosition();
+    });
+  };
+
+  measureLayout();
+  node.addEventListener("scroll", scheduleScrollSync, { passive: true });
+  const observer = new ResizeObserver(measureLayout);
+  observer.observe(node);
+  if (node.firstElementChild) observer.observe(node.firstElementChild);
+
+  return () => {
+    node.removeEventListener("scroll", scheduleScrollSync);
+    observer.disconnect();
+    if (rafId !== null) {
+      window.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  };
 }
 
 function Glyph({ children }: { children: ReactNode }) {
@@ -245,31 +335,11 @@ export const AcpDemo = memo(function AcpDemo({ lang, copy }: { lang: BrandLocale
   useEffect(() => {
     const node = transcriptRef.current;
     if (!node) return;
-    const sync = () => {
-      const offsets = turnOffsets(node);
-      setRailCount(userTurns(node).length);
-      if (!offsets) return;
-      const inset = transcriptInset(node);
-      const atEnd = node.scrollTop + node.clientHeight >= node.scrollHeight - 1;
-      let current = 0;
-      if (offsets.length > 0) {
-        if (atEnd) current = offsets.length - 1;
-        else
-          offsets.forEach((offset, turn) => {
-            if (offset - inset <= node.scrollTop + 1) current = turn;
-          });
-      }
-      setRailCurrent(current);
-    };
-    sync();
-    node.addEventListener("scroll", sync, { passive: true });
-    const observer = new ResizeObserver(sync);
-    observer.observe(node);
-    if (node.firstElementChild) observer.observe(node.firstElementChild);
-    return () => {
-      node.removeEventListener("scroll", sync);
-      observer.disconnect();
-    };
+    return attachTranscriptRailSync(
+      node,
+      (count) => setRailCount((value) => (value === count ? value : count)),
+      (current) => setRailCurrent((value) => (value === current ? value : current)),
+    );
   }, [session, draftSession, replay, phase, lang, closed]);
 
   // The composer tab hugs the access controls, like AcpComposerPanel.outline(): end = insets.left + tab width.
