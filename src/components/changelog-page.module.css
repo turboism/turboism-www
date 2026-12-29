@@ -147,8 +147,14 @@
   color: var(--tb-muted);
 }
 
-.searchInput:hover {
+.searchInput:hover:not(:disabled) {
   border-color: rgba(106, 90, 205, 0.45);
+}
+
+.searchInput:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: var(--tb-paper);
 }
 
 .searchInput:focus-visible {
@@ -181,14 +187,26 @@
     background-color 0.16s ease;
 }
 
-.clearButton:hover {
+.clearButton:hover:not(:disabled) {
   color: var(--tb-ink);
   background: var(--tb-soft);
+}
+
+.clearButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .clearButton:focus-visible {
   outline: 2px solid var(--tb-violet);
   outline-offset: 1px;
+}
+
+.searchStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .matchCount {
@@ -197,6 +215,15 @@
     500 12px / 1.4 var(--font-mono),
     monospace;
   color: var(--tb-muted);
+  white-space: nowrap;
+}
+
+.inlineLoading {
+  margin: 0;
+  font:
+    500 12px / 1.4 var(--font-mono),
+    monospace;
+  color: var(--tb-violet);
   white-space: nowrap;
 }
 
@@ -225,9 +252,14 @@
     background-color 0.18s ease;
 }
 
-.filters button:hover:not([aria-pressed="true"]) {
+.filters button:hover:not([aria-pressed="true"]):not(:disabled) {
   color: var(--tb-ink);
   background: var(--tb-soft);
+}
+
+.filters button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .filters button[aria-pressed="true"] {
@@ -325,6 +357,11 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
+  transition: opacity 0.16s ease;
+}
+
+.timelineLoading {
+  opacity: 0.58;
 }
 
 .entry {
@@ -607,6 +644,11 @@
   border-radius: 10px;
   background: #fffdf9;
   box-shadow: 4px 5px 0 rgba(48, 41, 75, 0.06);
+  transition: opacity 0.16s ease;
+}
+
+.stateLoading {
+  opacity: 0.58;
 }
 
 .state h2 {
@@ -735,6 +777,8 @@
   .rssCopyButton,
   .searchInput,
   .clearButton,
+  .timeline,
+  .state,
   .entry,
   .primaryDownload,
   .secondaryLink,
