@@ -87,9 +87,11 @@ export function countForAsset(counts, asset) {
 }
 const SUPPORTED_COMPATIBILITY_LANGUAGES = ["en", "zh", "ja", "ko"];
 export const DEFAULT_COMPATIBILITY_URL = "https://turboism.dev/docs/use/compatibility";
-export function defaultCompatibilityUrl(language = "en") {
+export function defaultCompatibilityUrl(language = "en", channel = "stable") {
   const locale = SUPPORTED_COMPATIBILITY_LANGUAGES.includes(language) ? language : "en";
-  return `/docs/${locale}/use/compatibility`;
+  return channel === "beta"
+    ? `/docs/${locale}/beta/use/compatibility`
+    : `/docs/${locale}/use/compatibility`;
 }
 const PLATFORM_LABELS = {
   "windows-x64": "Windows x64",
@@ -112,7 +114,7 @@ export function formatCompatibilityLine(compatibility, language = "en") {
   if (language === "ko") return `Cubism Editor ${ranges} 지원 · ${platforms}`;
   return `Supports Cubism Editor ${ranges} · ${platforms}`;
 }
-function resolveCompatibilityUrl(matrixUrl, language) {
+function resolveCompatibilityUrl(matrixUrl, language, channel) {
   if (
     !matrixUrl ||
     matrixUrl === DEFAULT_COMPATIBILITY_URL ||
@@ -120,15 +122,15 @@ function resolveCompatibilityUrl(matrixUrl, language) {
     matrixUrl === "/docs/use/compatibility" ||
     matrixUrl === "/docs/use/compatibility/"
   ) {
-    return defaultCompatibilityUrl(language);
+    return defaultCompatibilityUrl(language, channel);
   }
   return matrixUrl;
 }
-export function selectReleaseCompatibility(release, language = "en") {
+export function selectReleaseCompatibility(release, language = "en", channel = release?.channel) {
   const compatibility = release?.compatibility ?? null;
   return {
     summary: formatCompatibilityLine(compatibility, language),
-    matrixUrl: resolveCompatibilityUrl(compatibility?.matrixUrl, language),
+    matrixUrl: resolveCompatibilityUrl(compatibility?.matrixUrl, language, channel),
     hasDetails: Boolean(compatibility),
   };
 }

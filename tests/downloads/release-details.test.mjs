@@ -168,7 +168,7 @@ test("compatibility summary formats single ranges, multiple ranges and null fall
   });
 });
 
-test("compatibility URL localizes fallback and DEFAULT_COMPATIBILITY_URL across supported languages, defaults unknown locales to en, and preserves explicit custom matrixUrl", async () => {
+test("compatibility URL localizes fallback and DEFAULT_COMPATIBILITY_URL across supported languages and channels, defaults unknown locales to en, and preserves explicit custom matrixUrl", async () => {
   const { DEFAULT_COMPATIBILITY_URL, defaultCompatibilityUrl, selectReleaseCompatibility } =
     await helpers();
   const withDefaultUrl = {
@@ -178,21 +178,61 @@ test("compatibility URL localizes fallback and DEFAULT_COMPATIBILITY_URL across 
   };
   for (const locale of ["en", "zh", "ja", "ko"]) {
     assert.equal(defaultCompatibilityUrl(locale), `/docs/${locale}/use/compatibility`);
+    assert.equal(defaultCompatibilityUrl(locale, "stable"), `/docs/${locale}/use/compatibility`);
+    assert.equal(defaultCompatibilityUrl(locale, "beta"), `/docs/${locale}/beta/use/compatibility`);
     assert.deepEqual(selectReleaseCompatibility({ compatibility: null }, locale), {
       summary: null,
       matrixUrl: `/docs/${locale}/use/compatibility`,
+      hasDetails: false,
+    });
+    assert.deepEqual(selectReleaseCompatibility({ compatibility: null, channel: "beta" }, locale), {
+      summary: null,
+      matrixUrl: `/docs/${locale}/beta/use/compatibility`,
+      hasDetails: false,
+    });
+    assert.deepEqual(selectReleaseCompatibility(null, locale, "beta"), {
+      summary: null,
+      matrixUrl: `/docs/${locale}/beta/use/compatibility`,
       hasDetails: false,
     });
     assert.equal(
       selectReleaseCompatibility({ compatibility: withDefaultUrl }, locale).matrixUrl,
       `/docs/${locale}/use/compatibility`,
     );
+    assert.equal(
+      selectReleaseCompatibility({ compatibility: withDefaultUrl, channel: "beta" }, locale)
+        .matrixUrl,
+      `/docs/${locale}/beta/use/compatibility`,
+    );
+    assert.equal(
+      selectReleaseCompatibility(
+        {
+          compatibility: {
+            ...withDefaultUrl,
+            matrixUrl: "/docs/use/compatibility/",
+          },
+        },
+        locale,
+        "beta",
+      ).matrixUrl,
+      `/docs/${locale}/beta/use/compatibility`,
+    );
   }
   assert.equal(defaultCompatibilityUrl("fr"), "/docs/en/use/compatibility");
+  assert.equal(defaultCompatibilityUrl("fr", "beta"), "/docs/en/beta/use/compatibility");
   assert.equal(defaultCompatibilityUrl(undefined), "/docs/en/use/compatibility");
+  assert.equal(defaultCompatibilityUrl(undefined, "beta"), "/docs/en/beta/use/compatibility");
   assert.equal(
     selectReleaseCompatibility({ compatibility: null }, "fr").matrixUrl,
     "/docs/en/use/compatibility",
+  );
+  assert.equal(
+    selectReleaseCompatibility({ compatibility: null, channel: "beta" }, "fr").matrixUrl,
+    "/docs/en/beta/use/compatibility",
+  );
+  assert.equal(
+    selectReleaseCompatibility(null, "fr", "beta").matrixUrl,
+    "/docs/en/beta/use/compatibility",
   );
   const customUrl = "https://turboism.dev/docs/ja/use/compatibility#custom";
   assert.equal(
@@ -205,6 +245,21 @@ test("compatibility URL localizes fallback and DEFAULT_COMPATIBILITY_URL across 
         },
       },
       "zh",
+    ).matrixUrl,
+    customUrl,
+  );
+  assert.equal(
+    selectReleaseCompatibility(
+      {
+        channel: "beta",
+        compatibility: {
+          cubismEditor: { versions: ["5.3.05"], ranges: [{ from: "5.3.05", to: "5.3.05" }] },
+          platforms: ["windows-x64"],
+          matrixUrl: customUrl,
+        },
+      },
+      "zh",
+      "beta",
     ).matrixUrl,
     customUrl,
   );

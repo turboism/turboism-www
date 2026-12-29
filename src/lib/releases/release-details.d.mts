@@ -1,7 +1,13 @@
-import type { Release, ReleaseCompatibility, Artifact, UpdateDocument } from "./client.mjs";
+import type {
+  Release,
+  ReleaseChannel,
+  ReleaseCompatibility,
+  Artifact,
+  UpdateDocument,
+} from "./client.mjs";
 import type { DownloadCounts, FileDownloadCount } from "./download-counts.mjs";
 export const DEFAULT_COMPATIBILITY_URL: string;
-export function defaultCompatibilityUrl(language?: string): string;
+export function defaultCompatibilityUrl(language?: string, channel?: ReleaseChannel): string;
 export function optionalReleaseNotes(
   release: Record<string, unknown>,
 ): Pick<Release, "notesByLanguage" | "notesCompareUrl">;
@@ -35,6 +41,7 @@ export function formatCompatibilityLine(
   language?: "en" | "zh" | "ja" | "ko",
 ): string | null;
 export function selectReleaseCompatibility(
-  release: Pick<Release, "compatibility"> | null | undefined,
+  release: (Pick<Release, "compatibility"> & Partial<Pick<Release, "channel">>) | null | undefined,
   language?: "en" | "zh" | "ja" | "ko",
+  channel?: ReleaseChannel,
 ): { summary: string | null; matrixUrl: string; hasDetails: boolean };
