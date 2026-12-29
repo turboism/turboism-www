@@ -328,3 +328,12 @@ test("ACP popup menus support WAI-ARIA keyboard navigation and close/reopen butt
     /\.vh-acp-pop-item:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--tb-violet\);[^}]*outline-offset:\s*-2px;/,
   );
 });
+
+test("ACP prompt textarea keeps a visible high-contrast focus-visible outline", () => {
+  assert.doesNotMatch(homeCss, /\.vh-acp-prompt\s*\{[^}]*outline:\s*none/);
+  assert.match(homeCss, /\.vh-acp-prompt\s*\{[^}]*border-radius:\s*6px;/);
+  assert.match(
+    homeCss,
+    /\.vh-acp-prompt:focus-visible\s*\{\s*outline:\s*2px solid var\(--tb-violet\);\s*outline-offset:\s*2px;\s*\}/,
+  );
+});
