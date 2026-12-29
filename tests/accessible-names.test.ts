@@ -18,6 +18,7 @@ const homePanels = readFileSync(
   new URL("../src/components/home-panels.tsx", import.meta.url),
   "utf8",
 );
+const acpDemo = readFileSync(new URL("../src/components/acp-demo.tsx", import.meta.url), "utf8");
 const violetHomeCss = readFileSync(new URL("../src/app/violet-home.css", import.meta.url), "utf8");
 
 test("PortableDownloadSection uses visible text for accessible name and aria-describedby for file details", () => {
@@ -189,4 +190,24 @@ test("Changelog cards and Download previous versions append sr-only version cont
     archiveLinks,
     /\{text\.githubRelease\} ↗\s*<span className="sr-only">\{` \(v\$\{item\.version\}\)`\}<\/span>/,
   );
+});
+
+test("Homepage demo panels and ACP settings dialog use h2 headings with matching CSS selectors", () => {
+  const panelHeadings = homePanels.match(
+    /<header className="vh-panel-head">\s*<h2>\{copy\.title\}<\/h2>/g,
+  );
+  assert.equal(
+    panelHeadings?.length ?? 0,
+    3,
+    "PerfPanel, FeaturesPanel, and DocPanel must render h2 headings inside .vh-panel-head",
+  );
+  assert.doesNotMatch(homePanels, /<h3\b/);
+
+  assert.match(acpDemo, /<h2 id="acp-settings-title">\{copy\.settings\.title\}<\/h2>/);
+  assert.doesNotMatch(acpDemo, /<h3\b/);
+
+  assert.match(violetHomeCss, /\.vh-panel-head h2\s*\{/);
+  assert.doesNotMatch(violetHomeCss, /\.vh-panel-head h3\b/);
+  assert.match(violetHomeCss, /\.vh-acp-dialog-head h2\s*\{/);
+  assert.doesNotMatch(violetHomeCss, /\.vh-acp-dialog-head h3\b/);
 });

@@ -274,7 +274,7 @@
 .vh-panel-frame { position: relative; display: flex; flex-direction: column; height: clamp(420px, calc(100dvh - 304px), 610px); border: 1px solid #E1DCF1; border-radius: 10px; background: #EFF0FA; overflow: hidden; box-shadow: 0 38px 74px -46px rgba(48, 41, 75, .5), 0 10px 26px -20px rgba(48, 41, 75, .22), inset 0 1px 0 rgba(255, 255, 255, .9); animation: vh-acp-enter .72s cubic-bezier(.22, 1, .36, 1) both; }
 .vh-panel-paper { position: relative; flex: 1 1 auto; min-height: 0; margin: 9px; border-radius: 20px; background: #fff; display: flex; flex-direction: column; padding: 16px 18px 14px; }
 .vh-panel-head { flex: none; display: flex; align-items: center; gap: 10px; }
-.vh-panel-head h3 { margin: 0; font-size: 14px; font-weight: 600; color: #23223B; letter-spacing: .01em; }
+.vh-panel-head h2 { margin: 0; font-size: 14px; font-weight: 600; color: #23223B; letter-spacing: .01em; }
 .vh-panel-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: #E9F4ED; color: #16774C; font-size: 9.5px; letter-spacing: .02em; }
 .vh-panel-dot { width: 5px; height: 5px; border-radius: 50%; background: #16774C; }
 .vh-panel-model { margin-left: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 10px/1.4 var(--font-mono, ui-monospace, monospace); color: var(--tb-muted-on-soft); }
@@ -468,7 +468,7 @@
 .vh-acp-modal { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 14px; background: rgba(239, 240, 250, .72); backdrop-filter: blur(3px); animation: vh-acp-fade .2s ease both; }
 .vh-acp-dialog { display: flex; flex-direction: column; width: min(460px, 100%); max-height: 100%; overflow: hidden; border: 1px solid #E2DDF2; border-radius: 11px; background: #fff; box-shadow: 0 28px 60px -34px rgba(48, 41, 75, .55); }
 .vh-acp-dialog-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 10px 8px 8px 14px; border-bottom: 1px solid #EDE9F7; }
-.vh-acp-dialog-head h3 { margin: 0; font-size: 12px; font-weight: 600; color: #23223B; }
+.vh-acp-dialog-head h2 { margin: 0; font-size: 12px; font-weight: 600; color: #23223B; }
 .vh-acp-dialog-body { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; overflow-y: auto; scrollbar-width: thin; }
 .vh-acp-field { display: flex; flex-direction: column; gap: 4px; font-size: 9.5px; color: #6E6885; }
 .vh-acp-field > span:first-child { color: #3B3552; font-size: 10px; }
