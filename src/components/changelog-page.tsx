@@ -44,6 +44,7 @@ import {
   CHANGELOG_PAGE_SIZE,
   CHANGELOG_QUERY_MAX_LENGTH,
   normalizeChangelogQuery,
+  parseChannelFilter,
   type ChangelogFilter,
 } from "./changelog-constants";
 import type { ChangelogCopy } from "./changelog-copy";
@@ -65,6 +66,12 @@ interface CachedChannelState {
   renderedNotesByTag: Record<string, PreRenderedReleaseNotes>;
   totalCount: number;
   hasMore: boolean;
+}
+
+interface DisplayedSnapshot {
+  channel: ChangelogFilter;
+  query: string;
+  state: CachedChannelState;
 }
 
 interface LoadErrorState {
@@ -152,17 +159,50 @@ export function ChangelogPageView({
   const [syncedServer, setSyncedServer] = useState({
     key: initialCacheKey,
     history: initialHistory,
+    channel: initialChannel,
+    query: normalizedInitialQuery,
   });
+  const [lastReadySnapshot, setLastReadySnapshot] = useState<DisplayedSnapshot | null>(() =>
+    initialChannelState.status === "ready"
+      ? {
+          channel: initialChannel,
+          query: normalizedInitialQuery,
+          state: initialChannelState,
+        }
+      : null,
+  );
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<LoadErrorState | null>(null);
   const [copiedRssHref, setCopiedRssHref] = useState<string | null>(null);
 
   if (syncedServer.key !== initialCacheKey || syncedServer.history !== initialHistory) {
-    setSyncedServer({ key: initialCacheKey, history: initialHistory });
+    const routeParamsChanged =
+      syncedServer.channel !== initialChannel || syncedServer.query !== normalizedInitialQuery;
+    setSyncedServer({
+      key: initialCacheKey,
+      history: initialHistory,
+      channel: initialChannel,
+      query: normalizedInitialQuery,
+    });
     setChannelCache({ [initialCacheKey]: initialChannelState });
-    setVisibleCount(CHANGELOG_PAGE_SIZE);
-    setIsLoadingMore(false);
     setLoadError(null);
+    if (routeParamsChanged) {
+      setFilter(initialChannel);
+      setSearchInput(normalizedInitialQuery);
+      setActiveQuery(normalizedInitialQuery);
+      setSwitchDirection(null);
+      setVisibleCount(CHANGELOG_PAGE_SIZE);
+      setIsLoadingMore(false);
+    }
+    if (initialChannelState.status === "ready" && routeParamsChanged) {
+      setLastReadySnapshot({
+        channel: initialChannel,
+        query: normalizedInitialQuery,
+        state: initialChannelState,
+      });
+    } else if (initialChannelState.status !== "ready") {
+      setLastReadySnapshot(null);
+    }
   }
 
   const pendingFocusIndexRef = useRef<number | null>(null);
@@ -170,6 +210,10 @@ export function ChangelogPageView({
   const loadMoreButtonRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const requestIdRef = useRef(0);
+  const prevServerRouteRef = useRef({
+    channel: initialChannel,
+    query: normalizedInitialQuery,
+  });
   const copyResetTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -179,6 +223,49 @@ export function ChangelogPageView({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (
+      prevServerRouteRef.current.channel !== initialChannel ||
+      prevServerRouteRef.current.query !== normalizedInitialQuery
+    ) {
+      prevServerRouteRef.current = {
+        channel: initialChannel,
+        query: normalizedInitialQuery,
+      };
+      requestIdRef.current += 1;
+    }
+  }, [initialChannel, normalizedInitialQuery]);
+
+  const activeCacheKey = makeCacheKey(serverLocale, filter, activeQuery);
+  const currentChannelState =
+    channelCache[activeCacheKey] ??
+    (activeCacheKey === initialCacheKey ? initialChannelState : null);
+  const effectiveStatus: ReleaseHistoryStatus =
+    currentChannelState?.status ?? initialHistory.status;
+  const isUnavailable = effectiveStatus === "unavailable";
+  const isLoadingChannel = !isUnavailable && !currentChannelState && loadError?.kind !== "channel";
+
+  if (
+    currentChannelState?.status === "ready" &&
+    (lastReadySnapshot?.state !== currentChannelState ||
+      lastReadySnapshot.channel !== filter ||
+      lastReadySnapshot.query !== activeQuery)
+  ) {
+    setLastReadySnapshot({
+      channel: filter,
+      query: activeQuery,
+      state: currentChannelState,
+    });
+  }
+
+  const isShowingStaleResults = isLoadingChannel && lastReadySnapshot !== null;
+  const displayedState =
+    currentChannelState ?? (isShowingStaleResults ? lastReadySnapshot.state : null);
+  const displayedChannel = currentChannelState ? filter : (lastReadySnapshot?.channel ?? filter);
+  const displayedQuery = currentChannelState
+    ? activeQuery
+    : (lastReadySnapshot?.query ?? activeQuery);
 
   const text = copy;
   const dateFormatter = useMemo(
@@ -191,13 +278,45 @@ export function ChangelogPageView({
   );
 
   const syncUrl = useCallback((nextChannel: ChangelogFilter, nextQuery: string) => {
-    if (typeof window !== "undefined") {
-      window.history.replaceState(null, "", buildChangelogUrl(nextChannel, nextQuery));
+    if (typeof window === "undefined") {
+      return;
     }
+    const nextUrl = buildChangelogUrl(nextChannel, nextQuery);
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl !== currentUrl) {
+      window.history.pushState(null, "", nextUrl);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    function handlePopState() {
+      const params = new URLSearchParams(window.location.search);
+      const nextChannel = parseChannelFilter(params.get("channel"));
+      const nextQuery = normalizeChangelogQuery(params.get("q"));
+      pendingFocusIndexRef.current = null;
+      requestIdRef.current += 1;
+      setSwitchDirection(null);
+      setFilter(nextChannel);
+      setSearchInput(nextQuery);
+      setActiveQuery(nextQuery);
+      setVisibleCount(CHANGELOG_PAGE_SIZE);
+      setIsLoadingMore(false);
+      setLoadError(null);
+    }
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
   }, []);
 
   const commitQuery = useCallback(
     (nextRaw: string, nextChannel: ChangelogFilter = filter) => {
+      if (isUnavailable) {
+        return;
+      }
       const normalized = normalizeChangelogQuery(nextRaw);
       pendingFocusIndexRef.current = null;
       requestIdRef.current += 1;
@@ -208,10 +327,13 @@ export function ChangelogPageView({
       setLoadError(null);
       syncUrl(nextChannel, normalized);
     },
-    [filter, syncUrl],
+    [filter, isUnavailable, syncUrl],
   );
 
   useEffect(() => {
+    if (isUnavailable) {
+      return;
+    }
     const normalized = normalizeChangelogQuery(searchInput);
     if (normalized === activeQuery) {
       return;
@@ -222,16 +344,10 @@ export function ChangelogPageView({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [activeQuery, commitQuery, filter, searchInput]);
-
-  const activeCacheKey = makeCacheKey(serverLocale, filter, activeQuery);
-  const currentChannelState =
-    channelCache[activeCacheKey] ??
-    (activeCacheKey === initialCacheKey ? initialChannelState : null);
-  const isLoadingChannel = !currentChannelState && loadError?.kind !== "channel";
+  }, [activeQuery, commitQuery, filter, isUnavailable, searchInput]);
 
   useEffect(() => {
-    if (currentChannelState || loadError?.kind === "channel") {
+    if (isUnavailable || currentChannelState || loadError?.kind === "channel") {
       return;
     }
     let cancelled = false;
@@ -278,7 +394,7 @@ export function ChangelogPageView({
     return () => {
       cancelled = true;
     };
-  }, [activeQuery, currentChannelState, filter, loadError?.kind, serverLocale]);
+  }, [activeQuery, currentChannelState, filter, isUnavailable, loadError?.kind, serverLocale]);
 
   const fetchNextBatch = useCallback(
     async (
@@ -347,13 +463,13 @@ export function ChangelogPageView({
   );
 
   const visibleReleases = useMemo(
-    () => (currentChannelState ? currentChannelState.entries.slice(0, visibleCount) : []),
-    [currentChannelState, visibleCount],
+    () => (displayedState ? displayedState.entries.slice(0, visibleCount) : []),
+    [displayedState, visibleCount],
   );
 
-  const currentRenderedNotesByTag = currentChannelState?.renderedNotesByTag ?? renderedNotesByTag;
-  const remainingCount = currentChannelState
-    ? Math.max(0, currentChannelState.totalCount - visibleReleases.length)
+  const currentRenderedNotesByTag = displayedState?.renderedNotesByTag ?? renderedNotesByTag;
+  const remainingCount = displayedState
+    ? Math.max(0, displayedState.totalCount - visibleReleases.length)
     : 0;
 
   useEffect(() => {
@@ -367,6 +483,7 @@ export function ChangelogPageView({
   }, [visibleCount, visibleReleases.length]);
 
   function selectFilter(next: ChangelogFilter) {
+    if (isUnavailable) return;
     const currentIndex = FILTERS.indexOf(filter);
     const nextIndex = FILTERS.indexOf(next);
     const normalizedQuery = normalizeChangelogQuery(searchInput);
@@ -385,10 +502,16 @@ export function ChangelogPageView({
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isUnavailable) {
+      return;
+    }
     commitQuery(searchInput, filter);
   }
 
   function clearSearch() {
+    if (isUnavailable) {
+      return;
+    }
     setSearchInput("");
     commitQuery("", filter);
     searchInputRef.current?.focus();
@@ -411,19 +534,25 @@ export function ChangelogPageView({
     );
   }
 
-  const effectiveStatus: ReleaseHistoryStatus =
-    currentChannelState?.status ?? initialHistory.status;
   const rssHref = buildRssUrl(filter, lang);
   const rssLabel =
     filter === "all" ? text.rssFeed : text.rssFeedChannel.replace("{channel}", text[filter]);
   const rssCopied = copiedRssHref === rssHref;
   const countLabel =
-    currentChannelState?.status === "ready"
-      ? (activeQuery ? text.matchCount : text.totalCount).replace(
+    displayedState?.status === "ready"
+      ? (displayedQuery ? text.matchCount : text.totalCount).replace(
           "{count}",
-          String(currentChannelState.totalCount),
+          String(displayedState.totalCount),
         )
       : null;
+  const panelState =
+    isLoadingChannel && !displayedState
+      ? "loading"
+      : !currentChannelState && loadError?.kind === "channel"
+        ? "error"
+        : isUnavailable
+          ? "unavailable"
+          : "ready";
 
   async function handleCopyRssUrl() {
     if (typeof window === "undefined" || !navigator.clipboard?.writeText) {
@@ -476,6 +605,7 @@ export function ChangelogPageView({
                   type="button"
                   data-changelog-channel={value}
                   aria-pressed={filter === value}
+                  disabled={isUnavailable}
                   onClick={() => selectFilter(value)}
                 >
                   {filter === value && (
@@ -553,6 +683,7 @@ export function ChangelogPageView({
                 placeholder={text.searchPlaceholder}
                 autoComplete="off"
                 spellCheck={false}
+                disabled={isUnavailable}
                 data-changelog-search-input
                 onChange={(event) => setSearchInput(event.target.value)}
               />
@@ -561,6 +692,7 @@ export function ChangelogPageView({
                   type="button"
                   className={styles.clearButton}
                   aria-label={text.clearSearch}
+                  disabled={isUnavailable}
                   data-changelog-search-clear
                   onClick={clearSearch}
                 >
@@ -568,24 +700,37 @@ export function ChangelogPageView({
                 </button>
               )}
             </form>
-            {countLabel && (
-              <p
-                className={styles.matchCount}
-                aria-live="polite"
-                aria-atomic="true"
-                data-changelog-match-count
-              >
-                {countLabel}
-              </p>
+            {(countLabel || isShowingStaleResults) && (
+              <div className={styles.searchStatus}>
+                {countLabel && (
+                  <p
+                    className={styles.matchCount}
+                    aria-live="polite"
+                    aria-atomic="true"
+                    data-changelog-match-count
+                  >
+                    {countLabel}
+                  </p>
+                )}
+                {isShowingStaleResults && (
+                  <p
+                    className={styles.inlineLoading}
+                    aria-live="polite"
+                    data-changelog-inline-loading
+                  >
+                    {text.loadingChannel}
+                  </p>
+                )}
+              </div>
             )}
           </div>
         </div>
 
         <ChannelTransition
-          transitionKey={`${effectiveStatus}-${filter}-${activeQuery}`}
+          transitionKey={`${panelState}-${displayedChannel}`}
           direction={switchDirection}
         >
-          {isLoadingChannel && !currentChannelState ? (
+          {isLoadingChannel && !displayedState ? (
             <section
               className={styles.state}
               data-changelog-status="loading"
@@ -597,7 +742,7 @@ export function ChangelogPageView({
           ) : !currentChannelState && loadError?.kind === "channel" ? (
             <section className={styles.state} data-changelog-status="error" role="alert">
               <h2>{text.unavailable}</h2>
-              <p>{text.loadError}</p>
+              <p>{text.channelLoadError}</p>
               <div className={styles.stateActions}>
                 <button type="button" onClick={() => setLoadError(null)}>
                   {text.retryLoad}
@@ -629,20 +774,23 @@ export function ChangelogPageView({
             </section>
           ) : visibleReleases.length === 0 ? (
             <section
-              className={styles.state}
-              data-changelog-status={activeQuery ? "search-empty" : "empty"}
+              className={
+                isShowingStaleResults ? `${styles.state} ${styles.stateLoading}` : styles.state
+              }
+              data-changelog-status={displayedQuery ? "search-empty" : "empty"}
+              aria-busy={isShowingStaleResults || undefined}
             >
-              <h2>{activeQuery ? text.searchEmpty : text.empty}</h2>
-              <p>{activeQuery ? text.searchEmptyText : text.emptyText}</p>
+              <h2>{displayedQuery ? text.searchEmpty : text.empty}</h2>
+              <p>{displayedQuery ? text.searchEmptyText : text.emptyText}</p>
               <div className={styles.stateActions}>
-                {activeQuery && (
+                {displayedQuery && (
                   <button type="button" onClick={clearSearch} data-changelog-reset-search>
                     {text.clearSearch}
                   </button>
                 )}
-                {filter !== "all" && (
+                {displayedChannel !== "all" && (
                   <button type="button" onClick={() => selectFilter("all")}>
-                    {text.all}
+                    {displayedQuery ? text.searchAllChannels : text.showAllChannels}
                   </button>
                 )}
                 <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
@@ -651,7 +799,15 @@ export function ChangelogPageView({
               </div>
             </section>
           ) : (
-            <div className={styles.timeline} data-changelog-status="ready">
+            <div
+              className={
+                isShowingStaleResults
+                  ? `${styles.timeline} ${styles.timelineLoading}`
+                  : styles.timeline
+              }
+              data-changelog-status="ready"
+              aria-busy={isShowingStaleResults || undefined}
+            >
               {visibleReleases.map((entry, index) => {
                 const preRenderedNotes = currentRenderedNotesByTag[entry.tag] ?? null;
                 const compatibility = selectReleaseCompatibility(entry, lang);

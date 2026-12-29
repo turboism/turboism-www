@@ -36,6 +36,7 @@ const en = {
   loadMore: "Load more releases",
   loadingMore: "Loading more releases...",
   loadingChannel: "Loading releases...",
+  channelLoadError: "Could not load matching releases right now. Please try again.",
   loadError: "Could not load additional releases right now.",
   retryLoad: "Retry",
   empty: "No releases in this channel",
@@ -44,6 +45,8 @@ const en = {
   searchEmpty: "No matching releases found",
   searchEmptyText:
     "No published releases matched your search query. Clear the search or switch back to all channels.",
+  searchAllChannels: "Search all channels",
+  showAllChannels: "Show all channels",
   unavailable: "Release history is temporarily unavailable",
   unavailableText:
     "Could not load published releases from GitHub right now. You can browse all releases directly on GitHub or visit the download page.",
@@ -87,6 +90,7 @@ export const changelogCopy: Record<Language, ChangelogCopy> = {
     loadMore: "릴리스 더 보기",
     loadingMore: "릴리스를 더 불러오는 중...",
     loadingChannel: "릴리스를 불러오는 중...",
+    channelLoadError: "선택한 조건의 릴리스를 불러오지 못했습니다. 다시 시도해 주세요.",
     loadError: "추가 릴리스를 불러오지 못했습니다.",
     retryLoad: "다시 시도",
     empty: "이 채널의 릴리스가 없습니다",
@@ -95,6 +99,8 @@ export const changelogCopy: Record<Language, ChangelogCopy> = {
     searchEmpty: "일치하는 릴리스가 없습니다",
     searchEmptyText:
       "입력한 검색어와 일치하는 게시된 릴리스가 없습니다. 검색어를 지우거나 전체 채널로 전환해 보세요.",
+    searchAllChannels: "전체 채널에서 검색",
+    showAllChannels: "전체 채널 보기",
     unavailable: "릴리스 기록을 일시적으로 불러올 수 없습니다",
     unavailableText:
       "지금은 GitHub에서 게시된 릴리스 목록을 불러올 수 없습니다. GitHub 릴리스 페이지나 다운로드 페이지를 이용해 주세요.",
@@ -133,12 +139,15 @@ export const changelogCopy: Record<Language, ChangelogCopy> = {
     loadMore: "加载更多版本",
     loadingMore: "正在加载更多版本...",
     loadingChannel: "正在加载版本记录...",
+    channelLoadError: "暂时无法加载当前筛选或搜索条件下的版本记录，请重试。",
     loadError: "暂时无法加载更多版本记录。",
     retryLoad: "重试",
     empty: "当前通道暂无已发布版本",
     emptyText: "当前筛选条件下没有匹配的历史版本，请切换其他通道或前往 GitHub 查看全部发行版。",
     searchEmpty: "未找到匹配的版本记录",
     searchEmptyText: "没有找到与当前关键词匹配的已发布版本，请清空搜索词或切换回全部通道。",
+    searchAllChannels: "在全部通道中搜索",
+    showAllChannels: "查看全部通道",
     unavailable: "暂时无法加载更新日志",
     unavailableText:
       "暂时无法从 GitHub 获取已发布版本列表，请直接访问 GitHub Releases 或前往下载页。",
@@ -178,6 +187,7 @@ export const changelogCopy: Record<Language, ChangelogCopy> = {
     loadMore: "さらに表示",
     loadingMore: "さらに読み込み中...",
     loadingChannel: "リリースを読み込み中...",
+    channelLoadError: "指定した条件のリリースを読み込めませんでした。もう一度お試しください。",
     loadError: "追加のリリースを読み込めませんでした。",
     retryLoad: "再試行",
     empty: "このチャンネルのリリースはありません",
@@ -186,6 +196,8 @@ export const changelogCopy: Record<Language, ChangelogCopy> = {
     searchEmpty: "一致するリリースが見つかりません",
     searchEmptyText:
       "入力したキーワードに一致する公開済みリリースはありません。検索をクリアするか、すべてのチャンネルに切り替えてください。",
+    searchAllChannels: "すべてのチャンネルで検索",
+    showAllChannels: "すべてのチャンネルを表示",
     unavailable: "リリース履歴を一時的に取得できません",
     unavailableText:
       "現在 GitHub から公開済みリリースを読み込めません。GitHub Releases またはダウンロードページをご利用ください。",
