@@ -136,7 +136,7 @@ export function DownloadPageView({
   const isArchiveExpanded = archiveExpandedChannel === channel;
   // Hidden statistics must not trigger requests; the hook returns null without a version.
   const counts=useDownloadCounts(showDownloadCounts?release?.version??null:null);
-  const compatibility = selectReleaseCompatibility(release, lang);
+  const compatibility = selectReleaseCompatibility(release, lang, channel);
   const mirrored=Boolean(release?.assets.every(a=>a.sources.some(s=>s.id==='official')));
   const selectedSource:SourceId=mirrored?'official':'github';
   // Probe the installer once and share the result across both cards.
@@ -501,7 +501,7 @@ export function DownloadPageView({
         )}
       </div>
     </section>
-    <section className={styles.guide}><h2>{text.install}</h2><p>{compatibility.summary ?? text.compatibility}</p><div className={styles.guideLinks}><a href={guide}>{text.guide} →</a><a href={compatibility.matrixUrl ?? defaultCompatibilityUrl(lang)}>{text.compatibilityDetails} →</a></div></section>
+    <section className={styles.guide}><h2>{text.install}</h2><p>{compatibility.summary ?? text.compatibility}</p><div className={styles.guideLinks}><a href={guide}>{text.guide} →</a><a href={compatibility.matrixUrl ?? defaultCompatibilityUrl(lang, channel)}>{text.compatibilityDetails} →</a></div></section>
   </main><SiteFooter lang={lang}/></div>;
 }
 

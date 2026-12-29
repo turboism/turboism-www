@@ -12,7 +12,7 @@ Canonical public routes:
 
 Independent services remain on subdomains:
 
-- Release delivery: <https://updates.turboism.dev>
+- Release delivery: <https://api.turboism.dev>
 
 ## Stack
 
