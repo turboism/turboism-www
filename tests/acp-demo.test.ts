@@ -618,3 +618,12 @@ test("attachTranscriptRailSync caches layout geometry, coalesces scroll with rAF
     }
   }
 });
+
+test("ACP prompt textarea keeps a visible high-contrast focus-visible outline", () => {
+  assert.doesNotMatch(homeCss, /\.vh-acp-prompt\s*\{[^}]*outline:\s*none/);
+  assert.match(homeCss, /\.vh-acp-prompt\s*\{[^}]*border-radius:\s*6px;/);
+  assert.match(
+    homeCss,
+    /\.vh-acp-prompt:focus-visible\s*\{\s*outline:\s*2px solid var\(--tb-violet\);\s*outline-offset:\s*2px;\s*\}/,
+  );
+});
