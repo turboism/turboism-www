@@ -92,6 +92,119 @@ export function clampChangelogLimit(value?: unknown): number {
   return Math.min(CHANGELOG_PAGE_SIZE, truncated);
 }
 
+interface IndexedChangelogEntry {
+  readonly metadataLower: string;
+  readonly notesLower: string;
+}
+
+const MAX_SNAPSHOT_SEARCH_INDEX_ENTRIES = 8;
+
+const referenceSearchIndexCache = new WeakMap<
+  readonly HistoricalRelease[],
+  Map<Language, readonly IndexedChangelogEntry[]>
+>();
+
+const snapshotSearchIndexCache = new Map<string, readonly IndexedChangelogEntry[]>();
+
+function buildIndexedChangelogEntry(
+  entry: HistoricalRelease,
+  locale: Language,
+): IndexedChangelogEntry {
+  const localizedCompatibility = selectReleaseCompatibility(entry, locale).summary ?? "";
+  const englishCompatibility =
+    locale === "en" ? "" : (selectReleaseCompatibility(entry, "en").summary ?? "");
+
+  const metadataParts: string[] = [];
+  if (entry.version) metadataParts.push(entry.version);
+  if (entry.tag) metadataParts.push(entry.tag);
+  if (entry.name) metadataParts.push(entry.name);
+  if (entry.buildNumber !== null) metadataParts.push(String(entry.buildNumber));
+  if (localizedCompatibility) metadataParts.push(localizedCompatibility);
+  if (englishCompatibility && englishCompatibility !== localizedCompatibility) {
+    metadataParts.push(englishCompatibility);
+  }
+  const metadataLower = metadataParts.join("\n").toLowerCase();
+
+  const localizedNotes = selectReleaseNotes(entry, locale).text;
+  const englishNotes = locale === "en" ? "" : selectReleaseNotes(entry, "en").text;
+  let notesLower = "";
+  if (localizedNotes && englishNotes && englishNotes !== localizedNotes) {
+    notesLower = `${localizedNotes}\n${englishNotes}`.toLowerCase();
+  } else if (localizedNotes) {
+    notesLower = localizedNotes.toLowerCase();
+  } else if (englishNotes) {
+    notesLower = englishNotes.toLowerCase();
+  }
+
+  return { metadataLower, notesLower };
+}
+
+function buildSnapshotSearchIndexKey(
+  fetchedAt: string,
+  locale: Language,
+  releases: readonly HistoricalRelease[],
+): string {
+  const first = releases[0];
+  const last = releases[releases.length - 1];
+  const firstSig = first
+    ? `${first.tag}\u0001${first.name}\u0001${first.buildNumber ?? ""}\u0001${first.publishedAt}`
+    : "";
+  const lastSig = last
+    ? `${last.tag}\u0001${last.name}\u0001${last.buildNumber ?? ""}\u0001${last.publishedAt}`
+    : "";
+  return `${fetchedAt}\0${locale}\0${releases.length}\0${firstSig}\0${lastSig}`;
+}
+
+function getChangelogSearchIndex(
+  history: ReleaseHistoryResult,
+  locale: Language,
+): readonly IndexedChangelogEntry[] {
+  const { releases } = history;
+  let byLocale = referenceSearchIndexCache.get(releases);
+  const referenceHit = byLocale?.get(locale);
+  if (referenceHit) {
+    return referenceHit;
+  }
+
+  const fetchedAt = typeof history.fetchedAt === "string" ? history.fetchedAt.trim() : "";
+  const snapshotKey = fetchedAt ? buildSnapshotSearchIndexKey(fetchedAt, locale, releases) : null;
+  if (snapshotKey !== null) {
+    const snapshotHit = snapshotSearchIndexCache.get(snapshotKey);
+    if (snapshotHit && snapshotHit.length === releases.length) {
+      // Refresh LRU recency
+      snapshotSearchIndexCache.delete(snapshotKey);
+      snapshotSearchIndexCache.set(snapshotKey, snapshotHit);
+      if (!byLocale) {
+        byLocale = new Map<Language, readonly IndexedChangelogEntry[]>();
+        referenceSearchIndexCache.set(releases, byLocale);
+      }
+      byLocale.set(locale, snapshotHit);
+      return snapshotHit;
+    }
+  }
+
+  const built = releases.map((entry) => buildIndexedChangelogEntry(entry, locale));
+  if (!byLocale) {
+    byLocale = new Map<Language, readonly IndexedChangelogEntry[]>();
+    referenceSearchIndexCache.set(releases, byLocale);
+  }
+  byLocale.set(locale, built);
+
+  if (snapshotKey !== null) {
+    if (snapshotSearchIndexCache.has(snapshotKey)) {
+      snapshotSearchIndexCache.delete(snapshotKey);
+    } else if (snapshotSearchIndexCache.size >= MAX_SNAPSHOT_SEARCH_INDEX_ENTRIES) {
+      const oldestKey = snapshotSearchIndexCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        snapshotSearchIndexCache.delete(oldestKey);
+      }
+    }
+    snapshotSearchIndexCache.set(snapshotKey, built);
+  }
+
+  return built;
+}
+
 function tokenizeChangelogQuery(query: string): string[] {
   const normalized = normalizeChangelogQuery(query);
   if (!normalized) {
@@ -100,36 +213,14 @@ function tokenizeChangelogQuery(query: string): string[] {
   return normalized.toLowerCase().split(/\s+/).filter(Boolean);
 }
 
-function matchesChangelogQuery(
-  entry: HistoricalRelease,
-  tokens: readonly string[],
-  locale: Language,
-): boolean {
-  if (tokens.length === 0) {
-    return true;
+function matchesChangelogQuery(indexed: IndexedChangelogEntry, tokens: readonly string[]): boolean {
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i];
+    if (!indexed.metadataLower.includes(token) && !indexed.notesLower.includes(token)) {
+      return false;
+    }
   }
-
-  const localizedNotes = selectReleaseNotes(entry, locale).text;
-  const englishNotes = locale === "en" ? "" : selectReleaseNotes(entry, "en").text;
-  const localizedCompatibility = selectReleaseCompatibility(entry, locale).summary ?? "";
-  const englishCompatibility =
-    locale === "en" ? "" : (selectReleaseCompatibility(entry, "en").summary ?? "");
-
-  const haystack = [
-    entry.version,
-    entry.tag,
-    entry.name,
-    entry.buildNumber !== null ? String(entry.buildNumber) : "",
-    localizedCompatibility,
-    englishCompatibility,
-    localizedNotes,
-    englishNotes,
-  ]
-    .filter(Boolean)
-    .join("\n")
-    .toLowerCase();
-
-  return tokens.every((token) => haystack.includes(token));
+  return true;
 }
 
 export function sliceChangelogHistory(
@@ -152,14 +243,25 @@ export function sliceChangelogHistory(
   const offset = clampChangelogOffset(options.offset);
   const limit = clampChangelogLimit(options.limit);
 
-  const channelFiltered =
-    channel === "all"
-      ? history.releases
-      : history.releases.filter((item) => item.channel === channel);
-  const filtered =
-    tokens.length === 0
-      ? channelFiltered
-      : channelFiltered.filter((item) => matchesChangelogQuery(item, tokens, locale));
+  let filtered: HistoricalRelease[];
+  if (tokens.length === 0 || history.releases.length === 0) {
+    filtered =
+      channel === "all"
+        ? history.releases
+        : history.releases.filter((item) => item.channel === channel);
+  } else {
+    const searchIndex = getChangelogSearchIndex(history, locale);
+    filtered = [];
+    for (let i = 0; i < history.releases.length; i += 1) {
+      const item = history.releases[i];
+      if (channel !== "all" && item.channel !== channel) {
+        continue;
+      }
+      if (matchesChangelogQuery(searchIndex[i], tokens)) {
+        filtered.push(item);
+      }
+    }
+  }
   const totalCount = filtered.length;
   const pageReleases = filtered.slice(offset, offset + limit);
   const hasMore = offset + pageReleases.length < totalCount;
