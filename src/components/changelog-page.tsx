@@ -173,6 +173,7 @@ export function ChangelogPageView({
   );
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<LoadErrorState | null>(null);
+  const [liveAnnouncementSeq, setLiveAnnouncementSeq] = useState(0);
   const [copiedRssHref, setCopiedRssHref] = useState<string | null>(null);
 
   if (syncedServer.key !== initialCacheKey || syncedServer.history !== initialHistory) {
@@ -186,6 +187,7 @@ export function ChangelogPageView({
     });
     setChannelCache({ [initialCacheKey]: initialChannelState });
     setLoadError(null);
+    setLiveAnnouncementSeq(0);
     if (routeParamsChanged) {
       setFilter(initialChannel);
       setSearchInput(normalizedInitialQuery);
@@ -320,6 +322,7 @@ export function ChangelogPageView({
       const normalized = normalizeChangelogQuery(nextRaw);
       pendingFocusIndexRef.current = null;
       requestIdRef.current += 1;
+      setLiveAnnouncementSeq((seq) => seq + 1);
       setSwitchDirection(null);
       setActiveQuery(normalized);
       setVisibleCount(CHANGELOG_PAGE_SIZE);
@@ -489,6 +492,7 @@ export function ChangelogPageView({
     const normalizedQuery = normalizeChangelogQuery(searchInput);
     pendingFocusIndexRef.current = null;
     requestIdRef.current += 1;
+    setLiveAnnouncementSeq((seq) => seq + 1);
     setSwitchDirection(
       nextIndex === currentIndex ? null : nextIndex > currentIndex ? "forward" : "backward",
     );
@@ -553,6 +557,25 @@ export function ChangelogPageView({
         : isUnavailable
           ? "unavailable"
           : "ready";
+  const liveSuffix = liveAnnouncementSeq % 2 === 1 ? "\u00A0" : "";
+  const hasLiveAnnouncement = liveAnnouncementSeq > 0;
+  const readyAnnouncement =
+    currentChannelState?.status === "ready" && countLabel
+      ? currentChannelState.totalCount === 0
+        ? `${activeQuery ? text.searchEmpty : text.empty} (${countLabel})`
+        : countLabel
+      : "";
+  const politeAnnouncement = !hasLiveAnnouncement
+    ? ""
+    : isLoadingChannel && !currentChannelState
+      ? `${text.loadingChannel}${liveSuffix}`
+      : readyAnnouncement
+        ? `${readyAnnouncement}${liveSuffix}`
+        : "";
+  const alertAnnouncement =
+    hasLiveAnnouncement && !currentChannelState && loadError?.kind === "channel"
+      ? `${text.loadError}${liveSuffix}`
+      : "";
 
   async function handleCopyRssUrl() {
     if (typeof window === "undefined" || !navigator.clipboard?.writeText) {
@@ -703,21 +726,12 @@ export function ChangelogPageView({
             {(countLabel || isShowingStaleResults) && (
               <div className={styles.searchStatus}>
                 {countLabel && (
-                  <p
-                    className={styles.matchCount}
-                    aria-live="polite"
-                    aria-atomic="true"
-                    data-changelog-match-count
-                  >
+                  <p className={styles.matchCount} data-changelog-match-count>
                     {countLabel}
                   </p>
                 )}
                 {isShowingStaleResults && (
-                  <p
-                    className={styles.inlineLoading}
-                    aria-live="polite"
-                    data-changelog-inline-loading
-                  >
+                  <p className={styles.inlineLoading} data-changelog-inline-loading>
                     {text.loadingChannel}
                   </p>
                 )}
@@ -726,25 +740,39 @@ export function ChangelogPageView({
           </div>
         </div>
 
+        <div
+          className="sr-only"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          data-changelog-live-status
+        >
+          {politeAnnouncement}
+        </div>
+        <div className="sr-only" role="alert" aria-atomic="true" data-changelog-live-alert>
+          {alertAnnouncement}
+        </div>
+
         <ChannelTransition
           transitionKey={`${panelState}-${displayedChannel}`}
           direction={switchDirection}
         >
           {isLoadingChannel && !displayedState ? (
-            <section
-              className={styles.state}
-              data-changelog-status="loading"
-              aria-live="polite"
-              aria-busy="true"
-            >
+            <section className={styles.state} data-changelog-status="loading" aria-busy="true">
               <p>{text.loadingChannel}</p>
             </section>
           ) : !currentChannelState && loadError?.kind === "channel" ? (
-            <section className={styles.state} data-changelog-status="error" role="alert">
+            <section className={styles.state} data-changelog-status="error">
               <h2>{text.unavailable}</h2>
               <p>{text.channelLoadError}</p>
               <div className={styles.stateActions}>
-                <button type="button" onClick={() => setLoadError(null)}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLiveAnnouncementSeq((seq) => seq + 1);
+                    setLoadError(null);
+                  }}
+                >
                   {text.retryLoad}
                 </button>
                 <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
