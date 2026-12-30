@@ -627,3 +627,41 @@ test("ACP prompt textarea keeps a visible high-contrast focus-visible outline", 
     /\.vh-acp-prompt:focus-visible\s*\{\s*outline:\s*2px solid var\(--tb-violet\);\s*outline-offset:\s*2px;\s*\}/,
   );
 });
+
+test("ACP toolbar and adjacent interactive controls meet the 24px WCAG 2.2 minimum target size", () => {
+  const pxAtLeast = (css: string, selectorPattern: RegExp, prop: string, minPx: number) => {
+    const block = selectorPattern.exec(css)?.[0];
+    assert.ok(block, `expected CSS rule matching ${selectorPattern}`);
+    const value = new RegExp(`(?:^|[;{\\s])${prop}:\\s*(\\d+(?:\\.\\d+)?)px\\b`).exec(block)?.[1];
+    assert.ok(value, `expected ${prop} in px inside ${block}`);
+    assert.ok(Number(value) >= minPx, `expected ${prop} >= ${minPx}px, got ${value}px in ${block}`);
+  };
+
+  // Composer toolbar buttons (.vh-acp-tool-btn) and icon-only attach button (.vh-acp-attach)
+  pxAtLeast(homeCss, /\.vh-acp-tool-btn\s*\{[^}]*\}/, "min-width", 24);
+  pxAtLeast(homeCss, /\.vh-acp-tool-btn\s*\{[^}]*\}/, "min-height", 24);
+  assert.match(homeCss, /\.vh-acp-tool-btn\s*\{[^}]*box-sizing:\s*border-box;/);
+  assert.match(homeCss, /\.vh-acp-attach\s*\{[^}]*justify-content:\s*center;/);
+  pxAtLeast(homeCss, /\.vh-acp-composer-tools\s*\{[^}]*\}/, "gap", 4);
+
+  // Adjacent compact controls inside AcpDemo / HomePanels
+  pxAtLeast(homeCss, /\.vh-acp-rotate\s*\{[^}]*\}/, "width", 24);
+  pxAtLeast(homeCss, /\.vh-acp-rotate\s*\{[^}]*\}/, "height", 24);
+  pxAtLeast(homeCss, /\.vh-acp-ghost\s*\{[^}]*\}/, "min-height", 24);
+  pxAtLeast(
+    homeCss,
+    /\.vh-acp-status-actions\s+button,\s*\.vh-acp-status-actions\s+a\s*\{[^}]*\}/,
+    "min-width",
+    24,
+  );
+  pxAtLeast(
+    homeCss,
+    /\.vh-acp-status-actions\s+button,\s*\.vh-acp-status-actions\s+a\s*\{[^}]*\}/,
+    "min-height",
+    24,
+  );
+  assert.match(
+    homeCss,
+    /\.vh-acp-status-actions\s+button,\s*\.vh-acp-status-actions\s+a\s*\{[^}]*display:\s*inline-flex;/,
+  );
+});
