@@ -66,8 +66,7 @@ test("notes follow the selected locale and missing translations are explicit", a
     true,
   );
 });
-test("two package counts match full identities and reconcile with version totals", async () => {
-  const { countForAsset } = await helpers();
+test("two package counts match full identities and reconcile with version totals", () => {
   const raw = statistics(),
     data = validateDownloadCounts(raw, "1.2.3");
   assert.equal(data.assets.length, 2);
@@ -75,8 +74,6 @@ test("two package counts match full identities and reconcile with version totals
     data.assets.reduce((n, a) => n + a.total, 0),
     3,
   );
-  assert.equal(countForAsset(data, raw.assets[0]).total, 1);
-  assert.equal(countForAsset(data, { ...raw.assets[0], sha256: "c".repeat(64) }), null);
   for (const change of [
     (r) => r.assets[0].total++,
     (r) => (r.assets[1] = r.assets[0]),
@@ -97,13 +94,11 @@ test("two package counts match full identities and reconcile with version totals
   assert.equal(p.assets[0].total, 1);
   assert.equal(p.assets[1].total, null);
 });
-test("old aggregate-only responses stay readable without invented file counts", async () => {
-  const { countForAsset } = await helpers();
+test("old aggregate-only responses stay readable without invented file counts", () => {
   const r = statistics();
   delete r.assets;
   const d = validateDownloadCounts(r, "1.2.3");
   assert.equal(d.total, 3);
-  assert.equal(countForAsset(d, {}), null);
 });
 test("compatibility summary formats single ranges, multiple ranges and null fallback across all four locales", async () => {
   const { DEFAULT_COMPATIBILITY_URL, formatCompatibilityLine, selectReleaseCompatibility } =

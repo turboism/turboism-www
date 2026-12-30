@@ -62,29 +62,6 @@ export function compactUpdateDocumentForLocale(document, language = "en") {
     },
   };
 }
-export function selectReleaseNotesForLoadedLocale(release, language, loadedLanguage) {
-  const direct = selectReleaseNotes(release, language);
-  if (direct.text) return direct;
-  if (loadedLanguage && loadedLanguage !== language) {
-    const loaded = selectReleaseNotes(release, loadedLanguage);
-    if (loaded.text) return loaded;
-  }
-  const locales = release.notesByLanguage;
-  if (locales && typeof locales === "object") {
-    for (const candidate of Object.keys(locales)) {
-      const candidateNotes = selectReleaseNotes(release, candidate);
-      if (candidateNotes.text) return candidateNotes;
-    }
-  }
-  return direct;
-}
-export function countForAsset(counts, asset) {
-  return (
-    counts?.assets?.find(
-      (row) => row.key === asset.key && row.name === asset.name && row.sha256 === asset.sha256,
-    ) ?? null
-  );
-}
 const SUPPORTED_COMPATIBILITY_LANGUAGES = ["en", "zh", "ja", "ko"];
 export const DEFAULT_COMPATIBILITY_URL = "https://turboism.dev/docs/use/compatibility";
 export function defaultCompatibilityUrl(language = "en", channel = "stable") {
