@@ -330,7 +330,7 @@
 .vh-code-number { color: #F3C486; }
 .vh-code-method { color: #E7D598; }
 .vh-code-builtin { color: #7FD6E8; }
-.vh-code-comment { color: #837BA0; font-style: italic; }
+.vh-code-comment { color: #9891B8; font-style: italic; }
 
 .vh-panel-link:hover { text-decoration: underline; }
 .vh-acp-frame[data-minimized='true'] .vh-acp-body { display: none; }
