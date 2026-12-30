@@ -55,10 +55,10 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "선택 브러시",
     },
     summary: {
-      en: "Paint over dense meshes to select vertices or objects smoothly instead of clicking or lassoing points one by one.",
-      zh: "在密集网格上直接涂抹选中顶点或对象，告别逐个点选与反复套索。",
-      ja: "高密度メッシュ上をなぞるだけで頂点やオブジェクトを直感的に選択でき、一点ずつの選択手間を減らします。",
-      ko: "조밀한 메쉬 위를 브러시로 칠하듯 드래그해 정점과 오브젝트를 빠르게 선택할 수 있습니다.",
+      en: "Paint over dense meshes to select vertices or objects smoothly instead of clicking or lassoing points one by one",
+      zh: "在密集网格上直接涂抹选中顶点或对象，告别逐个点选与反复套索",
+      ja: "高密度メッシュ上をなぞるだけで頂点やオブジェクトを直感的に選択でき、一点ずつの選択手間を減らします",
+      ko: "조밀한 메쉬 위를 브러시로 칠하듯 드래그해 정점과 오브젝트를 빠르게 선택할 수 있습니다",
     },
     highlights: {
       en: ["Brush vertex selection", "Mesh & modeling views"],
@@ -78,10 +78,10 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "워프 디포머 실시간 미러 조작",
     },
     summary: {
-      en: "Hold Alt while dragging Warp Deformer control points to mirror edits in real time and keep symmetrical shapes aligned.",
-      zh: "按住 Alt 拖动弯曲变形器控制点即可实时镜像对称变形，轻松保持左右平衡。",
-      ja: "Alt キーを押しながらワープデフォーマの制御点をドラッグするだけで、左右対称の変形をリアルタイムに反映します。",
-      ko: "Alt 키를 누른 채 워프 디포머 제어점을 드래그하면 좌우 대칭 변형이 실시간으로 반영됩니다.",
+      en: "Hold Alt while dragging Warp Deformer control points to mirror edits in real time and keep symmetrical shapes aligned",
+      zh: "按住 Alt 拖动弯曲变形器控制点即可实时镜像对称变形，轻松保持左右平衡",
+      ja: "Alt キーを押しながらワープデフォーマの制御点をドラッグするだけで、左右対称の変形をリアルタイムに反映します",
+      ko: "Alt 키를 누른 채 워프 디포머 제어점을 드래그하면 좌우 대칭 변형이 실시간으로 반영됩니다",
     },
     highlights: {
       en: ["Alt-drag live symmetry", "Balanced deformer edits"],
@@ -101,10 +101,10 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "워프 디포머 바운딩 박스 원클릭 미러",
     },
     summary: {
-      en: "Align and mirror Warp Deformer shapes across the bounding box in one click to finish symmetric poses faster.",
-      zh: "在包围盒编辑状态下点击一次即可镜像对齐弯曲变形器，大幅缩短对称形态制作时间。",
-      ja: "バウンディングボックス操作中にワンクリックでワープデフォーマを反転・整列し、対称ポーズ作成を高速化します。",
-      ko: "바운딩 박스 조작 중 클릭 한 번으로 워프 디포머를 반전·정렬해 대칭 포즈 작업을 단축합니다.",
+      en: "Align and mirror Warp Deformer shapes across the bounding box in one click to finish symmetric poses faster",
+      zh: "在包围盒编辑状态下点击一次即可镜像对齐弯曲变形器，大幅缩短对称形态制作时间",
+      ja: "バウンディングボックス操作中にワンクリックでワープデフォーマを反転・整列し、対称ポーズ作成を高速化します",
+      ko: "바운딩 박스 조작 중 클릭 한 번으로 워프 디포머를 반전·정렬해 대칭 포즈 작업을 단축합니다",
     },
     highlights: {
       en: ["One-click bbox mirror", "Fast symmetric posing"],
@@ -124,10 +124,10 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "아트메쉬 미러 축 조작",
     },
     summary: {
-      en: "Move and rotate an independent mirror axis for ArtMesh editing so even tilted or off-center parts stay symmetrical.",
-      zh: "为图形网格提供可自由移动和旋转的独立镜像轴，倾斜或偏心部件也能精确对称编辑。",
-      ja: "移動・回転できる独立したミラー軸でアートメッシュを編集でき、傾いたパーツでも正確に対称作業できます。",
-      ko: "자유롭게 이동·회전할 수 있는 독립 미러 축으로 기울어진 아트메쉬도 정밀하게 대칭 편집합니다.",
+      en: "Move and rotate an independent mirror axis for ArtMesh editing so even tilted or off-center parts stay symmetrical",
+      zh: "为图形网格提供可自由移动和旋转的独立镜像轴，倾斜或偏心部件也能精确对称编辑",
+      ja: "移動・回転できる独立したミラー軸でアートメッシュを編集でき、傾いたパーツでも正確に対称作業できます",
+      ko: "자유롭게 이동·회전할 수 있는 독립 미러 축으로 기울어진 아트메쉬도 정밀하게 대칭 편집합니다",
     },
     highlights: {
       en: ["Movable & rotatable axis", "Off-center ArtMesh support"],
@@ -147,10 +147,10 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "워프 디포머 행·열 변형",
     },
     summary: {
-      en: "Drag entire rows or columns of Warp Deformer control points from edge handles or grid picks for cleaner curves.",
-      zh: "通过外侧边缘手柄或直接点选网格整行整列移动弯曲变形器控制点，调曲线更利落。",
-      ja: "外周ハンドルやグリッド指定でワープデフォーマの行・列全体を一括移動し、滑らかな曲線を作れます。",
-      ko: "외곽 핸들이나 그리드 선택으로 워프 디포머의 행·열 전체를 한 번에 움직여 깔끔한 곡선을 만듭니다.",
+      en: "Drag entire rows or columns of Warp Deformer control points from edge handles or grid picks for cleaner curves",
+      zh: "通过外侧边缘手柄或直接点选网格整行整列移动弯曲变形器控制点，调曲线更利落",
+      ja: "外周ハンドルやグリッド指定でワープデフォーマの行・列全体を一括移動し、滑らかな曲線を作れます",
+      ko: "외곽 핸들이나 그리드 선택으로 워프 디포머의 행·열 전체를 한 번에 움직여 깔끔한 곡선을 만듭니다",
     },
     highlights: {
       en: ["Whole row & column drag", "Outward edge handles"],
@@ -170,10 +170,10 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "파라미터 일괄 이동",
     },
     summary: {
-      en: "Move parameter bindings on an ArtMesh or Deformer to target parameters in bulk, with optional value inversion.",
-      zh: "将图形网格或变形器的参数绑定批量迁移至目标参数，并支持按需反转数值方向。",
-      ja: "アートメッシュやデフォーマのパラメータ割り当てを別パラメータへ一括移行でき、値の反転にも対応します。",
-      ko: "아트메쉬나 디포머의 파라미터 바인딩을 다른 파라미터로 일괄 이동하며 값 반전도 지원합니다.",
+      en: "Move parameter bindings on an ArtMesh or Deformer to target parameters in bulk, with optional value inversion",
+      zh: "将图形网格或变形器的参数绑定批量迁移至目标参数，并支持按需反转数值方向",
+      ja: "アートメッシュやデフォーマのパラメータ割り当てを別パラメータへ一括移行でき、値の反転にも対応します",
+      ko: "아트메쉬나 디포머의 파라미터 바인딩을 다른 파라미터로 일괄 이동하며 값 반전도 지원합니다",
     },
     highlights: {
       en: ["Bulk binding migration", "Optional value inversion"],
@@ -193,10 +193,10 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "파라미터 잠금 및 동기화",
     },
     summary: {
-      en: "Lock and synchronize checked parameters in real time with normalized range mapping so paired controls stay in step.",
-      zh: "实时锁定并联动已勾选的参数，自动按归一化区间映射数值，让成对控制器同步变化。",
-      ja: "選択したパラメータを正規化レンジでリアルタイム同期・ロックし、連動する動きを崩さず調整できます。",
-      ko: "선택한 파라미터를 정규화된 범위로 실시간 잠금·동기화해 연동 컨트롤을 일관되게 조정합니다.",
+      en: "Lock and synchronize checked parameters in real time with normalized range mapping so paired controls stay in step",
+      zh: "实时锁定并联动已勾选的参数，自动按归一化区间映射数值，让成对控制器同步变化",
+      ja: "選択したパラメータを正規化レンジでリアルタイム同期・ロックし、連動する動きを崩さず調整できます",
+      ko: "선택한 파라미터를 정규화된 범위로 실시간 잠금·동기화해 연동 컨트롤을 일관되게 조정합니다",
     },
     highlights: {
       en: ["Real-time parameter sync", "Normalized range mapping"],
@@ -216,10 +216,10 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "외부 PSD 편집",
     },
     summary: {
-      en: "Send model layers to Photoshop or another external editor for touch-ups and reload the updated PSD back into Cubism.",
-      zh: "直接联动 Photoshop 等外部绘画软件导出、修图并自动重载 PSD，减少手动替换图层。",
-      ja: "Photoshop などの外部ペイントソフトへ PSD を書き出して修正し、そのまま Cubism へ再読み込みできます。",
-      ko: "Photoshop 등 외부 편집기로 PSD를 내보내 수정한 뒤 Cubism으로 바로 다시 불러올 수 있습니다.",
+      en: "Send model layers to Photoshop or another external editor for touch-ups and reload the updated PSD back into Cubism",
+      zh: "直接联动 Photoshop 等外部绘画软件导出、修图并自动重载 PSD，减少手动替换图层",
+      ja: "Photoshop などの外部ペイントソフトへ PSD を書き出して修正し、そのまま Cubism へ再読み込みできます",
+      ko: "Photoshop 등 외부 편집기로 PSD를 내보내 수정한 뒤 Cubism으로 바로 다시 불러올 수 있습니다",
     },
     highlights: {
       en: ["External editor round-trip", "Direct PSD reload"],
@@ -239,10 +239,10 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "프레임 애니메이션 가져오기",
     },
     summary: {
-      en: "Import sprite sheets or image sequences directly into Cubism and auto-bind frame visibility keyframes to a parameter.",
-      zh: "从精灵图或序列帧图片一键导入帧动画，自动生成参数并绑定逐帧可见性关键帧。",
-      ja: "スプライトシートや連番画像を取り込み、フレーム表示キーをパラメータへ自動バインドします。",
-      ko: "스프라이트 시트나 연속 이미지를 불러와 프레임 표시 키프레임을 파라미터에 자동 바인딩합니다.",
+      en: "Import sprite sheets or image sequences directly into Cubism and auto-bind frame visibility keyframes to a parameter",
+      zh: "从精灵图或序列帧图片一键导入帧动画，自动生成参数并绑定逐帧可见性关键帧",
+      ja: "スプライトシートや連番画像を取り込み、フレーム表示キーをパラメータへ自動バインドします",
+      ko: "스프라이트 시트나 연속 이미지를 불러와 프레임 표시 키프레임을 파라미터에 자동 바인딩합니다",
     },
     highlights: {
       en: ["Sprite sheets & image lists", "Auto visibility keyframes"],
@@ -262,10 +262,10 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "3D 모델 가져오기",
     },
     summary: {
-      en: "Bring 3D meshes, textures, and geometry from GLB, glTF, OBJ, or ZIP packages directly into your Cubism scene.",
-      zh: "直接将 GLB、glTF、OBJ 或 ZIP 中的 3D 网格与贴图导入 Cubism，扩展混合创作流程。",
-      ja: "GLB・glTF・OBJ・ZIP 形式の 3D メッシュとテクスチャを Cubism のシーンへ直接取り込めます。",
-      ko: "GLB, glTF, OBJ, ZIP 패키지의 3D 메쉬와 텍스처를 Cubism 씬으로 직접 가져옵니다.",
+      en: "Bring 3D meshes, textures, and geometry from GLB, glTF, OBJ, or ZIP packages directly into your Cubism scene",
+      zh: "直接将 GLB、glTF、OBJ 或 ZIP 中的 3D 网格与贴图导入 Cubism，扩展混合创作流程",
+      ja: "GLB・glTF・OBJ・ZIP 形式の 3D メッシュとテクスチャを Cubism のシーンへ直接取り込めます",
+      ko: "GLB, glTF, OBJ, ZIP 패키지의 3D 메쉬와 텍스처를 Cubism 씬으로 직접 가져옵니다",
     },
     highlights: {
       en: ["GLB / glTF / OBJ / ZIP", "Meshes & textures ready"],
@@ -285,10 +285,10 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "텍스처 아틀라스 모델 이미지 잠금",
     },
     summary: {
-      en: "Lock placed model images inside the texture atlas editor to prevent accidental moves while organizing remaining parts.",
-      zh: "在纹理集编辑器中锁定已排布的模型图像，整理其余部件时避免误触移位。",
-      ja: "テクスチャアトラス上で配置済みのモデル画像をロックし、他パーツ整理中の誤操作を防ぎます。",
-      ko: "텍스처 아틀라스에서 배치된 모델 이미지를 잠가 다른 파츠를 정리할 때 실수로 움직이는 일을 방지합니다.",
+      en: "Lock placed model images inside the texture atlas editor to prevent accidental moves while organizing remaining parts",
+      zh: "在纹理集编辑器中锁定已排布的模型图像，整理其余部件时避免误触移位",
+      ja: "テクスチャアトラス上で配置済みのモデル画像をロックし、他パーツ整理中の誤操作を防ぎます",
+      ko: "텍스처 아틀라스에서 배치된 모델 이미지를 잠가 다른 파츠를 정리할 때 실수로 움직이는 일을 방지합니다",
     },
     highlights: {
       en: ["Protect finalized layouts", "Safer atlas packing"],
@@ -308,10 +308,10 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "단축키와 명령 팔레트",
     },
     summary: {
-      en: "Press Ctrl+K to search and trigger Cubism or Turboism commands immediately, paired with unified keybinding management.",
-      zh: "按下 Ctrl+K 唤出全局命令面板即时搜索执行命令，并统一管理 Cubism 与插件快捷键。",
-      ja: "Ctrl+K でグローバルコマンドパレットを開き、Cubism と Turboism の操作を即座に検索・実行できます。",
-      ko: "Ctrl+K 명령 팔레트로 Cubism과 Turboism 기능을 즉시 검색·실행하고 단축키를 통합 관리합니다.",
+      en: "Press Ctrl+K to search and trigger Cubism or Turboism commands immediately, paired with unified keybinding management",
+      zh: "按下 Ctrl+K 唤出全局命令面板即时搜索执行命令，并统一管理 Cubism 与插件快捷键",
+      ja: "Ctrl+K でグローバルコマンドパレットを開き、Cubism と Turboism の操作を即座に検索・実行できます",
+      ko: "Ctrl+K 명령 팔레트로 Cubism과 Turboism 기능을 즉시 검색·실행하고 단축키를 통합 관리합니다",
     },
     highlights: {
       en: ["Global Ctrl+K palette", "Custom keybindings"],
@@ -331,10 +331,10 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "사용자 UI 테마",
     },
     summary: {
-      en: "Switch built-in or community UI themes through the theme manager to tailor Cubism Editor for long rigging sessions.",
-      zh: "通过主题管理器自由切换内置或自定义 UI 主题，让长时间绑骨工作界面更舒适。",
-      ja: "テーママネージャーから内蔵テーマやカスタム UI テーマを切り替え、長時間作業しやすい画面に整えられます。",
-      ko: "테마 관리자에서 내장 또는 사용자 UI 테마를 전환해 장시간 리깅 작업에 맞는 화면을 구성합니다.",
+      en: "Switch built-in or community UI themes through the theme manager to tailor Cubism Editor for long rigging sessions",
+      zh: "通过主题管理器自由切换内置或自定义 UI 主题，让长时间绑骨工作界面更舒适",
+      ja: "テーママネージャーから内蔵テーマやカスタム UI テーマを切り替え、長時間作業しやすい画面に整えられます",
+      ko: "테마 관리자에서 내장 또는 사용자 UI 테마를 전환해 장시간 리깅 작업에 맞는 화면을 구성합니다",
     },
     highlights: {
       en: ["Built-in & custom themes", "Dedicated theme manager"],
@@ -354,10 +354,10 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "네이티브 Tab 강화",
     },
     summary: {
-      en: "Add keyword filtering and smoother tab ergonomics to native Parameter, Deformer, Scene, and Log palettes.",
-      zh: "为参数、变形器、场景与日志等原生面板增强关键词过滤与标签页交互，查找节点更快。",
-      ja: "パラメータ・デフォーマ・シーン・ログの各ネイティブタブにキーワード検索などを追加し、目的の項目へ素早く到達できます。",
-      ko: "파라미터·디포머·씬·로그 네이티브 탭에 키워드 필터와 편의 기능을 더해 항목을 빠르게 찾습니다.",
+      en: "Add keyword filtering and smoother tab ergonomics to native Parameter, Deformer, Scene, and Log palettes",
+      zh: "为参数、变形器、场景与日志等原生面板增强关键词过滤与标签页交互，查找节点更快",
+      ja: "パラメータ・デフォーマ・シーン・ログの各ネイティブタブにキーワード検索などを追加し、目的の項目へ素早く到達できます",
+      ko: "파라미터·디포머·씬·로그 네이티브 탭에 키워드 필터와 편의 기능을 더해 항목을 빠르게 찾습니다",
     },
     highlights: {
       en: ["Instant palette filtering", "Native panel integration"],
@@ -377,10 +377,10 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "최근 파일 미리보기 썸네일",
     },
     summary: {
-      en: "Hover over recent projects to see visual preview thumbnails so you can open the exact model file without guessing names.",
-      zh: "悬停最近打开的项目列表即可查看可视化缩略图，不必仅靠文件名辨认版本。",
-      ja: "最近使ったファイルにカーソルを合わせるだけでサムネイルが表示され、目的のモデルを迷わず開けます。",
-      ko: "최근 파일 목록에 마우스를 올리면 미리보기 썸네일이 표시되어 원하는 모델을 바로 열 수 있습니다.",
+      en: "Hover over recent projects to see visual preview thumbnails so you can open the exact model file without guessing names",
+      zh: "悬停最近打开的项目列表即可查看可视化缩略图，不必仅靠文件名辨认版本",
+      ja: "最近使ったファイルにカーソルを合わせるだけでサムネイルが表示され、目的のモデルを迷わず開けます",
+      ko: "최근 파일 목록에 마우스를 올리면 미리보기 썸네일이 표시되어 원하는 모델을 바로 열 수 있습니다",
     },
     highlights: {
       en: ["Hover project previews", "Visual file recognition"],
@@ -400,10 +400,10 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "성능 최적화",
     },
     summary: {
-      en: "Reduce editor overhead on complex models and monitor live CPU, FPS, and JVM memory metrics inside Cubism.",
-      zh: "降低复杂工程下的编辑器开销与卡顿，并支持在 Cubism 内实时查看 CPU、FPS 与内存状态。",
-      ja: "複雑なモデル編集時の負荷と引っかかりを抑え、CPU・FPS・JVM メモリをリアルタイムに監視できます。",
-      ko: "복잡한 모델 작업 시 에디터 지연을 줄이고 CPU·FPS·JVM 메모리 상태를 실시간으로 확인합니다.",
+      en: "Reduce editor overhead on complex models and monitor live CPU, FPS, and JVM memory metrics inside Cubism",
+      zh: "降低复杂工程下的编辑器开销与卡顿，并支持在 Cubism 内实时查看 CPU、FPS 与内存状态",
+      ja: "複雑なモデル編集時の負荷と引っかかりを抑え、CPU・FPS・JVM メモリをリアルタイムに監視できます",
+      ko: "복잡한 모델 작업 시 에디터 지연을 줄이고 CPU·FPS·JVM 메모리 상태를 실시간으로 확인합니다",
     },
     highlights: {
       en: ["Smoother complex scenes", "Live CPU / FPS / memory"],
