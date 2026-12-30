@@ -716,3 +716,55 @@ test("brand.css input border tokens and form input borders meet WCAG 2.2 AA non-
     }
   }
 });
+
+test("PerfPanel baseline bars and legend swatches meet WCAG 2.2 AA non-text contrast (>= 3:1)", () => {
+  const tokens = parseRootTokens(brandCss);
+  const violetHomeRules = parseCssRules(violetHomeCss);
+
+  const paperBg = getPropertyForSelector(violetHomeRules, ".vh-panel-paper", "background");
+  const beforeBarBg = getPropertyForSelector(violetHomeRules, ".vh-perf-bar-before", "background");
+  const beforeSwatchBg = getPropertyForSelector(violetHomeRules, ".vh-perf-swatch", "background");
+  const afterSwatchBg = getPropertyForSelector(
+    violetHomeRules,
+    ".vh-perf-swatch-after",
+    "background",
+  );
+
+  assert.equal(
+    beforeBarBg,
+    "var(--color-slate-400)",
+    "violet-home.css .vh-perf-bar-before should use var(--color-slate-400)",
+  );
+  assert.equal(
+    beforeSwatchBg,
+    "var(--color-slate-400)",
+    "violet-home.css .vh-perf-swatch should use var(--color-slate-400)",
+  );
+  assert.equal(
+    parseColor(beforeBarBg, tokens).a,
+    1,
+    ".vh-perf-bar-before color token must be opaque to avoid compositing contrast drops",
+  );
+
+  for (const rule of violetHomeRules) {
+    if (rule.selectors.includes(".vh-perf-bar-before")) {
+      assert.equal(
+        rule.declarations.has("box-shadow"),
+        false,
+        "violet-home.css .vh-perf-bar-before must not add an inset white top shadow that weakens top-edge contrast",
+      );
+    }
+  }
+
+  for (const [selector, fill] of [
+    [".vh-perf-bar-before", beforeBarBg],
+    [".vh-perf-swatch", beforeSwatchBg],
+    [".vh-perf-swatch-after", afterSwatchBg],
+  ] as const) {
+    const ratio = contrastRatio(fill, paperBg, tokens);
+    assert.ok(
+      ratio >= WCAG_AA_NON_TEXT_RATIO,
+      `violet-home.css ${selector} (${fill}) on .vh-panel-paper (${paperBg}) is ${ratio.toFixed(2)}:1 (< ${WCAG_AA_NON_TEXT_RATIO}:1)`,
+    );
+  }
+});

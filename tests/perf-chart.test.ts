@@ -75,7 +75,10 @@ test("the panel pairs a grey original bar with a violet optimised bar", () => {
   assert.match(panelsSource, /<i className="vh-perf-bar-value">\{row\.after\}<\/i>/);
   assert.match(panelsSource, /vh-perf-legend/);
   assert.match(panelsSource, /<table className="vh-sr-only">/);
-  assert.match(homeCss, /\.vh-perf-bar-before \{[^}]*height: 100%;[^}]*background: #D9D3EA/);
+  assert.match(
+    homeCss,
+    /\.vh-perf-bar-before \{[^}]*height: 100%;[^}]*background: var\(--color-slate-400\)/,
+  );
   assert.match(homeCss, /\.vh-perf-bar-after \{[^}]*linear-gradient/);
   assert.match(homeCss, /\.vh-perf-bar \{[^}]*animation: vh-perf-grow/);
   assert.match(
