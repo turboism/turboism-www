@@ -17,13 +17,32 @@ import {
   resetStubStripTexturesCache,
   type StubStripTextures,
 } from "../src/components/sponsor-ticket-stub-renderer";
+import { createTicketStubCanvasController } from "../src/components/sponsor-ticket-stub-controller";
+import {
+  ContributorsUnavailableError,
+  createSharedContributorsLoader,
+  fetchReadyContributors,
+  loadContributorsFromUpstream,
+  SHARED_CONTRIBUTORS_CACHE_KEY,
+  SHARED_CONTRIBUTORS_FAILURE_TTL_MS,
+  SHARED_CONTRIBUTORS_REVALIDATE_SECONDS,
+  UPSTREAM_CONTRIBUTORS_URL,
+} from "../src/lib/cached-contributors";
 
+const sponsorRouteSource = readFileSync(
+  new URL("../src/app/sponsor/page.tsx", import.meta.url),
+  "utf8",
+);
 const sponsorPageSource = readFileSync(
   new URL("../src/components/sponsor-page.tsx", import.meta.url),
   "utf8",
 );
 const sponsorStubSource = readFileSync(
   new URL("../src/components/sponsor-ticket-stub.tsx", import.meta.url),
+  "utf8",
+);
+const sponsorCssSource = readFileSync(
+  new URL("../src/components/sponsor-page.module.css", import.meta.url),
   "utf8",
 );
 
@@ -286,11 +305,21 @@ test("applyTiltVariables reads layout once before writing CSS variables and retu
       assert.equal(sample1.ratioX, 0.75);
       assert.equal(sample1.ratioY, 0.25);
       assert.equal(sample1.rect, rect);
-      assert.deepEqual(ops, ["read", "write:--rx", "write:--ry", "write:--mx", "write:--my"]);
+      assert.deepEqual(ops, [
+        "read",
+        "write:--rx",
+        "write:--ry",
+        "write:--mx",
+        "write:--my",
+        "write:--tx",
+        "write:--ty",
+      ]);
       assert.equal(props.get("--rx"), "4.00deg");
       assert.equal(props.get("--ry"), "4.00deg");
       assert.equal(props.get("--mx"), "75.0%");
       assert.equal(props.get("--my"), "25.0%");
+      assert.equal(props.get("--tx"), "25.0%");
+      assert.equal(props.get("--ty"), "-25.0%");
 
       // Second pointermove reuses cached matchMedia and cached DOMRect without re-reading layout
       ops.length = 0;
@@ -303,7 +332,16 @@ test("applyTiltVariables reads layout once before writing CSS variables and retu
       assert.equal(sample2.ratioY, 0.5);
       assert.equal(sample2.rect, rect);
       assert.equal(matchMediaCalls, 1);
-      assert.deepEqual(ops, ["write:--rx", "write:--ry", "write:--mx", "write:--my"]);
+      assert.deepEqual(ops, [
+        "write:--rx",
+        "write:--ry",
+        "write:--mx",
+        "write:--my",
+        "write:--tx",
+        "write:--ty",
+      ]);
+      assert.equal(props.get("--tx"), "-25.0%");
+      assert.equal(props.get("--ty"), "0.0%");
 
       // Reduced motion short-circuits before reading layout or writing styles
       ops.length = 0;
@@ -429,11 +467,13 @@ test("applyTiltVariables caches DOMRect via primeTiltRect, invalidates on resize
     assert.equal(writes.length, 0, "style writes must defer until rAF flushes");
 
     flushRaf();
-    assert.equal(writes.length, 4, "flushed rAF must write only the latest 4 CSS variables");
+    assert.equal(writes.length, 6, "flushed rAF must write only the latest 6 CSS variables");
     assert.equal(props.get("--rx"), "8.00deg");
     assert.equal(props.get("--ry"), "8.00deg");
     assert.equal(props.get("--mx"), "100.0%");
     assert.equal(props.get("--my"), "0.0%");
+    assert.equal(props.get("--tx"), "50.0%");
+    assert.equal(props.get("--ty"), "-50.0%");
 
     // 3. scroll invalidates cached DOMRect so next pointermove re-measures once
     currentRect = { left: 100, top: 20, width: 200, height: 100 } as DOMRect;
@@ -468,11 +508,13 @@ test("applyTiltVariables caches DOMRect via primeTiltRect, invalidates on resize
     resetTiltVariables(element);
     assert.equal(rafQueue.size, 0, "resetTiltVariables must cancel queued rAF");
     assert.equal(canceledRafIds.length, 1);
-    assert.equal(writes.length, 4);
+    assert.equal(writes.length, 6);
     assert.equal(props.get("--rx"), "0deg");
     assert.equal(props.get("--ry"), "0deg");
     assert.equal(props.get("--mx"), "50%");
     assert.equal(props.get("--my"), "50%");
+    assert.equal(props.get("--tx"), "0%");
+    assert.equal(props.get("--ty"), "0%");
 
     // Flushing after reset must not overwrite neutral values
     writes.length = 0;
@@ -639,4 +681,282 @@ test("sponsor-page and sponsor-ticket-stub preserve layout reuse and context cac
   // sponsor-ticket-stub.tsx must reuse shared prefersReducedMotion and cache 2D context
   assert.match(sponsorStubSource, /import \{ prefersReducedMotion \} from "@\/lib\/tilt-3d";/);
   assert.match(sponsorStubSource, /ctxRef\.current/);
+});
+
+test("server-side cached contributors loader sanitizes payloads, degrades safely on errors/timeouts, and cools down failures", async () => {
+  assert.equal(UPSTREAM_CONTRIBUTORS_URL, "https://thanks.turboism.dev/thanks/contributors.json");
+  assert.deepEqual(SHARED_CONTRIBUTORS_CACHE_KEY, ["turboism-contributors-v1"]);
+  assert.ok(
+    SHARED_CONTRIBUTORS_REVALIDATE_SECONDS >= 60 && SHARED_CONTRIBUTORS_REVALIDATE_SECONDS <= 600,
+  );
+  assert.ok(
+    SHARED_CONTRIBUTORS_FAILURE_TTL_MS > 0 &&
+      SHARED_CONTRIBUTORS_FAILURE_TTL_MS < SHARED_CONTRIBUTORS_REVALIDATE_SECONDS * 1000,
+  );
+
+  // Ready response sanitizes and deduplicates contributors
+  const ready = await loadContributorsFromUpstream({
+    fetchImpl: async () =>
+      new Response(
+        JSON.stringify([
+          { name: "Alice", profileUrl: "https://example.com/alice" },
+          { name: "Alice", profileUrl: "https://example.com/dup" },
+          { name: "Bob", profileUrl: "javascript:alert(1)" },
+        ]),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+  });
+  assert.equal(ready.status, "ready");
+  assert.deepEqual(ready.contributors, [
+    { name: "Alice", profileUrl: "https://example.com/alice" },
+    { name: "Bob" },
+  ]);
+
+  // Non-200 status degrades safely to unavailable
+  const httpError = await loadContributorsFromUpstream({
+    fetchImpl: async () => new Response("upstream error", { status: 503 }),
+  });
+  assert.deepEqual(httpError, { status: "unavailable", contributors: [] });
+
+  // Non-array JSON payload degrades safely to unavailable
+  const malformed = await loadContributorsFromUpstream({
+    fetchImpl: async () =>
+      new Response(JSON.stringify({ error: "unexpected" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+  });
+  assert.deepEqual(malformed, { status: "unavailable", contributors: [] });
+
+  // Timeout aborts hanging fetch and degrades safely to unavailable
+  let aborted = false;
+  const timedOut = await loadContributorsFromUpstream({
+    timeoutMs: 15,
+    fetchImpl: (_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          aborted = true;
+          reject(new DOMException("Aborted", "AbortError"));
+        });
+      }),
+  });
+  assert.equal(aborted, true, "hanging upstream fetch must be aborted on timeout");
+  assert.deepEqual(timedOut, { status: "unavailable", contributors: [] });
+
+  // fetchReadyContributors throws on unavailable so unstable_cache does not cache transient failures
+  assert.deepEqual(await fetchReadyContributors(async () => ready), ready);
+  await assert.rejects(
+    () => fetchReadyContributors(async () => httpError),
+    (error: unknown) =>
+      error instanceof ContributorsUnavailableError && error.result.status === "unavailable",
+  );
+
+  // createSharedContributorsLoader short-caches failures and recovers after cooldown TTL
+  let clock = 1_000;
+  let calls = 0;
+  let shouldFail = true;
+  const load = createSharedContributorsLoader({
+    now: () => clock,
+    failureTtlMs: 30_000,
+    loadCached: async () => {
+      calls += 1;
+      if (shouldFail) {
+        throw new ContributorsUnavailableError({ status: "unavailable", contributors: [] });
+      }
+      return ready;
+    },
+  });
+
+  assert.equal((await load()).status, "unavailable");
+  assert.equal(calls, 1);
+
+  clock += 10_000;
+  assert.equal((await load()).status, "unavailable");
+  assert.equal(calls, 1, "requests within cooldown window must reuse failure fallback");
+
+  clock += 25_000;
+  shouldFail = false;
+  const recovered = await load();
+  assert.equal(recovered.status, "ready");
+  assert.equal(recovered.contributors.length, 2);
+  assert.equal(calls, 2);
+});
+
+test("sponsor route prefetches supporters on the server and removes client-side no-store fetch", () => {
+  assert.match(sponsorRouteSource, /getSharedContributors\(\)/);
+  assert.match(sponsorRouteSource, /Promise\.all\(\[/);
+  assert.match(sponsorRouteSource, /initialSupporters=/);
+  assert.match(sponsorRouteSource, /initialTotalSupporters=/);
+  assert.doesNotMatch(sponsorPageSource, /cache:\s*['"]no-store['"]/);
+  assert.doesNotMatch(sponsorPageSource, /CONTRIBUTORS_JSON_URL/);
+});
+
+test("createTicketStubCanvasController does not recreate ResizeObserver or reallocate canvases when ticketNumber changes", () => {
+  let observerConstructions = 0;
+  let observerDisconnects = 0;
+  const observerState: { callback: ResizeObserverCallback | null } = { callback: null };
+
+  class MockResizeObserver {
+    constructor(cb: ResizeObserverCallback) {
+      observerConstructions += 1;
+      observerState.callback = cb;
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {
+      observerDisconnects += 1;
+    }
+  }
+
+  let rectReads = 0;
+  let currentRect = { width: 88, height: 110 } as DOMRect;
+  const stage = {
+    getBoundingClientRect() {
+      rectReads += 1;
+      return currentRect;
+    },
+  };
+
+  let canvasWidthSets = 0;
+  let canvasHeightSets = 0;
+  let canvasWidth = 0;
+  let canvasHeight = 0;
+  const canvasMock = createMockCanvasContext();
+  const canvas = {
+    style: { width: "", height: "" } as CSSStyleDeclaration,
+    get width() {
+      return canvasWidth;
+    },
+    set width(value: number) {
+      canvasWidthSets += 1;
+      canvasWidth = value;
+    },
+    get height() {
+      return canvasHeight;
+    },
+    set height(value: number) {
+      canvasHeightSets += 1;
+      canvasHeight = value;
+    },
+    getContext: () => canvasMock.ctx,
+  };
+
+  let offscreenWidthSets = 0;
+  let offscreenHeightSets = 0;
+  let offscreenWidth = 0;
+  let offscreenHeight = 0;
+  const offscreenMock = createMockCanvasContext();
+  const offscreen = {
+    get width() {
+      return offscreenWidth;
+    },
+    set width(value: number) {
+      offscreenWidthSets += 1;
+      offscreenWidth = value;
+    },
+    get height() {
+      return offscreenHeight;
+    },
+    set height(value: number) {
+      offscreenHeightSets += 1;
+      offscreenHeight = value;
+    },
+    getContext: () => offscreenMock.ctx,
+  };
+
+  const paintedTicketNumbers: string[] = [];
+  let renderCalls = 0;
+  const sizeRef = { current: { width: 88, height: 110, dpr: 2 } };
+  const ctxRef = { current: null as CanvasRenderingContext2D | null };
+
+  const controller = createTicketStubCanvasController({
+    stage,
+    canvas,
+    offscreen,
+    sizeRef,
+    ctxRef,
+    initialCopy: { platformId: "afdian", index: "01", ticketNumber: "" },
+    onRender: () => {
+      renderCalls += 1;
+    },
+    getDevicePixelRatio: () => 2,
+    getCurrentDate: () => "2026.12.29",
+    paintOffscreen: (_ctx, _dpr, _w, _h, _platformId, _index, ticketNumber) => {
+      paintedTicketNumbers.push(ticketNumber);
+    },
+    ResizeObserverCtor: MockResizeObserver as unknown as typeof ResizeObserver,
+  });
+
+  // 1. Initial mount observes once, allocates buffers once, and paints once
+  controller.mount();
+  assert.equal(observerConstructions, 1);
+  assert.equal(observerDisconnects, 0);
+  assert.equal(rectReads, 1);
+  assert.equal(canvasWidthSets, 1);
+  assert.equal(canvasHeightSets, 1);
+  assert.equal(offscreenWidthSets, 1);
+  assert.equal(offscreenHeightSets, 1);
+  assert.deepEqual(paintedTicketNumbers, [""]);
+  assert.equal(renderCalls, 1);
+
+  // 2. Same copy update is a no-op
+  controller.updateCopy({ platformId: "afdian", index: "01", ticketNumber: "" });
+  assert.equal(paintedTicketNumbers.length, 1);
+  assert.equal(renderCalls, 1);
+
+  // 3. Updating ticketNumber repaints offscreen + renders WITHOUT recreating observer or reallocating canvas buffers
+  controller.updateCopy({ platformId: "afdian", index: "01", ticketNumber: "#42" });
+  controller.updateCopy({ platformId: "afdian", index: "01", ticketNumber: "#43" });
+  assert.equal(observerConstructions, 1, "ticketNumber change must not recreate ResizeObserver");
+  assert.equal(observerDisconnects, 0, "ticketNumber change must not disconnect ResizeObserver");
+  assert.equal(rectReads, 1, "ticketNumber change must not re-measure bounding rect");
+  assert.equal(canvasWidthSets, 1, "ticketNumber change must not reset canvas.width");
+  assert.equal(canvasHeightSets, 1, "ticketNumber change must not reset canvas.height");
+  assert.equal(offscreenWidthSets, 1, "ticketNumber change must not reset offscreen.width");
+  assert.equal(offscreenHeightSets, 1, "ticketNumber change must not reset offscreen.height");
+  assert.deepEqual(paintedTicketNumbers, ["", "#42", "#43"]);
+  assert.equal(renderCalls, 3);
+
+  // 4. ResizeObserver callback with unchanged dimensions does not reallocate buffers
+  observerState.callback?.([], {} as ResizeObserver);
+  assert.equal(rectReads, 2);
+  assert.equal(canvasWidthSets, 1);
+  assert.equal(offscreenWidthSets, 1);
+  assert.equal(renderCalls, 3);
+
+  // 5. ResizeObserver callback with changed dimensions reallocates once and repaints with latest ticketNumber
+  currentRect = { width: 66, height: 76 } as DOMRect;
+  observerState.callback?.([], {} as ResizeObserver);
+  assert.equal(canvasWidthSets, 2);
+  assert.equal(canvasHeightSets, 2);
+  assert.equal(offscreenWidthSets, 2);
+  assert.equal(offscreenHeightSets, 2);
+  assert.deepEqual(paintedTicketNumbers, ["", "#42", "#43", "#43"]);
+  assert.equal(renderCalls, 4);
+
+  controller.disconnect();
+  assert.equal(observerDisconnects, 1);
+});
+
+test("sponsor-page.module.css uses composited highlight transforms and avoids expensive hover filter/SVG/blur paths", () => {
+  // No 6-layer drop-shadow hover filter or filter transition on .platformItem
+  assert.doesNotMatch(
+    sponsorCssSource,
+    /\.platformItem:hover,\s*\.platformItem:focus-within\s*\{\s*filter:/,
+  );
+  assert.doesNotMatch(sponsorCssSource, /transition:\s*filter\b/);
+
+  // No real-time SVG feTurbulence or 18px runtime blur
+  assert.doesNotMatch(sponsorCssSource, /feTurbulence/);
+  assert.doesNotMatch(sponsorCssSource, /blur\(18px\)/);
+
+  // Highlight layers must not animate background-position or move radial-gradient centers with --mx/--my
+  assert.doesNotMatch(sponsorCssSource, /background-position:\s*[^;]*var\(--mx\)/);
+  assert.doesNotMatch(sponsorCssSource, /radial-gradient\([^)]*var\(--mx\)/);
+  assert.doesNotMatch(sponsorCssSource, /transition:[^;]*background-position/);
+
+  // Highlight layers use GPU-composited translate3d driven by --tx/--ty
+  assert.match(sponsorCssSource, /\.cardHolo[\s\S]*?translate3d\(calc\(var\(--tx\)/);
+  assert.match(sponsorCssSource, /\.cardSparkle[\s\S]*?translate3d\(calc\(var\(--tx\)/);
+  assert.match(sponsorCssSource, /\.cardSheen[\s\S]*?translate3d\(calc\(var\(--tx\)/);
 });

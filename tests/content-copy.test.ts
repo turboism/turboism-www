@@ -14,6 +14,11 @@ const sponsor = readFileSync(
   new URL("../src/components/sponsor-page.tsx", import.meta.url),
   "utf8",
 );
+const sponsorRoute = readFileSync(new URL("../src/app/sponsor/page.tsx", import.meta.url), "utf8");
+const cachedContributorsSource = readFileSync(
+  new URL("../src/lib/cached-contributors.ts", import.meta.url),
+  "utf8",
+);
 const sponsorCopySource = readFileSync(
   new URL("../src/components/sponsor-copy.ts", import.meta.url),
   "utf8",
@@ -120,9 +125,10 @@ test("pickRandomContributors samples unique contributors without mutating the so
   );
   assert.equal(pickRandomContributors(roster, 10, () => 0.5).length, roster.length);
   assert.deepEqual(pickRandomContributors([], 3), []);
-  assert.match(sponsor, /const parsed = parseContributors\(payload\);/);
-  assert.match(sponsor, /pickRandomContributors\(parsed, MAX_VISIBLE_SUPPORTERS\)/);
+  assert.match(cachedContributorsSource, /const parsed = parseContributors\(payload\);/);
+  assert.match(sponsorRoute, /pickRandomContributors\([^)]*MAX_VISIBLE_SUPPORTERS\)/);
   assert.doesNotMatch(sponsor, /contributors\.slice\(0, MAX_VISIBLE_SUPPORTERS\)/);
+  assert.doesNotMatch(sponsorRoute, /contributors\.slice\(0, MAX_VISIBLE_SUPPORTERS\)/);
 });
 
 test("sponsor ticket stub formats next supporter number and user local date", () => {
