@@ -156,18 +156,39 @@
 }
 
 .platformItem {
+  position: relative;
   perspective: 1000px;
-  filter: drop-shadow(0 1px 2px rgba(48, 41, 75, 0.1))
-    drop-shadow(0 10px 18px rgba(48, 41, 75, 0.12));
-  transition: filter 0.24s ease;
+  filter: drop-shadow(0 10px 18px rgba(48, 41, 75, 0.13));
 }
 
-.platformItem:hover,
-.platformItem:focus-within {
-  filter: drop-shadow(0 0 0.4px rgba(255, 224, 130, 0.85))
-    drop-shadow(0 0 0.4px rgba(255, 214, 100, 0.7)) drop-shadow(0 0 0.5px rgba(255, 205, 90, 0.6))
-    drop-shadow(0 0 1px rgba(255, 196, 64, 0.4)) drop-shadow(0 0 1.5px rgba(255, 184, 48, 0.22))
-    drop-shadow(0 18px 28px rgba(48, 41, 75, 0.18));
+.platformItem::before {
+  content: "";
+  position: absolute;
+  inset: -2px 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 6px;
+  background: radial-gradient(
+    92% 110% at 50% 50%,
+    rgba(255, 224, 130, 0.42) 0%,
+    rgba(255, 196, 64, 0.2) 56%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 14px 1px rgba(255, 212, 102, 0.45),
+    0 14px 26px -6px rgba(48, 41, 75, 0.2);
+  opacity: 0;
+  transform: translate3d(0, 2px, 0);
+  will-change: opacity, transform;
+  transition:
+    opacity 0.24s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.platformItem:hover::before,
+.platformItem:focus-within::before {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
 }
 
 .card {
@@ -175,6 +196,8 @@
   --ry: 0deg;
   --mx: 50%;
   --my: 50%;
+  --tx: 0%;
+  --ty: 0%;
   --main-pull-x: 0px;
   --main-pull-y: 0px;
   --main-pull-rot: 0deg;
@@ -187,6 +210,7 @@
   --foil-tint: rgba(106, 90, 205, 0.24);
   --edition-accent: #6a5acd;
   position: relative;
+  z-index: 1;
   display: flex;
   align-items: stretch;
   min-height: 110px;
@@ -316,30 +340,39 @@
   transform: rotateX(0deg) rotateY(0deg) translateY(-1px) translateZ(4px);
 }
 
-/* Tactile fine paper stock grain overlay */
+/* Lightweight static tactile paper stock grain overlay */
 .cardPaperGrain {
   position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  opacity: 0.045;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-  mix-blend-mode: multiply;
+  opacity: 0.05;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(48, 41, 75, 0.28) 0px,
+      rgba(48, 41, 75, 0.28) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    radial-gradient(circle 0.6px at 2px 2px, rgba(48, 41, 75, 0.45) 0, transparent 100%),
+    radial-gradient(circle 0.6px at 6px 5px, rgba(106, 90, 205, 0.32) 0, transparent 100%);
+  background-size:
+    100% 3px,
+    9px 7px,
+    11px 9px;
 }
 
-/* Softly blurred ambient artwork bleed across the frosted ticket base */
+/* Lightweight ambient soft-glow gradient bleed across the frosted ticket base */
 .cardArtFog {
   position: absolute;
-  inset: -14px;
+  inset: 0;
   z-index: 0;
   pointer-events: none;
-  background-image: var(--art-image);
-  background-repeat: no-repeat;
-  background-position: var(--art-pos);
-  background-size: cover;
-  filter: blur(18px) saturate(1.18) brightness(1.06);
+  background:
+    radial-gradient(85% 120% at 78% 50%, var(--foil-tint) 0%, transparent 70%),
+    linear-gradient(100deg, rgba(251, 249, 244, 0.25) 0%, var(--edge-color) 100%);
   opacity: 0.24;
-  transform: scale(1.08);
   transition: opacity 0.28s ease;
 }
 
@@ -414,10 +447,10 @@
   opacity: 0.9;
 }
 
-/* Prismatic holographic laser foil layer */
+/* Prismatic holographic laser foil layer (GPU-composited oversized sheet) */
 .cardHolo {
   position: absolute;
-  inset: 0;
+  inset: -45%;
   z-index: 2;
   border-radius: inherit;
   pointer-events: none;
@@ -440,25 +473,21 @@
       rgba(146, 130, 238, 0.32) 86%,
       var(--foil-tint) 100%
     );
-  background-size:
-    100% 100%,
-    240% 240%;
-  background-position:
-    0 0,
-    var(--mx) var(--my);
+  transform: translate3d(calc(var(--tx) * 0.42), calc(var(--ty) * 0.42), 0);
+  will-change: transform, opacity;
   transition:
     opacity 0.26s ease,
-    background-position 0.12s linear;
+    transform 0.12s linear;
 }
 
 .card:hover .cardHolo {
   opacity: 0.82;
 }
 
-/* Pinpoint holographic glitter flecks reacting to pointer movement */
+/* Pinpoint holographic glitter flecks reacting via composited transform */
 .cardSparkle {
   position: absolute;
-  inset: 0;
+  inset: -25%;
   z-index: 2;
   pointer-events: none;
   opacity: 0.24;
@@ -470,19 +499,22 @@
     radial-gradient(circle 1px at 81% 30%, rgba(244, 186, 236, 0.9) 0, transparent 100%),
     radial-gradient(circle 1.2px at 92% 76%, rgba(255, 255, 255, 0.9) 0, transparent 100%);
   background-size: 160px 96px;
-  background-position: calc(var(--mx) * 0.25) calc(var(--my) * 0.25);
   mix-blend-mode: screen;
-  transition: opacity 0.26s ease;
+  transform: translate3d(calc(var(--tx) * 0.2), calc(var(--ty) * 0.2), 0);
+  will-change: transform, opacity;
+  transition:
+    opacity 0.26s ease,
+    transform 0.12s linear;
 }
 
 .card:hover .cardSparkle {
   opacity: 0.78;
 }
 
-/* Pointer-tracked specular laser gleam */
+/* Pointer-tracked specular laser gleam (GPU-composited oversized spotlight) */
 .cardSheen {
   position: absolute;
-  inset: 0;
+  inset: -60%;
   z-index: 2;
   border-radius: 0;
   pointer-events: none;
@@ -490,27 +522,23 @@
   background:
     linear-gradient(
       118deg,
-      transparent 28%,
-      rgba(255, 255, 255, 0.48) 46%,
+      transparent 36%,
+      rgba(255, 255, 255, 0.48) 48%,
       rgba(220, 214, 248, 0.22) 52%,
-      transparent 66%
+      transparent 62%
     ),
     radial-gradient(
-      260px circle at var(--mx) var(--my),
+      260px circle at 50% 50%,
       rgba(255, 255, 255, 0.52),
       rgba(220, 214, 248, 0.16) 38%,
       rgba(106, 90, 205, 0.1) 64%,
       transparent 82%
     );
-  background-size:
-    220% 220%,
-    100% 100%;
-  background-position:
-    var(--mx) var(--my),
-    0 0;
+  transform: translate3d(calc(var(--tx) * 0.45), calc(var(--ty) * 0.45), 0);
+  will-change: transform, opacity;
   transition:
     opacity 0.24s ease,
-    background-position 0.14s linear;
+    transform 0.12s linear;
 }
 
 .card:hover .cardSheen {
@@ -1020,6 +1048,7 @@
 
   .hero em,
   .starButton,
+  .platformItem::before,
   .card,
   .cardSurface,
   .cardArt,
@@ -1036,8 +1065,14 @@
 
   .hero em:hover,
   .starButton:hover,
+  .platformItem::before,
+  .platformItem:hover::before,
+  .platformItem:focus-within::before,
   .card:hover,
   .cardSurface,
+  .cardHolo,
+  .cardSparkle,
+  .cardSheen,
   .card:hover .cardArt,
   .card:hover .cardIcon {
     transform: none;

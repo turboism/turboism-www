@@ -2,7 +2,6 @@
 
 import {
   useCallback,
-  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -20,13 +19,7 @@ import {
   REVEAL_OFFSET_PX,
   VIOLET_EASE,
 } from '@/components/motion/tokens';
-import {
-  CONTRIBUTORS_JSON_URL,
-  formatSupporterTicketNumber,
-  parseContributors,
-  pickRandomContributors,
-  type Contributor,
-} from '@/lib/contributors';
+import { formatSupporterTicketNumber, type Contributor } from '@/lib/contributors';
 import type { Language } from '@/lib/i18n';
 import { applyTiltVariables, primeTiltRect, resetTiltVariables } from '@/lib/tilt-3d';
 import type { SponsorCopy, SponsorPlatformId } from './sponsor-copy';
@@ -36,7 +29,6 @@ import styles from './sponsor-page.module.css';
 const EXTERNAL_LINK_TARGET = '_blank';
 const EXTERNAL_LINK_REL = 'noopener noreferrer';
 const THANKS_PAGE_HREF = '/thanks';
-const MAX_VISIBLE_SUPPORTERS = 10;
 const SPONSOR_MORE_DELAY_SEC = 0.24;
 const SPONSOR_CARD_BASE_DELAY_SEC = 0.12;
 const SPONSOR_CARD_STEP_SEC = 0.08;
@@ -197,38 +189,27 @@ function SponsorTicketCard({
  * Renders the single-viewport sponsorship page with a two-column editorial
  * layout and holographic 3D ticket-stub sponsorship cards.
  */
-export function SponsorPage({ lang, copy }: { lang: Language; copy: SponsorCopy }) {
+export function SponsorPage({
+  lang,
+  copy,
+  initialSupporters = [],
+  initialTotalSupporters = null,
+}: {
+  lang: Language;
+  copy: SponsorCopy;
+  initialSupporters?: readonly Contributor[];
+  initialTotalSupporters?: number | null;
+}) {
   const { setLang } = useLocale();
   const text = copy;
   const featuresReady = useMotionFeaturesReady();
-  const [supporters, setSupporters] = useState<Contributor[]>([]);
-  const [totalSupporters, setTotalSupporters] = useState<number | null>(null);
+  const supporters = initialSupporters;
+  const totalSupporters = initialTotalSupporters;
   const headlineSegments = [
     text.first,
     <em key="mark">{text.mark}</em>,
     text.end,
   ].filter((segment) => segment !== '');
-
-  useEffect(() => {
-    const controller = new AbortController();
-    async function loadContributors() {
-      try {
-        const response = await fetch(CONTRIBUTORS_JSON_URL, {
-          cache: 'no-store',
-          signal: controller.signal,
-        });
-        if (!response.ok) return;
-        const payload: unknown = await response.json();
-        const parsed = parseContributors(payload);
-        setTotalSupporters(parsed.length);
-        setSupporters(pickRandomContributors(parsed, MAX_VISIBLE_SUPPORTERS));
-      } catch {
-        /* Supporter list failures must never block sponsorship links. */
-      }
-    }
-    void loadContributors();
-    return () => controller.abort();
-  }, []);
 
   const ticketNumber = totalSupporters !== null ? formatSupporterTicketNumber(totalSupporters) : '';
 

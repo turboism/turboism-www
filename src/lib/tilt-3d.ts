@@ -6,6 +6,7 @@ const POINTER_DOUBLE_SCALE = 2;
 const PERCENT_SCALE = 100;
 const RESET_TILT_DEG = 0;
 const DEFAULT_POINTER_PERCENT = 50;
+const DEFAULT_OFFSET_PERCENT = 0;
 
 export const DEFAULT_MAX_TILT_DEG = 8;
 export const ACTION_BUTTON_MAX_TILT_DEG = 9;
@@ -24,6 +25,8 @@ interface TiltElementState {
   pendingRy: string;
   pendingMx: string;
   pendingMy: string;
+  pendingTx: string;
+  pendingTy: string;
 }
 
 let reducedMotionMediaQuery: MediaQueryList | null = null;
@@ -78,6 +81,8 @@ function getOrCreateTiltState(element: HTMLElement): TiltElementState {
       pendingRy: "",
       pendingMx: "",
       pendingMy: "",
+      pendingTx: "",
+      pendingTy: "",
     };
     tiltStates.set(element, state);
   }
@@ -100,11 +105,15 @@ function writeTiltProperties(
   ry: string,
   mx: string,
   my: string,
+  tx: string,
+  ty: string,
 ): void {
   element.style.setProperty("--rx", rx);
   element.style.setProperty("--ry", ry);
   element.style.setProperty("--mx", mx);
   element.style.setProperty("--my", my);
+  element.style.setProperty("--tx", tx);
+  element.style.setProperty("--ty", ty);
 }
 
 /**
@@ -191,8 +200,8 @@ export function primeTiltRect(element: HTMLElement): DOMRect | null {
 }
 
 /**
- * Updates CSS custom properties (--rx, --ry, --mx, --my) on an element to
- * drive pointer-tracked 3D tilt and specular highlight effects, returning the
+ * Updates CSS custom properties (--rx, --ry, --mx, --my, --tx, --ty) on an element to
+ * drive pointer-tracked 3D tilt and composited specular highlight transforms, returning the
  * sampled pointer ratios and bounding rect so callers can reuse layout reads.
  * Reuses cached DOMRect geometry and coalesces style writes into one rAF per element.
  */
@@ -230,12 +239,16 @@ export function applyTiltVariables(
   const ry = `${rotateY.toFixed(2)}deg`;
   const mx = `${(ratioX * PERCENT_SCALE).toFixed(1)}%`;
   const my = `${(ratioY * PERCENT_SCALE).toFixed(1)}%`;
+  const tx = `${((ratioX - POINTER_CENTER_RATIO) * PERCENT_SCALE).toFixed(1)}%`;
+  const ty = `${((ratioY - POINTER_CENTER_RATIO) * PERCENT_SCALE).toFixed(1)}%`;
 
   if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
     state.pendingRx = rx;
     state.pendingRy = ry;
     state.pendingMx = mx;
     state.pendingMy = my;
+    state.pendingTx = tx;
+    state.pendingTy = ty;
     if (state.rafId === null) {
       state.rafId = window.requestAnimationFrame(() => {
         state.rafId = null;
@@ -248,11 +261,13 @@ export function applyTiltVariables(
           state.pendingRy,
           state.pendingMx,
           state.pendingMy,
+          state.pendingTx,
+          state.pendingTy,
         );
       });
     }
   } else {
-    writeTiltProperties(element, rx, ry, mx, my);
+    writeTiltProperties(element, rx, ry, mx, my, tx, ty);
   }
   return { ratioX, ratioY, rect };
 }
@@ -274,5 +289,7 @@ export function resetTiltVariables(element: HTMLElement): void {
     `${RESET_TILT_DEG}deg`,
     `${DEFAULT_POINTER_PERCENT}%`,
     `${DEFAULT_POINTER_PERCENT}%`,
+    `${DEFAULT_OFFSET_PERCENT}%`,
+    `${DEFAULT_OFFSET_PERCENT}%`,
   );
 }
