@@ -18,6 +18,8 @@ import type { FeaturePillarId, FeaturesCopy, FeatureVideo } from './features-cop
 import styles from './features-page.module.css';
 
 const EMBED_TIMEOUT_MS = 8000;
+const HIGH_PRIORITY_CARD_COUNT = 3;
+const ABOVE_THE_FOLD_CARD_COUNT = 6;
 
 type PlayerState = 'loading' | 'ready' | 'failed';
 
@@ -26,12 +28,16 @@ function VideoCard({
   lang,
   play,
   readDocs,
+  loading = 'lazy',
+  fetchPriority,
   onPlay,
 }: {
   video: FeatureVideo;
   lang: Language;
   play: string;
   readDocs: string;
+  loading?: 'eager' | 'lazy';
+  fetchPriority?: 'high' | 'auto';
   onPlay: (trigger: HTMLButtonElement) => void;
 }) {
   const { id, title, summary, highlights, docHref } = video;
@@ -50,7 +56,8 @@ function VideoCard({
             alt=""
             width={800}
             height={450}
-            loading="lazy"
+            loading={loading}
+            fetchPriority={fetchPriority}
             decoding="async"
           />
           <span className={styles.play} aria-hidden="true">▶</span>
@@ -97,7 +104,7 @@ export function FeaturesPage({
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  const videosByPillar = useMemo(() => {
+  const pillarSections = useMemo(() => {
     const grouped = new Map<FeaturePillarId, FeatureVideo[]>();
     for (const pillar of text.pillars) {
       grouped.set(pillar.id, []);
@@ -108,7 +115,14 @@ export function FeaturesPage({
         bucket.push(video);
       }
     }
-    return grouped;
+    let nextIndex = 0;
+    return text.pillars.map((pillar) => {
+      const items = (grouped.get(pillar.id) ?? []).map((video) => ({
+        video,
+        index: nextIndex++,
+      }));
+      return { pillar, items };
+    });
   }, [text.pillars, videos]);
 
   const activeVideo = activeVideoId
@@ -150,56 +164,61 @@ export function FeaturesPage({
           <h1 className={styles.title}>{text.title}</h1>
           <p className={styles.lead}>{text.lead}</p>
           <nav className={styles.pillarNav} aria-label={text.pillarNavLabel}>
-            {text.pillars.map((pillar) => {
-              const count = videosByPillar.get(pillar.id)?.length ?? 0;
-              return (
-                <a
-                  key={pillar.id}
-                  className={styles.pillarLink}
-                  href={`#pillar-${pillar.id}`}
-                >
-                  <span>{pillar.title}</span>
-                  <span className={styles.pillarCount} aria-hidden="true">
-                    {count}
-                  </span>
-                </a>
-              );
-            })}
+            {pillarSections.map(({ pillar, items }) => (
+              <a
+                key={pillar.id}
+                className={styles.pillarLink}
+                href={`#pillar-${pillar.id}`}
+              >
+                <span>{pillar.title}</span>
+                <span className={styles.pillarCount} aria-hidden="true">
+                  {items.length}
+                </span>
+              </a>
+            ))}
           </nav>
         </header>
 
         <div className={styles.pillars}>
-          {text.pillars.map((pillar) => {
-            const pillarVideos = videosByPillar.get(pillar.id) ?? [];
-            return (
-              <section
-                key={pillar.id}
-                id={`pillar-${pillar.id}`}
-                aria-labelledby={`pillar-heading-${pillar.id}`}
-                className={styles.pillarSection}
-              >
-                <div className={styles.pillarHeader}>
-                  <h2 id={`pillar-heading-${pillar.id}`} className={styles.pillarTitle}>
-                    {pillar.title}
-                  </h2>
-                  <p className={styles.pillarDesc}>{pillar.description}</p>
-                </div>
-                <div className={styles.grid}>
-                  {pillarVideos.map((video, index) => (
-                    <Reveal key={video.id} index={index}>
+          {pillarSections.map(({ pillar, items }) => (
+            <section
+              key={pillar.id}
+              id={`pillar-${pillar.id}`}
+              aria-labelledby={`pillar-heading-${pillar.id}`}
+              className={styles.pillarSection}
+            >
+              <div className={styles.pillarHeader}>
+                <h2 id={`pillar-heading-${pillar.id}`} className={styles.pillarTitle}>
+                  {pillar.title}
+                </h2>
+                <p className={styles.pillarDesc}>{pillar.description}</p>
+              </div>
+              <div className={styles.grid}>
+                {items.map(({ video, index }) => {
+                  const isAboveTheFold = index < ABOVE_THE_FOLD_CARD_COUNT;
+                  const isHighPriority = index < HIGH_PRIORITY_CARD_COUNT;
+
+                  return (
+                    <Reveal
+                      key={video.id}
+                      index={isAboveTheFold ? 0 : index - ABOVE_THE_FOLD_CARD_COUNT}
+                      immediate={isAboveTheFold}
+                    >
                       <VideoCard
                         video={video}
                         lang={lang}
                         play={text.play}
                         readDocs={text.readDocs}
+                        loading={isAboveTheFold ? 'eager' : 'lazy'}
+                        fetchPriority={isHighPriority ? 'high' : undefined}
                         onPlay={(trigger) => openVideo(video.id, trigger)}
                       />
                     </Reveal>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
 
         <div className={styles.actions}>

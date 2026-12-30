@@ -12,7 +12,7 @@ import type { AcpCopy } from "./acp-demo-copy";
 const TABS: PanelsTabKey[] = ["acp", "perf", "features", "sdk"];
 
 /** Dwell time per tab; the CSS underline uses the same duration through --vh-tab-rotate. */
-const ROTATE_MS = 6000;
+const ROTATE_MS = 12000;
 
 function subscribeMotion(onChange: () => void) {
   const query = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -48,7 +48,7 @@ const PerfPanel = memo(function PerfPanel({ copy }: { copy: PanelsCopy["perf"] }
     <div className="vh-panel-frame">
       <div className="vh-panel-paper">
         <header className="vh-panel-head">
-          <h3>{copy.title}</h3>
+          <h2>{copy.title}</h2>
           <span className="vh-panel-chip">{copy.demo}</span>
           <span className="vh-perf-legend">
             <span>
@@ -142,7 +142,7 @@ const FeaturesPanel = memo(function FeaturesPanel({ copy }: { copy: PanelsCopy["
     <div className="vh-panel-frame">
       <div className="vh-panel-paper">
         <header className="vh-panel-head">
-          <h3>{copy.title}</h3>
+          <h2>{copy.title}</h2>
           <Link className="vh-panel-link" href="/features">
             {copy.more}
             <span aria-hidden="true"> →</span>
@@ -174,7 +174,7 @@ const DocPanel = memo(function DocPanel({ copy }: { copy: PanelsCopy["sdk"] }) {
     <div className="vh-panel-frame">
       <div className="vh-panel-paper">
         <header className="vh-panel-head">
-          <h3>{copy.title}</h3>
+          <h2>{copy.title}</h2>
           <a className="vh-panel-link" href={copy.href}>
             {copy.more}
             <span aria-hidden="true"> →</span>
@@ -310,6 +310,11 @@ export function HomePanels({
         if (!onRotateControl(event.target)) setFocused(true);
       }}
       onBlur={() => setFocused(false)}
+      onPointerDown={(event) => {
+        if (event.pointerType !== "mouse" && !onRotateControl(event.target)) {
+          setIntent("paused");
+        }
+      }}
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") setHovered(true);
       }}

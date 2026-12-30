@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { PLATFORM_PALETTES } from "../src/components/sponsor-ticket-stub-renderer";
 
 const WCAG_AA_NORMAL_TEXT_RATIO = 4.5;
+const WCAG_AA_NON_TEXT_RATIO = 3.0;
 
 const brandCss = readFileSync(new URL("../src/brand/brand.css", import.meta.url), "utf8");
 const changelogCss = readFileSync(
@@ -473,4 +474,175 @@ test("SponsorTicketStub Canvas text colors meet WCAG 2.2 AA contrast on composit
     getPropertyForSelector(sponsorRules, ".supporterLink:focus-visible", "text-decoration-color"),
     "currentColor",
   );
+});
+
+test("AcpDemo inactive rail indicator and popup item focus-visible outline meet WCAG 2.2 AA non-text contrast (>= 3:1)", () => {
+  const tokens = parseRootTokens(brandCss);
+  const violetHomeRules = parseCssRules(violetHomeCss);
+
+  const workspaceBg = parseColor(
+    getPropertyForSelector(violetHomeRules, ".vh-acp-workspace", "background"),
+    tokens,
+  );
+  const railBg = parseColor(
+    getPropertyForSelector(violetHomeRules, ".vh-acp-rail button::before", "background"),
+    tokens,
+  );
+  const railOpacity = Number(
+    getPropertyForSelector(violetHomeRules, ".vh-acp-rail button::before", "opacity"),
+  );
+  assert.ok(
+    Number.isFinite(railOpacity) && railOpacity > 0 && railOpacity <= 1,
+    `Expected numeric opacity on .vh-acp-rail button::before, got ${railOpacity}`,
+  );
+  const railRatio = contrastRatioRgba({ ...railBg, a: railBg.a * railOpacity }, workspaceBg);
+  assert.ok(
+    railRatio >= WCAG_AA_NON_TEXT_RATIO,
+    `.vh-acp-rail button::before (opacity ${railOpacity}) on .vh-acp-workspace is ${railRatio.toFixed(2)}:1 (< ${WCAG_AA_NON_TEXT_RATIO}:1)`,
+  );
+
+  const focusOutline = getPropertyForSelector(
+    violetHomeRules,
+    ".vh-acp-pop-item:focus-visible",
+    "outline",
+  );
+  assert.notEqual(
+    focusOutline.toLowerCase(),
+    "none",
+    ".vh-acp-pop-item:focus-visible must not remove the focus outline",
+  );
+  const outlineColorMatch = focusOutline.match(/(var\([^)]+\)|#[0-9a-fA-F]{3,6}|rgba?\([^)]+\))$/);
+  assert.ok(
+    outlineColorMatch,
+    `Expected extractable outline color in ".vh-acp-pop-item:focus-visible { outline: ${focusOutline} }"`,
+  );
+  const outlineColor = parseColor(outlineColorMatch[1], tokens);
+  const focusBg = parseColor(
+    getPropertyForSelector(violetHomeRules, ".vh-acp-pop-item:focus-visible", "background"),
+    tokens,
+  );
+  const popBg = parseColor(
+    getPropertyForSelector(violetHomeRules, ".vh-acp-pop", "background"),
+    tokens,
+  );
+
+  const outlineOnFocusBgRatio = contrastRatioRgba(outlineColor, focusBg);
+  assert.ok(
+    outlineOnFocusBgRatio >= WCAG_AA_NON_TEXT_RATIO,
+    `.vh-acp-pop-item:focus-visible outline (${outlineColorMatch[1]}) on focus background is ${outlineOnFocusBgRatio.toFixed(2)}:1 (< ${WCAG_AA_NON_TEXT_RATIO}:1)`,
+  );
+
+  const outlineOnPopBgRatio = contrastRatioRgba(outlineColor, popBg);
+  assert.ok(
+    outlineOnPopBgRatio >= WCAG_AA_NON_TEXT_RATIO,
+    `.vh-acp-pop-item:focus-visible outline (${outlineColorMatch[1]}) on .vh-acp-pop background is ${outlineOnPopBgRatio.toFixed(2)}:1 (< ${WCAG_AA_NON_TEXT_RATIO}:1)`,
+  );
+});
+
+function extractBorderColor(declaration: string, context: string): string {
+  const match = declaration.match(/(var\([^)]+\)|#[0-9a-fA-F]{3,6}|rgba?\([^)]+\))$/);
+  assert.ok(match, `Expected extractable border color in ${context}: "${declaration}"`);
+  return match[1];
+}
+
+test("brand.css input border tokens and form input borders meet WCAG 2.2 AA non-text contrast (>= 3:1)", () => {
+  const tokens = parseRootTokens(brandCss);
+  const changelogRules = parseCssRules(changelogCss);
+  const violetHomeRules = parseCssRules(violetHomeCss);
+
+  assert.equal(
+    tokens.get("--tb-border"),
+    "#E5E1EE",
+    "brand.css must keep decorative --tb-border unchanged",
+  );
+
+  for (const tokenName of ["--tb-input-border", "--tb-input-border-hover"] as const) {
+    const rawValue = tokens.get(tokenName);
+    assert.ok(rawValue, `brand.css must define ${tokenName}`);
+    assert.equal(
+      parseColor(rawValue, tokens).a,
+      1,
+      `${tokenName} must be an opaque color to avoid compositing contrast drops`,
+    );
+
+    for (const surface of ["var(--tb-paper)", "#fffdf9", "#fff"] as const) {
+      const ratio = contrastRatio(`var(${tokenName})`, surface, tokens);
+      assert.ok(
+        ratio >= WCAG_AA_NON_TEXT_RATIO,
+        `${tokenName} (${rawValue}) on ${surface} is ${ratio.toFixed(2)}:1 (< ${WCAG_AA_NON_TEXT_RATIO}:1)`,
+      );
+    }
+  }
+
+  // /changelog search input default & hover borders
+  const searchBorder = extractBorderColor(
+    getPropertyForSelector(changelogRules, ".searchInput", "border"),
+    "changelog-page.module.css .searchInput",
+  );
+  assert.equal(
+    searchBorder,
+    "var(--tb-input-border)",
+    "changelog-page.module.css .searchInput border should use var(--tb-input-border)",
+  );
+
+  const searchHoverBorder = getPropertyForSelector(
+    changelogRules,
+    ".searchInput:hover:not(:disabled)",
+    "border-color",
+  );
+  assert.equal(
+    searchHoverBorder,
+    "var(--tb-input-border-hover)",
+    "changelog-page.module.css .searchInput:hover:not(:disabled) should use var(--tb-input-border-hover)",
+  );
+
+  const searchBg = getPropertyForSelector(changelogRules, ".searchInput", "background");
+  for (const [label, borderColor] of [
+    [".searchInput", searchBorder],
+    [".searchInput:hover:not(:disabled)", searchHoverBorder],
+  ] as const) {
+    for (const surface of ["var(--tb-paper)", searchBg] as const) {
+      const ratio = contrastRatio(borderColor, surface, tokens);
+      assert.ok(
+        ratio >= WCAG_AA_NON_TEXT_RATIO,
+        `changelog-page.module.css ${label} border (${borderColor}) on ${surface} is ${ratio.toFixed(2)}:1 (< ${WCAG_AA_NON_TEXT_RATIO}:1)`,
+      );
+    }
+  }
+
+  // Homepage AcpDemo settings dialog input & textarea default & hover borders
+  const dialogBg = getPropertyForSelector(violetHomeRules, ".vh-acp-dialog", "background");
+  for (const selector of [".vh-acp-field input", ".vh-acp-field textarea"] as const) {
+    const fieldBorder = extractBorderColor(
+      getPropertyForSelector(violetHomeRules, selector, "border"),
+      `violet-home.css ${selector}`,
+    );
+    assert.equal(
+      fieldBorder,
+      "var(--tb-input-border)",
+      `violet-home.css ${selector} border should use var(--tb-input-border)`,
+    );
+
+    const hoverSelector = `${selector}:hover:not(:disabled)`;
+    const fieldHoverBorder = getPropertyForSelector(violetHomeRules, hoverSelector, "border-color");
+    assert.equal(
+      fieldHoverBorder,
+      "var(--tb-input-border-hover)",
+      `violet-home.css ${hoverSelector} should use var(--tb-input-border-hover)`,
+    );
+
+    const fieldBg = getPropertyForSelector(violetHomeRules, selector, "background");
+    for (const [label, borderColor] of [
+      [selector, fieldBorder],
+      [hoverSelector, fieldHoverBorder],
+    ] as const) {
+      for (const surface of [dialogBg, fieldBg] as const) {
+        const ratio = contrastRatio(borderColor, surface, tokens);
+        assert.ok(
+          ratio >= WCAG_AA_NON_TEXT_RATIO,
+          `violet-home.css ${label} border (${borderColor}) on ${surface} is ${ratio.toFixed(2)}:1 (< ${WCAG_AA_NON_TEXT_RATIO}:1)`,
+        );
+      }
+    }
+  }
 });

@@ -126,20 +126,38 @@ test("late responses after cancellation are ignored", async () => {
   assert.equal(await value, null);
 });
 
-test("loadChannelDownloadCount fetches release for the channel and resolves its total count", async () => {
-  const { loadChannelDownloadCount } = await implementation();
-  const fetcher = async (url) => {
-    if (url === "https://api.turboism.dev/v1/releases/beta.json") {
-      return Response.json({ status: "ready", release: { version: "1.3.0-beta.1" } });
-    }
-    if (url === "https://api.turboism.dev/v1/downloads/1.3.0-beta.1.json") {
-      return Response.json(sample("1.3.0-beta.1"));
-    }
-    return new Response("Not Found", { status: 404 });
+function createTestVersionCache({
+  now = Date.now,
+  activeTtlMs = 900_000,
+  historicalTtlMs = 86_400_000,
+} = {}) {
+  const entries = new Map();
+  const staleSnapshots = new Map();
+
+  return {
+    async getOrLoad(version, tier, loader) {
+      const ttlMs = tier === "historical" ? historicalTtlMs : activeTtlMs;
+      const existing = entries.get(version);
+      if (existing && existing.tier === tier && now() < existing.expiresAt) {
+        return existing.snapshot;
+      }
+      const snapshot = await loader();
+      entries.set(version, {
+        tier,
+        snapshot,
+        expiresAt: now() + ttlMs,
+      });
+      staleSnapshots.set(version, snapshot);
+      return snapshot;
+    },
+    getStale(version) {
+      return staleSnapshots.get(version) ?? null;
+    },
+    setStale(version, snapshot) {
+      staleSnapshots.set(version, snapshot);
+    },
   };
-  const count = await loadChannelDownloadCount("beta", fetcher);
-  assert.equal(count, 1234);
-});
+}
 
 const releasesUrl = "https://api.github.com/repos/turboism/Turboism/releases?per_page=100&page=";
 const historicalRelease = (version, downloads = 7) => ({
@@ -339,9 +357,9 @@ test("bounded worker pool of 8 reduces wall-clock time vs waves of 4 across 2 pa
 });
 
 test("tiered version cache isolates historical and 404 untracked versions while refreshing active window and new releases", async () => {
-  const { loadCumulativeDownloadCount, createTieredVersionCache } = await implementation();
+  const { loadCumulativeDownloadCount } = await implementation();
   let nowMs = Date.UTC(2026, 9, 1, 0, 0, 0);
-  const versionCache = createTieredVersionCache({
+  const versionCache = createTestVersionCache({
     now: () => nowMs,
     activeTtlMs: 900_000,
     historicalTtlMs: 86_400_000,
@@ -492,9 +510,9 @@ test("GitHub releases pagination fetches >10 pages concurrently via rel=last and
 });
 
 test("single-version transient 503 retries and falls back to cached snapshot without aborting the pool", async () => {
-  const { loadCumulativeDownloadCount, createTieredVersionCache } = await implementation();
+  const { loadCumulativeDownloadCount } = await implementation();
   let nowMs = Date.UTC(2026, 9, 2, 0, 0, 0);
-  const versionCache = createTieredVersionCache({
+  const versionCache = createTestVersionCache({
     now: () => nowMs,
     activeTtlMs: 900_000,
     historicalTtlMs: 86_400_000,

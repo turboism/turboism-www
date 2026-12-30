@@ -384,3 +384,52 @@ test("Phase 2 pages use shared Violet motion primitives with reduced-motion guar
   assert.match(aboutSource, /<TextReveal\b/);
   assert.match(aboutSource, /<Reveal\b/);
 });
+
+test("FeaturesPage eagerly loads above-the-fold cards with high fetchPriority on the first row and immediate Reveal", () => {
+  const featuresSource = readFileSync(
+    new URL("../src/components/features-page.tsx", import.meta.url),
+    "utf8",
+  );
+
+  // Threshold constants cover the first desktop row (3) and first two desktop rows (6).
+  assert.match(featuresSource, /const\s+HIGH_PRIORITY_CARD_COUNT\s*=\s*3;/);
+  assert.match(featuresSource, /const\s+ABOVE_THE_FOLD_CARD_COUNT\s*=\s*6;/);
+
+  // VideoCard accepts dynamic loading and fetchPriority props instead of hardcoding loading="lazy".
+  const videoCardMatch = featuresSource.match(
+    /function VideoCard\([\s\S]*?\n\}\n\nexport function/,
+  );
+  assert.ok(videoCardMatch, "VideoCard function must exist");
+  const videoCardSource = videoCardMatch[0];
+  assert.match(videoCardSource, /loading\?:\s*['"]eager['"]\s*\|\s*['"]lazy['"]/);
+  assert.match(videoCardSource, /fetchPriority\?:\s*['"]high['"]\s*\|\s*['"]auto['"]/);
+  assert.doesNotMatch(videoCardSource, /<img[\s\S]*?loading=["']lazy["']/);
+  assert.match(videoCardSource, /width=\{800\}/);
+  assert.match(videoCardSource, /height=\{450\}/);
+  assert.match(videoCardSource, /loading=\{loading\}/);
+  assert.match(videoCardSource, /fetchPriority=\{fetchPriority\}/);
+  assert.match(videoCardSource, /decoding="async"/);
+
+  // FeaturesPage wires above-the-fold cards to immediate Reveal, eager loading, and high fetchPriority on row 1,
+  // while keeping lazy loading and re-indexed stagger for below-the-fold cards.
+  assert.match(
+    featuresSource,
+    /const\s+isAboveTheFold\s*=\s*index\s*<\s*ABOVE_THE_FOLD_CARD_COUNT;/,
+  );
+  assert.match(
+    featuresSource,
+    /const\s+isHighPriority\s*=\s*index\s*<\s*HIGH_PRIORITY_CARD_COUNT;/,
+  );
+  assert.match(
+    featuresSource,
+    /<Reveal[\s\S]*?index=\{isAboveTheFold\s*\?\s*0\s*:\s*index\s*-\s*ABOVE_THE_FOLD_CARD_COUNT\}[\s\S]*?immediate=\{isAboveTheFold\}/,
+  );
+  assert.match(
+    featuresSource,
+    /loading=\{isAboveTheFold\s*\?\s*['"]eager['"]\s*:\s*['"]lazy['"]\}/,
+  );
+  assert.match(
+    featuresSource,
+    /fetchPriority=\{isHighPriority\s*\?\s*['"]high['"]\s*:\s*undefined\}/,
+  );
+});

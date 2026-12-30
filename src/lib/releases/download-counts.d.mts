@@ -20,8 +20,6 @@ export interface DownloadCounts {
 }
 export const MAX_RELEASE_PAGES: number;
 export const DEFAULT_ACTIVE_VERSION_WINDOW: number;
-export const DEFAULT_ACTIVE_VERSION_TTL_MS: number;
-export const DEFAULT_HISTORICAL_VERSION_TTL_MS: number;
 export type VersionCacheTier = "active" | "historical";
 export interface VersionOfficialSnapshot {
   kind: "official";
@@ -69,11 +67,6 @@ export interface CumulativeDownloadCountOptions {
   maxRetries?: number;
   retryDelayMs?: number;
 }
-export function createTieredVersionCache(options?: {
-  now?: () => number;
-  activeTtlMs?: number;
-  historicalTtlMs?: number;
-}): Required<VersionStatisticsCache>;
 export function validateDownloadCounts(value: unknown, version: string): DownloadCounts;
 export function loadDownloadCounts(
   version: string,
@@ -81,11 +74,6 @@ export function loadDownloadCounts(
   signal?: AbortSignal,
   options?: { cache?: RequestCache },
 ): Promise<DownloadCounts | null>;
-export function loadChannelDownloadCount(
-  channel: "stable" | "beta" | "nightly",
-  fetcher?: typeof fetch,
-  signal?: AbortSignal,
-): Promise<number | null>;
 export function loadCumulativeDownloadCount(
   fetcher?: typeof fetch,
   signal?: AbortSignal,

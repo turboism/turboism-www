@@ -89,7 +89,7 @@ test("SEO metadata, update API docs, and download/about links stay aligned with 
     downloadPage,
     /channel === 'beta' \? `\/docs\/\$\{lang\}\/beta\/use\/overview` : `\/docs\/\$\{lang\}\/use\/overview`/,
   );
-  assert.match(downloadPage, /defaultCompatibilityUrl\(lang\)/);
+  assert.match(downloadPage, /defaultCompatibilityUrl\(lang,\s*channel\)/);
   assert.doesNotMatch(downloadPage, /DEFAULT_COMPATIBILITY_URL/);
 
   assert.match(about, /docsPath\(lang\)/);

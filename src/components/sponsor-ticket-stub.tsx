@@ -7,16 +7,19 @@ import type { SponsorPlatformId } from "./sponsor-copy";
 import {
   drawStubFrame,
   getStubStripTextures,
-  PAD_BOTTOM_PX,
-  PAD_LEFT_PX,
-  PAD_RIGHT_PX,
-  PAD_TOP_PX,
   PLATFORM_PALETTES,
   STATIC_PROGRESS_EPSILON,
 } from "./sponsor-ticket-stub-renderer";
+import {
+  createTicketStubCanvasController,
+  MIN_STUB_DPR,
+  type TicketStubCanvasController,
+  type TicketStubCopy,
+  type TicketStubSize,
+} from "./sponsor-ticket-stub-controller";
 import styles from "./sponsor-page.module.css";
 
-const MIN_DPR = 2;
+const MIN_DPR = MIN_STUB_DPR;
 
 const SERRATION_WIDTH_PX = 5.5;
 const SERRATION_PITCH_PX = 10;
@@ -265,7 +268,9 @@ export function SponsorTicketStub({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const offscreenRef = useRef<HTMLCanvasElement | null>(null);
-  const sizeRef = useRef({ width: 88, height: 110, dpr: MIN_DPR });
+  const controllerRef = useRef<TicketStubCanvasController | null>(null);
+  const initialCopyRef = useRef<TicketStubCopy>({ platformId, index, ticketNumber });
+  const sizeRef = useRef<TicketStubSize>({ width: 88, height: 110, dpr: MIN_DPR });
   const hoverStateRef = useRef({
     isHovered: false,
     hoverPeek: 0,
@@ -353,57 +358,40 @@ export function SponsorTicketStub({
     };
   }, [platformId, pointerXNormRef, requestRedrawRef]);
 
-  // Size canvases responsively and rebuild offscreen stub texture when dimensions or copy change.
+  // Register ResizeObserver and allocate canvas buffers once per mount; only reallocate on actual size/DPR changes.
   useEffect(() => {
     const stage = stageRef.current;
     const canvas = canvasRef.current;
     if (!stage || !canvas) return;
 
-    ctxRef.current = canvas.getContext("2d");
-
     if (!offscreenRef.current) {
       offscreenRef.current = document.createElement("canvas");
     }
-    const offscreen = offscreenRef.current;
-    const offCtx = offscreen.getContext("2d");
-    if (!offCtx) return;
 
-    const syncSizeAndPaint = () => {
-      const rect = stage.getBoundingClientRect();
-      const width = Math.max(1, Math.round(rect.width || 88));
-      const height = Math.max(1, Math.round(rect.height || 110));
-      const dpr = Math.max(MIN_DPR, window.devicePixelRatio || 1);
+    const controller = createTicketStubCanvasController({
+      stage,
+      canvas,
+      offscreen: offscreenRef.current,
+      sizeRef,
+      ctxRef,
+      initialCopy: initialCopyRef.current,
+      paintOffscreen: buildOffscreenStub,
+      getCurrentDate: () => formatLocalTicketDate(),
+      onRender: () => renderStubFrame.current(),
+    });
+    controllerRef.current = controller;
+    controller.mount();
 
-      sizeRef.current = { width, height, dpr };
-
-      const canvasCssW = width + PAD_LEFT_PX + PAD_RIGHT_PX;
-      const canvasCssH = height + PAD_TOP_PX + PAD_BOTTOM_PX;
-      canvas.style.width = `${canvasCssW}px`;
-      canvas.style.height = `${canvasCssH}px`;
-      canvas.width = Math.round(canvasCssW * dpr);
-      canvas.height = Math.round(canvasCssH * dpr);
-
-      offscreen.width = Math.round(width * dpr);
-      offscreen.height = Math.round(height * dpr);
-
-      buildOffscreenStub(
-        offCtx,
-        dpr,
-        width,
-        height,
-        platformId,
-        index,
-        ticketNumber,
-        formatLocalTicketDate(),
-      );
-      renderStubFrame.current();
+    return () => {
+      controller.disconnect();
+      controllerRef.current = null;
     };
+  }, []);
 
-    syncSizeAndPaint();
-
-    const observer = new ResizeObserver(syncSizeAndPaint);
-    observer.observe(stage);
-    return () => observer.disconnect();
+  // Repaint only the offscreen stub texture when copy changes, without recreating ResizeObserver or canvas buffers.
+  useEffect(() => {
+    initialCopyRef.current = { platformId, index, ticketNumber };
+    controllerRef.current?.updateCopy({ platformId, index, ticketNumber });
   }, [platformId, index, ticketNumber]);
 
   // Drive the one-shot elastic hover/focus peel transition and stop rAF once settled.

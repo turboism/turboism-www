@@ -1,5 +1,5 @@
 import { getSharedReleaseHistory } from "@/lib/releases/cached-history";
-import { buildChangelogRssXml, RSS_CACHE_CONTROL, RSS_CONTENT_TYPE } from "../rss";
+import { createChangelogRssResponse } from "../rss";
 
 export const dynamic = "force-dynamic";
 
@@ -16,17 +16,5 @@ export async function GET(request: Request): Promise<Response> {
     });
   }
 
-  const { searchParams } = new URL(request.url);
-  const xml = buildChangelogRssXml(history, {
-    channel: searchParams.get("channel"),
-    lang: searchParams.get("lang"),
-  });
-
-  return new Response(xml, {
-    status: 200,
-    headers: {
-      "Content-Type": RSS_CONTENT_TYPE,
-      "Cache-Control": RSS_CACHE_CONTROL,
-    },
-  });
+  return createChangelogRssResponse(request, history);
 }

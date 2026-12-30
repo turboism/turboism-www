@@ -12,12 +12,12 @@ const homeCss = readFileSync(new URL("../src/app/violet-home.css", import.meta.u
 const dwell = /const ROTATE_MS = (\d+);/.exec(panelsSource)?.[1];
 
 test("the preview tabs advance on their own after a fixed dwell time", () => {
-  assert.equal(dwell, "6000");
+  assert.equal(dwell, "12000");
   assert.match(
     panelsSource,
     /setTab\(\(current\) => TABS\[\(TABS\.indexOf\(current\) \+ 1\) % TABS\.length\]\)/,
   );
-  assert.match(homeCss, /\.vh-acp \{[^}]*--vh-tab-rotate: 6000ms/);
+  assert.match(homeCss, /\.vh-acp \{[^}]*--vh-tab-rotate: 12000ms/);
   assert.match(
     homeCss,
     /\.vh-acp-tab\[aria-selected='true'\]\[data-progress='true'\]::after \{[^}]*animation: vh-tab-progress var\(--vh-tab-rotate\)/,
@@ -42,6 +42,13 @@ test("reading holds the rotation: hover, focus, background tab and scrolled away
     /new IntersectionObserver\(\(\[entry\]\) => setOffscreen\(!entry\.isIntersecting\)/,
   );
   assert.match(panelsSource, /if \(!rotating \|\| held\) return;/);
+});
+
+test("non-mouse pointerdown pauses rotation while excluding the rotate control", () => {
+  assert.match(
+    panelsSource,
+    /onPointerDown=\{\(event\) => \{\s*if \(event\.pointerType !== ["']mouse["'] && !onRotateControl\(event\.target\)\) \{\s*setIntent\(["']paused["']\);\s*\}\s*\}\}/,
+  );
 });
 
 test("picking a tab or pressing an arrow key stops the rotation, and the button can restart it", () => {

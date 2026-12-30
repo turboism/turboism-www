@@ -9,8 +9,6 @@ const RELEASE_TIMEOUT_MS = 15000;
 const STATISTICS_TIMEOUT_MS = 10000;
 const STATISTICS_CONCURRENCY = 8;
 export const DEFAULT_ACTIVE_VERSION_WINDOW = 10;
-export const DEFAULT_ACTIVE_VERSION_TTL_MS = 900 * 1000;
-export const DEFAULT_HISTORICAL_VERSION_TTL_MS = 86_400 * 1000;
 const DEFAULT_STATISTICS_MAX_RETRIES = 2;
 const DEFAULT_STATISTICS_RETRY_DELAY_MS = 100;
 const DEFAULT_CACHE_MODE = "no-store";
@@ -162,45 +160,6 @@ function isValidCachedVersionSnapshot(snapshot) {
   return false;
 }
 
-export function createTieredVersionCache({
-  now = Date.now,
-  activeTtlMs = DEFAULT_ACTIVE_VERSION_TTL_MS,
-  historicalTtlMs = DEFAULT_HISTORICAL_VERSION_TTL_MS,
-} = {}) {
-  const entries = new Map();
-  const staleSnapshots = new Map();
-
-  return {
-    async getOrLoad(version, tier, loader) {
-      const ttlMs = tier === "historical" ? historicalTtlMs : activeTtlMs;
-      const currentTime = now();
-      const existing = entries.get(version);
-      if (existing && existing.tier === tier && currentTime < existing.expiresAt) {
-        return existing.snapshot;
-      }
-      const snapshot = await loader();
-      if (!isValidCachedVersionSnapshot(snapshot)) {
-        throw new FatalStatisticsError("Invalid download statistics snapshot");
-      }
-      entries.set(version, {
-        tier,
-        snapshot,
-        expiresAt: now() + ttlMs,
-      });
-      staleSnapshots.set(version, snapshot);
-      return snapshot;
-    },
-    getStale(version) {
-      return staleSnapshots.get(version) ?? null;
-    },
-    setStale(version, snapshot) {
-      if (isValidCachedVersionSnapshot(snapshot)) {
-        staleSnapshots.set(version, snapshot);
-      }
-    },
-  };
-}
-
 function sleepWithSignal(ms, signal) {
   if (ms <= 0 || signal?.aborted) return Promise.resolve();
   return new Promise((resolve) => {
@@ -325,26 +284,6 @@ async function fetchVersionStatisticsWithRetry(version, fetcher, signal, options
 
 export async function loadDownloadCounts(version, fetcher = fetch, signal, options) {
   return (await readDownloadCounts(version, fetcher, signal, options)) ?? null;
-}
-
-export async function loadChannelDownloadCount(channel, fetcher = fetch, signal) {
-  if (signal?.aborted) return null;
-  try {
-    const timeout = AbortSignal.timeout(4000);
-    const res = await fetcher(`${API_ORIGIN}/v1/releases/${channel}.json`, {
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    });
-    if (!res.ok) return null;
-    const doc = await res.json();
-    const version = doc?.release?.version;
-    if (!version) return null;
-    const stats = await loadDownloadCounts(version, fetcher, signal);
-    return typeof stats?.total === "number" ? stats.total : null;
-  } catch {
-    return null;
-  }
 }
 
 async function resolveVersionSnapshot(version, tier, fetcher, signal, options) {

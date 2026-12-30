@@ -1,4 +1,5 @@
 export const CONTRIBUTORS_JSON_URL = "/thanks/contributors.json";
+export const MAX_VISIBLE_SUPPORTERS = 10;
 
 const ALLOWED_PROFILE_PROTOCOLS = new Set(["http:", "https:"]);
 
