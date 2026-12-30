@@ -12,7 +12,7 @@ import type { AcpCopy } from "./acp-demo-copy";
 const TABS: PanelsTabKey[] = ["acp", "perf", "features", "sdk"];
 
 /** Dwell time per tab; the CSS underline uses the same duration through --vh-tab-rotate. */
-const ROTATE_MS = 6000;
+const ROTATE_MS = 12000;
 
 function subscribeMotion(onChange: () => void) {
   const query = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -310,6 +310,11 @@ export function HomePanels({
         if (!onRotateControl(event.target)) setFocused(true);
       }}
       onBlur={() => setFocused(false)}
+      onPointerDown={(event) => {
+        if (event.pointerType !== "mouse" && !onRotateControl(event.target)) {
+          setIntent("paused");
+        }
+      }}
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") setHovered(true);
       }}

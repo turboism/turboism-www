@@ -246,7 +246,7 @@
    ACP preview. Colors and proportions follow the ACP plugin: mist sidebar,
    paper conversation, indigo selection, lavender composer.
    --------------------------------------------------------------------------- */
-.vh-acp { position: relative; grid-area: acp; justify-self: end; display: flex; flex-direction: column; width: 100%; max-width: 720px; min-width: 0; min-height: calc(clamp(420px, calc(100dvh - 304px), 610px) + 54px); isolation: isolate; --vh-tab-rotate: 6000ms; }
+.vh-acp { position: relative; grid-area: acp; justify-self: end; display: flex; flex-direction: column; width: 100%; max-width: 720px; min-width: 0; min-height: calc(clamp(420px, calc(100dvh - 304px), 610px) + 54px); isolation: isolate; --vh-tab-rotate: 12000ms; }
 .vh-acp::before { content: ''; position: absolute; z-index: -1; inset: 6% 3% -3%; background: radial-gradient(58% 58% at 50% 42%, rgba(106, 90, 205, .17), rgba(106, 90, 205, 0) 72%); filter: blur(26px); pointer-events: none; }
 .vh-acp-stage { position: relative; }
 .vh-acp-frame { position: relative; display: flex; flex-direction: column; height: clamp(420px, calc(100dvh - 304px), 610px); border: 1px solid #E1DCF1; border-radius: 10px; background: #EFF0FA; overflow: hidden; box-shadow: 0 38px 74px -46px rgba(48, 41, 75, .5), 0 10px 26px -20px rgba(48, 41, 75, .22), inset 0 1px 0 rgba(255, 255, 255, .9); animation: vh-acp-enter .72s cubic-bezier(.22, 1, .36, 1) both; transition: height .28s cubic-bezier(.22, 1, .36, 1); }
