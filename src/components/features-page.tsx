@@ -1,6 +1,6 @@
 "use client";
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from '@/components/locale-provider';
 import { BorderBeam } from '@/components/motion/border-beam';
 import { Reveal } from '@/components/motion/reveal';
@@ -12,8 +12,9 @@ import {
   DialogContent,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { docsPath } from '@/data/home-copy';
 import { toHtmlLang, type Language } from '@/lib/i18n';
-import type { FeaturesCopy, FeatureVideo } from './features-copy';
+import type { FeaturePillarId, FeaturesCopy, FeatureVideo } from './features-copy';
 import styles from './features-page.module.css';
 
 const EMBED_TIMEOUT_MS = 8000;
@@ -21,23 +22,29 @@ const HIGH_PRIORITY_CARD_COUNT = 3;
 const ABOVE_THE_FOLD_CARD_COUNT = 6;
 
 type PlayerState = 'loading' | 'ready' | 'failed';
+
 function VideoCard({
-  id,
-  title,
+  video,
+  lang,
   play,
+  readDocs,
   loading = 'lazy',
   fetchPriority,
   onPlay,
 }: {
-  id: string;
-  title: string;
+  video: FeatureVideo;
+  lang: Language;
   play: string;
+  readDocs: string;
   loading?: 'eager' | 'lazy';
   fetchPriority?: 'high' | 'auto';
   onPlay: (trigger: HTMLButtonElement) => void;
 }) {
+  const { id, title, summary, highlights, docHref } = video;
+  const resolvedDocHref = docHref ? docsPath(lang, docHref) : null;
+
   return (
-    <figure className={styles.card}>
+    <article className={styles.card}>
       <div className={styles.frame}>
         <button
           type="button"
@@ -56,8 +63,26 @@ function VideoCard({
           <span className={styles.play} aria-hidden="true">▶</span>
         </button>
       </div>
-      <figcaption>{title}</figcaption>
-    </figure>
+      <div className={styles.cardBody}>
+        <h3 className={styles.cardTitle}>{title}</h3>
+        <p className={styles.cardSummary}>{summary}</p>
+        {highlights.length > 0 && (
+          <ul className={styles.highlights}>
+            {highlights.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        )}
+        {resolvedDocHref && (
+          <div className={styles.cardFooter}>
+            <a className={styles.docLink} href={resolvedDocHref}>
+              {readDocs}
+              <span aria-hidden="true">→</span>
+            </a>
+          </div>
+        )}
+      </div>
+    </article>
   );
 }
 
@@ -78,6 +103,27 @@ export function FeaturesPage({
 
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  const pillarSections = useMemo(() => {
+    const grouped = new Map<FeaturePillarId, FeatureVideo[]>();
+    for (const pillar of text.pillars) {
+      grouped.set(pillar.id, []);
+    }
+    for (const video of videos) {
+      const bucket = grouped.get(video.pillar);
+      if (bucket) {
+        bucket.push(video);
+      }
+    }
+    let nextIndex = 0;
+    return text.pillars.map((pillar) => {
+      const items = (grouped.get(pillar.id) ?? []).map((video) => ({
+        video,
+        index: nextIndex++,
+      }));
+      return { pillar, items };
+    });
+  }, [text.pillars, videos]);
 
   const activeVideo = activeVideoId
     ? videos.find((video) => video.id === activeVideoId) ?? null
@@ -106,35 +152,75 @@ export function FeaturesPage({
   const directVideoUrl = activeVideo
     ? `https://www.bilibili.com/video/${activeVideo.id}`
     : '';
+  const activeDocUrl = activeVideo?.docHref
+    ? docsPath(lang, activeVideo.docHref)
+    : null;
 
   return (
     <div className={styles.site}>
       <SiteHeader lang={lang} setLang={setLang} />
       <main id="main-content" tabIndex={-1} className={styles.main} lang={toHtmlLang(lang)}>
-        <h1 className="sr-only">{text.title}</h1>
-        <div className={styles.grid}>
-          {videos.map(({ id, title }, index) => {
-            const isAboveTheFold = index < ABOVE_THE_FOLD_CARD_COUNT;
-            const isHighPriority = index < HIGH_PRIORITY_CARD_COUNT;
-
-            return (
-              <Reveal
-                key={id}
-                index={isAboveTheFold ? 0 : index - ABOVE_THE_FOLD_CARD_COUNT}
-                immediate={isAboveTheFold}
+        <header className={styles.hero}>
+          <h1 className={styles.title}>{text.title}</h1>
+          <p className={styles.lead}>{text.lead}</p>
+          <nav className={styles.pillarNav} aria-label={text.pillarNavLabel}>
+            {pillarSections.map(({ pillar, items }) => (
+              <a
+                key={pillar.id}
+                className={styles.pillarLink}
+                href={`#pillar-${pillar.id}`}
               >
-                <VideoCard
-                  id={id}
-                  title={title}
-                  play={text.play}
-                  loading={isAboveTheFold ? 'eager' : 'lazy'}
-                  fetchPriority={isHighPriority ? 'high' : undefined}
-                  onPlay={(trigger) => openVideo(id, trigger)}
-                />
-              </Reveal>
-            );
-          })}
+                <span>{pillar.title}</span>
+                <span className={styles.pillarCount} aria-hidden="true">
+                  {items.length}
+                </span>
+              </a>
+            ))}
+          </nav>
+        </header>
+
+        <div className={styles.pillars}>
+          {pillarSections.map(({ pillar, items }) => (
+            <section
+              key={pillar.id}
+              id={`pillar-${pillar.id}`}
+              aria-labelledby={`pillar-heading-${pillar.id}`}
+              className={styles.pillarSection}
+            >
+              <div className={styles.pillarHeader}>
+                <h2 id={`pillar-heading-${pillar.id}`} className={styles.pillarTitle}>
+                  {pillar.title}
+                </h2>
+                <p className={styles.pillarDesc}>{pillar.description}</p>
+              </div>
+              <div className={styles.grid}>
+                {items.map(({ video, index }) => {
+                  const isAboveTheFold = index < ABOVE_THE_FOLD_CARD_COUNT;
+                  const isHighPriority = index < HIGH_PRIORITY_CARD_COUNT;
+
+                  return (
+                    <Reveal
+                      key={video.id}
+                      index={isAboveTheFold ? 0 : index - ABOVE_THE_FOLD_CARD_COUNT}
+                      immediate={isAboveTheFold}
+                    >
+                      <VideoCard
+                        video={video}
+                        lang={lang}
+                        play={text.play}
+                        readDocs={text.readDocs}
+                        loading={isAboveTheFold ? 'eager' : 'lazy'}
+                        fetchPriority={isHighPriority ? 'high' : undefined}
+                        onPlay={(trigger) => openVideo(video.id, trigger)}
+                      />
+                    </Reveal>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
+
         <div className={styles.actions}>
           <Link className={styles.primary} href="/download">
             <BorderBeam variant="primary" />
@@ -166,9 +252,12 @@ export function FeaturesPage({
             {activeVideo && (
               <>
                 <div className={styles.modalHeader}>
-                  <DialogTitle className={styles.modalTitle}>
-                    {activeVideo.title}
-                  </DialogTitle>
+                  <div className={styles.modalHeadingGroup}>
+                    <DialogTitle className={styles.modalTitle}>
+                      {activeVideo.title}
+                    </DialogTitle>
+                    <p className={styles.modalSummary}>{activeVideo.summary}</p>
+                  </div>
                   <DialogClose
                     ref={closeButtonRef}
                     className={styles.modalClose}
@@ -177,7 +266,13 @@ export function FeaturesPage({
                     ✕
                   </DialogClose>
                 </div>
-                <div className={styles.modalPlayer}>
+                <div
+                  className={
+                    playerState === 'failed'
+                      ? `${styles.modalPlayer} ${styles.modalPlayerFallback}`
+                      : styles.modalPlayer
+                  }
+                >
                   {playerState !== 'failed' && (
                     <iframe
                       key={`${activeVideo.id}-${reloadKey}`}
@@ -209,6 +304,16 @@ export function FeaturesPage({
                     <div className={styles.playerFallback} role="alert">
                       <p className={styles.fallbackTitle}>{text.failedTitle}</p>
                       <p className={styles.fallbackBody}>{text.failedBody}</p>
+                      <div className={styles.fallbackSummaryCard}>
+                        <p className={styles.fallbackSummaryText}>{activeVideo.summary}</p>
+                        {activeVideo.highlights.length > 0 && (
+                          <ul className={styles.fallbackHighlights}>
+                            {activeVideo.highlights.map((item) => (
+                              <li key={item}>{item}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
                       <div className={styles.fallbackActions}>
                         <button
                           type="button"
@@ -217,6 +322,12 @@ export function FeaturesPage({
                         >
                           {text.retry}
                         </button>
+                        {activeDocUrl && (
+                          <a className={styles.externalLink} href={activeDocUrl}>
+                            {text.readDocs}
+                            <span aria-hidden="true">→</span>
+                          </a>
+                        )}
                         <a
                           className={styles.externalLink}
                           href={directVideoUrl}
@@ -231,6 +342,12 @@ export function FeaturesPage({
                   )}
                 </div>
                 <div className={styles.modalFooter}>
+                  {activeDocUrl && (
+                    <a className={styles.modalFooterLink} href={activeDocUrl}>
+                      {text.readDocs}
+                      <span aria-hidden="true">→</span>
+                    </a>
+                  )}
                   <a
                     className={styles.modalFooterLink}
                     href={directVideoUrl}

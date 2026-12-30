@@ -53,16 +53,15 @@ test("/roadmap redirects permanently to /changelog and /changelog delegates to C
   );
 });
 
-test("/features renders a screen-reader-only localized h1 without a visible page heading", () => {
+test("/features renders a visible localized h1, lead copy, and workflow pillar heading hierarchy inside main", () => {
   const features = readFileSync("src/components/features-page.tsx", "utf8");
   assert.equal(countMatches(features, /<main\b/g), 1);
   assert.equal(countMatches(features, /<h1\b/g), 1);
-  assert.match(features, /<h1 className="sr-only">\{text\.title\}<\/h1>/);
-  assert.doesNotMatch(
-    features,
-    /\{text\.(?:eyebrow|lead)\}/,
-    "the demo grid runs straight under the header, with no eyebrow or lead copy",
-  );
+  assert.doesNotMatch(features, /<h1[^>]*className="sr-only"/);
+  assert.match(features, /<h1[^>]*>\{text\.title\}<\/h1>/);
+  assert.match(features, /\{text\.lead\}/);
+  assert.match(features, /<h2\b[^>]*>\s*\{pillar\.title\}\s*<\/h2>/);
+  assert.match(features, /<h3\b[^>]*>\{title\}<\/h3>/);
 
   const mainStart = features.indexOf("<main");
   const h1Index = features.indexOf("<h1");

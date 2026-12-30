@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import test from "node:test";
+import {
+  featuresCopy,
+  getFeatureVideos,
+  type FeaturePillarId,
+} from "../src/components/features-copy";
+import { docsPath } from "../src/data/home-copy";
+import type { Language } from "../src/lib/i18n";
+
+const LOCALES: Language[] = ["en", "zh", "ja", "ko"];
+const EXPECTED_PILLARS: FeaturePillarId[] = ["modeling", "rigging", "assets", "workflow"];
+
+test("features-copy organizes all 16 features into 4 workflow pillars across all 4 locales", () => {
+  const baselineIds = getFeatureVideos("en").map((video) => video.id);
+  assert.equal(baselineIds.length, 16, "Expected all 16 feature videos");
+  assert.equal(new Set(baselineIds).size, 16, "Feature IDs must be unique");
+
+  for (const id of baselineIds) {
+    assert.ok(
+      existsSync(new URL(`../public/features/${id}.webp`, import.meta.url)),
+      `Expected thumbnail public/features/${id}.webp to exist`,
+    );
+  }
+
+  for (const locale of LOCALES) {
+    const copy = featuresCopy[locale];
+    assert.ok(copy.title.trim().length > 0, `${locale} title must be non-empty`);
+    assert.ok(copy.lead.trim().length > 0, `${locale} lead must be non-empty`);
+    assert.ok(copy.pillarNavLabel.trim().length > 0, `${locale} pillarNavLabel must be non-empty`);
+    assert.ok(copy.readDocs.trim().length > 0, `${locale} readDocs must be non-empty`);
+    assert.deepEqual(
+      copy.pillars.map((pillar) => pillar.id),
+      EXPECTED_PILLARS,
+      `${locale} pillars must match expected workflow pillar order`,
+    );
+
+    for (const pillar of copy.pillars) {
+      assert.ok(
+        pillar.title.trim().length > 0,
+        `${locale} pillar ${pillar.id} title must be non-empty`,
+      );
+      assert.ok(
+        pillar.description.trim().length > 0,
+        `${locale} pillar ${pillar.id} description must be non-empty`,
+      );
+    }
+
+    const videos = getFeatureVideos(locale);
+    assert.deepEqual(
+      videos.map((video) => video.id),
+      baselineIds,
+      `${locale} feature list must preserve all 16 IDs`,
+    );
+
+    const counts = new Map<FeaturePillarId, number>();
+    for (const video of videos) {
+      assert.ok(
+        EXPECTED_PILLARS.includes(video.pillar),
+        `${locale} feature ${video.id} has unknown pillar ${video.pillar}`,
+      );
+      assert.ok(
+        video.title.trim().length > 0,
+        `${locale} feature ${video.id} title must be non-empty`,
+      );
+      assert.ok(
+        video.summary.trim().length > 0,
+        `${locale} feature ${video.id} summary must be non-empty`,
+      );
+      assert.ok(
+        video.highlights.length >= 2 && video.highlights.every((item) => item.trim().length > 0),
+        `${locale} feature ${video.id} must provide non-empty highlights`,
+      );
+      assert.ok(
+        video.docHref && docsPath(locale, video.docHref).startsWith(`/docs/${locale}/`),
+        `${locale} feature ${video.id} must have a valid locale-aware docHref`,
+      );
+      counts.set(video.pillar, (counts.get(video.pillar) ?? 0) + 1);
+    }
+
+    for (const pillarId of EXPECTED_PILLARS) {
+      assert.ok(
+        (counts.get(pillarId) ?? 0) >= 2,
+        `${locale} pillar ${pillarId} must contain at least 2 features`,
+      );
+    }
+  }
+});
+
+test("FeaturesPage renders pillar navigation, card summaries, docs links, and enriched timeout fallback", () => {
+  const source = readFileSync(
+    new URL("../src/components/features-page.tsx", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(source, /aria-label=\{text\.pillarNavLabel\}/);
+  assert.match(source, /href=\{`#pillar-\$\{pillar\.id\}`\}/);
+  assert.match(source, /id=\{`pillar-\$\{pillar\.id\}`\}/);
+  assert.match(source, /aria-labelledby=\{`pillar-heading-\$\{pillar\.id\}`\}/);
+  assert.match(source, /docsPath\(lang,\s*docHref\)/);
+  assert.match(source, /docsPath\(lang,\s*activeVideo\.docHref\)/);
+  assert.match(source, /className=\{styles\.fallbackSummaryCard\}/);
+  assert.match(source, /className=\{styles\.fallbackHighlights\}/);
+  assert.match(source, /\{text\.readDocs\}/);
+});
