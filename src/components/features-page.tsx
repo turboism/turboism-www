@@ -17,17 +17,23 @@ import type { FeaturesCopy, FeatureVideo } from './features-copy';
 import styles from './features-page.module.css';
 
 const EMBED_TIMEOUT_MS = 8000;
+const HIGH_PRIORITY_CARD_COUNT = 3;
+const ABOVE_THE_FOLD_CARD_COUNT = 6;
 
 type PlayerState = 'loading' | 'ready' | 'failed';
 function VideoCard({
   id,
   title,
   play,
+  loading = 'lazy',
+  fetchPriority,
   onPlay,
 }: {
   id: string;
   title: string;
   play: string;
+  loading?: 'eager' | 'lazy';
+  fetchPriority?: 'high' | 'auto';
   onPlay: (trigger: HTMLButtonElement) => void;
 }) {
   return (
@@ -43,7 +49,8 @@ function VideoCard({
             alt=""
             width={800}
             height={450}
-            loading="lazy"
+            loading={loading}
+            fetchPriority={fetchPriority}
             decoding="async"
           />
           <span className={styles.play} aria-hidden="true">▶</span>
@@ -106,16 +113,27 @@ export function FeaturesPage({
       <main id="main-content" tabIndex={-1} className={styles.main} lang={toHtmlLang(lang)}>
         <h1 className="sr-only">{text.title}</h1>
         <div className={styles.grid}>
-          {videos.map(({ id, title }, index) => (
-            <Reveal key={id} index={index}>
-              <VideoCard
-                id={id}
-                title={title}
-                play={text.play}
-                onPlay={(trigger) => openVideo(id, trigger)}
-              />
-            </Reveal>
-          ))}
+          {videos.map(({ id, title }, index) => {
+            const isAboveTheFold = index < ABOVE_THE_FOLD_CARD_COUNT;
+            const isHighPriority = index < HIGH_PRIORITY_CARD_COUNT;
+
+            return (
+              <Reveal
+                key={id}
+                index={isAboveTheFold ? 0 : index - ABOVE_THE_FOLD_CARD_COUNT}
+                immediate={isAboveTheFold}
+              >
+                <VideoCard
+                  id={id}
+                  title={title}
+                  play={text.play}
+                  loading={isAboveTheFold ? 'eager' : 'lazy'}
+                  fetchPriority={isHighPriority ? 'high' : undefined}
+                  onPlay={(trigger) => openVideo(id, trigger)}
+                />
+              </Reveal>
+            );
+          })}
         </div>
         <div className={styles.actions}>
           <Link className={styles.primary} href="/download">
