@@ -304,16 +304,15 @@ export function FeaturesPage({
                     <div className={styles.playerFallback} role="alert">
                       <p className={styles.fallbackTitle}>{text.failedTitle}</p>
                       <p className={styles.fallbackBody}>{text.failedBody}</p>
-                      <div className={styles.fallbackSummaryCard}>
-                        <p className={styles.fallbackSummaryText}>{activeVideo.summary}</p>
-                        {activeVideo.highlights.length > 0 && (
+                      {activeVideo.highlights.length > 0 && (
+                        <div className={styles.fallbackSummaryCard}>
                           <ul className={styles.fallbackHighlights}>
                             {activeVideo.highlights.map((item) => (
                               <li key={item}>{item}</li>
                             ))}
                           </ul>
-                        )}
-                      </div>
+                        </div>
+                      )}
                       <div className={styles.fallbackActions}>
                         <button
                           type="button"
@@ -341,23 +340,25 @@ export function FeaturesPage({
                     </div>
                   )}
                 </div>
-                <div className={styles.modalFooter}>
-                  {activeDocUrl && (
-                    <a className={styles.modalFooterLink} href={activeDocUrl}>
-                      {text.readDocs}
-                      <span aria-hidden="true">→</span>
+                {playerState !== 'failed' && (
+                  <div className={styles.modalFooter}>
+                    {activeDocUrl && (
+                      <a className={styles.modalFooterLink} href={activeDocUrl}>
+                        {text.readDocs}
+                        <span aria-hidden="true">→</span>
+                      </a>
+                    )}
+                    <a
+                      className={styles.modalFooterLink}
+                      href={directVideoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {text.openBilibili}
+                      <span aria-hidden="true">↗</span>
                     </a>
-                  )}
-                  <a
-                    className={styles.modalFooterLink}
-                    href={directVideoUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {text.openBilibili}
-                    <span aria-hidden="true">↗</span>
-                  </a>
-                </div>
+                  </div>
+                )}
               </>
             )}
           </DialogContent>
