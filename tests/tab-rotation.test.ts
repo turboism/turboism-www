@@ -114,3 +114,53 @@ test("HomePanels scopes tab keyboard shortcuts to role=tablist and ignores non-t
     /if \(!\(event\.target instanceof Element\) \|\| !event\.target\.closest\('\[role="tab"\]'\)\) return;/,
   );
 });
+
+test("hero tab progress uses composited scaleX, backdrop avoids filter blur, and outer section drops onPointerMove", () => {
+  const keyframesBlock = /@keyframes vh-tab-progress \{[^}]*\{[^}]*\}[^}]*\{[^}]*\}[^}]*\}/.exec(
+    homeCss,
+  )?.[0];
+  assert.ok(keyframesBlock, "@keyframes vh-tab-progress block must exist");
+  assert.match(keyframesBlock, /transform:\s*scaleX\(0\)/);
+  assert.match(keyframesBlock, /transform:\s*scaleX\(1\)/);
+  assert.doesNotMatch(keyframesBlock, /background-size/);
+
+  const progressAfterRule =
+    /\.vh-acp-tab\[aria-selected='true'\]\[data-progress='true'\]::after \{[^}]*\}/.exec(
+      homeCss,
+    )?.[0];
+  assert.ok(progressAfterRule, "active progress ::after rule must exist");
+  assert.match(progressAfterRule, /transform-origin:\s*left center/);
+  assert.match(progressAfterRule, /will-change:\s*transform/);
+  assert.doesNotMatch(progressAfterRule, /background-size/);
+
+  const progressBeforeRule =
+    /\.vh-acp-tab\[aria-selected='true'\]\[data-progress='true'\]::before \{[^}]*\}/.exec(
+      homeCss,
+    )?.[0];
+  assert.ok(progressBeforeRule, "active progress ::before track rule must exist");
+  assert.match(progressBeforeRule, /background:\s*#E9E4F9/);
+  assert.match(progressBeforeRule, /pointer-events:\s*none/);
+
+  const backdropRule = /\.vh-acp::before \{[^}]*\}/.exec(homeCss)?.[0];
+  assert.ok(backdropRule, ".vh-acp::before rule must exist");
+  assert.doesNotMatch(backdropRule, /filter:\s*blur/);
+
+  const sectionOpenTag = /<section\b[\s\S]*?(?=<div className="vh-acp-tabbar">)/.exec(
+    panelsSource,
+  )?.[0];
+  assert.ok(sectionOpenTag, "outer HomePanels <section> opening tag must exist");
+  assert.doesNotMatch(
+    sectionOpenTag,
+    /\bonPointerMove=/,
+    "outer <section> must not bind onPointerMove",
+  );
+
+  const rotateButtonOpenTag =
+    /<button\b[^>]*className="vh-acp-rotate"[\s\S]*?(?=<span\s+className="vh-acp-rotate-glyph")/.exec(
+      panelsSource,
+    )?.[0];
+  assert.ok(rotateButtonOpenTag, ".vh-acp-rotate button opening tag must exist");
+  assert.match(rotateButtonOpenTag, /\bonPointerEnter=/);
+  assert.match(rotateButtonOpenTag, /\bonPointerLeave=/);
+  assert.match(rotateButtonOpenTag, /section\.current\?\.contains\(event\.relatedTarget\)/);
+});

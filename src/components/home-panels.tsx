@@ -318,9 +318,6 @@ export function HomePanels({
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") setHovered(true);
       }}
-      onPointerMove={(event) => {
-        if (event.pointerType === "mouse" && onRotateControl(event.target)) setHovered(false);
-      }}
       onPointerLeave={(event) => {
         if (event.pointerType === "mouse") setHovered(false);
       }}
@@ -353,6 +350,18 @@ export function HomePanels({
           type="button"
           className="vh-acp-rotate"
           aria-label={rotating ? copy.rotate.pause : copy.rotate.resume}
+          onPointerEnter={(event) => {
+            if (event.pointerType === "mouse") setHovered(false);
+          }}
+          onPointerLeave={(event) => {
+            if (
+              event.pointerType === "mouse" &&
+              event.relatedTarget instanceof Node &&
+              section.current?.contains(event.relatedTarget)
+            ) {
+              setHovered(true);
+            }
+          }}
           onClick={() => setIntent(rotating ? "paused" : "playing")}
         >
           <span
