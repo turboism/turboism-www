@@ -11,6 +11,21 @@ import type { Language } from "../src/lib/i18n";
 
 const LOCALES: Language[] = ["en", "zh", "ja", "ko"];
 const EXPECTED_PILLARS: FeaturePillarId[] = ["modeling", "rigging", "assets", "workflow"];
+const VERIFIED_DOC_HREFS = new Set(["use/first-party-plugins", "reference/keyboard-shortcuts"]);
+
+const MARKETPLACE_TERMS: Record<Language, RegExp> = {
+  en: /Plugin Market/i,
+  zh: /插件市场/,
+  ja: /プラグインマーケット/,
+  ko: /플러그인 마켓/,
+};
+
+const RUNTIME_BUILTIN_TERMS: Record<Language, RegExp> = {
+  en: /runtime/i,
+  zh: /运行时内置/,
+  ja: /ランタイム組み込み/,
+  ko: /런타임 내장/,
+};
 
 test("features-copy organizes all 16 features into 4 workflow pillars across all 4 locales", () => {
   const baselineIds = getFeatureVideos("en").map((video) => video.id);
@@ -76,6 +91,10 @@ test("features-copy organizes all 16 features into 4 workflow pillars across all
         video.docHref && docsPath(locale, video.docHref).startsWith(`/docs/${locale}/`),
         `${locale} feature ${video.id} must have a valid locale-aware docHref`,
       );
+      assert.ok(
+        video.docHref && VERIFIED_DOC_HREFS.has(video.docHref),
+        `${locale} feature ${video.id} docHref (${video.docHref}) must be in the verified doc path allowlist`,
+      );
       counts.set(video.pillar, (counts.get(video.pillar) ?? 0) + 1);
     }
 
@@ -85,6 +104,70 @@ test("features-copy organizes all 16 features into 4 workflow pillars across all
         `${locale} pillar ${pillarId} must contain at least 2 features`,
       );
     }
+  }
+});
+
+test("features-copy routes and localized capability descriptions stay aligned with docs and releases", () => {
+  for (const locale of LOCALES) {
+    const videosById = new Map(getFeatureVideos(locale).map((video) => [video.id, video]));
+
+    const perfVideo = videosById.get("BV1tk1szSE6e");
+    assert.ok(perfVideo, `${locale} must include BV1tk1szSE6e`);
+    assert.equal(
+      perfVideo.docHref,
+      "use/first-party-plugins",
+      `${locale} BV1tk1szSE6e must link to use/first-party-plugins`,
+    );
+
+    const shortcutsVideo = videosById.get("BV1U2ni6uE3j");
+    assert.ok(shortcutsVideo, `${locale} must include BV1U2ni6uE3j`);
+    assert.equal(
+      shortcutsVideo.docHref,
+      "reference/keyboard-shortcuts",
+      `${locale} BV1U2ni6uE3j must link to reference/keyboard-shortcuts`,
+    );
+    assert.ok(
+      shortcutsVideo.summary.includes("Ctrl+K") && shortcutsVideo.summary.includes("Cmd+K"),
+      `${locale} BV1U2ni6uE3j summary must mention both Ctrl+K and Cmd+K`,
+    );
+    const shortcutsHighlights = shortcutsVideo.highlights.join(" ");
+    assert.ok(
+      shortcutsHighlights.includes("Ctrl+K") && shortcutsHighlights.includes("Cmd+K"),
+      `${locale} BV1U2ni6uE3j highlights must mention both Ctrl+K and Cmd+K`,
+    );
+
+    const paramLockVideo = videosById.get("BV1r8WB6zE36");
+    assert.ok(paramLockVideo, `${locale} must include BV1r8WB6zE36`);
+    assert.match(
+      paramLockVideo.summary,
+      MARKETPLACE_TERMS[locale],
+      `${locale} BV1r8WB6zE36 summary must clarify Plugin Market availability`,
+    );
+    assert.match(
+      paramLockVideo.highlights.join(" "),
+      MARKETPLACE_TERMS[locale],
+      `${locale} BV1r8WB6zE36 highlights must clarify Plugin Market availability`,
+    );
+
+    const atlasLockVideo = videosById.get("BV1pFyWziEZu");
+    assert.ok(atlasLockVideo, `${locale} must include BV1pFyWziEZu`);
+    assert.match(
+      atlasLockVideo.summary,
+      RUNTIME_BUILTIN_TERMS[locale],
+      `${locale} BV1pFyWziEZu summary must clarify built-in runtime capability`,
+    );
+    assert.match(
+      atlasLockVideo.highlights.join(" "),
+      RUNTIME_BUILTIN_TERMS[locale],
+      `${locale} BV1pFyWziEZu highlights must clarify built-in runtime capability`,
+    );
+
+    const copy = featuresCopy[locale];
+    assert.match(
+      copy.lead,
+      MARKETPLACE_TERMS[locale],
+      `${locale} lead must distinguish Plugin Market extensions alongside built-in and first-party capabilities`,
+    );
   }
 });
 

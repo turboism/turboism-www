@@ -193,16 +193,16 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "파라미터 잠금 및 동기화",
     },
     summary: {
-      en: "Lock and synchronize checked parameters in real time with normalized range mapping so paired controls stay in step",
-      zh: "实时锁定并联动已勾选的参数，自动按归一化区间映射数值，让成对控制器同步变化",
-      ja: "選択したパラメータを正規化レンジでリアルタイム同期・ロックし、連動する動きを崩さず調整できます",
-      ko: "선택한 파라미터를 정규화된 범위로 실시간 잠금·동기화해 연동 컨트롤을 일관되게 조정합니다",
+      en: "Parameter Sync ships bundled by default with normalized range mapping, while Parameter Lock is available on demand from the Plugin Market in current releases",
+      zh: "Parameter Sync 随安装包默认提供并支持归一化区间映射，Parameter Lock 在当前已发布通道中可通过插件市场按需安装",
+      ja: "正規化レンジ対応の Parameter Sync は初期同梱されており、Parameter Lock は現行リリースではプラグインマーケットから必要に応じて導入できます",
+      ko: "정규화 범위 매핑을 지원하는 Parameter Sync는 기본 제공되며, Parameter Lock은 현재 배포 채널의 플러그인 마켓에서 필요 시 설치할 수 있습니다",
     },
     highlights: {
-      en: ["Real-time parameter sync", "Normalized range mapping"],
-      zh: ["实时联动同步", "归一化区间映射"],
-      ja: ["リアルタイム同期", "正規化レンジ対応"],
-      ko: ["실시간 파라미터 동기화", "정규화 범위 매핑"],
+      en: ["Bundled Parameter Sync", "Parameter Lock via Plugin Market"],
+      zh: ["默认内置参数同步", "参数锁定经插件市场安装"],
+      ja: ["Parameter Sync 初期同梱", "Parameter Lock はプラグインマーケット導入"],
+      ko: ["Parameter Sync 기본 제공", "Parameter Lock 플러그인 마켓 설치"],
     },
   },
   {
@@ -285,22 +285,22 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "텍스처 아틀라스 모델 이미지 잠금",
     },
     summary: {
-      en: "Lock placed model images inside the texture atlas editor to prevent accidental moves while organizing remaining parts",
-      zh: "在纹理集编辑器中锁定已排布的模型图像，整理其余部件时避免误触移位",
-      ja: "テクスチャアトラス上で配置済みのモデル画像をロックし、他パーツ整理中の誤操作を防ぎます",
-      ko: "텍스처 아틀라스에서 배치된 모델 이미지를 잠가 다른 파츠를 정리할 때 실수로 움직이는 일을 방지합니다",
+      en: "Built into the Turboism runtime rather than shipped as a standalone plugin, locking placed model images in the texture atlas editor to prevent accidental moves",
+      zh: "作为 Turboism 运行时内置能力提供（非独立插件包），可在纹理集编辑器中锁定已排布的模型图像，整理其余部件时避免误触移位",
+      ja: "独立プラグインではなく Turboism ランタイム組み込み機能として提供され、テクスチャアトラス上で配置済みのモデル画像をロックして誤移動を防ぎます",
+      ko: "독립 플러그인이 아닌 Turboism 런타임 내장 기능으로 제공되며, 텍스처 아틀라스에서 배치된 모델 이미지를 잠가 다른 파츠 정리 중 실수로 움직이는 일을 방지합니다",
     },
     highlights: {
-      en: ["Protect finalized layouts", "Safer atlas packing"],
-      zh: ["锁定已定稿排布", "防止排图误操作"],
-      ja: ["配置済み画像を保護", "誤移動を防止"],
-      ko: ["확정된 배치 보호", "안전한 아틀라스 정리"],
+      en: ["Built-in runtime capability", "Protect finalized atlas layouts"],
+      zh: ["运行时内置能力", "锁定已定稿排布"],
+      ja: ["ランタイム組み込み機能", "配置済み画像を保護"],
+      ko: ["런타임 내장 기능", "확정된 배치 보호"],
     },
   },
   {
     id: "BV1U2ni6uE3j",
     pillar: "workflow",
-    docHref: "use/first-party-plugins",
+    docHref: "reference/keyboard-shortcuts",
     title: {
       en: "Shortcuts and command palette",
       zh: "快捷键和命令面板",
@@ -308,16 +308,16 @@ const featureEntries: LocalizedFeatureEntry[] = [
       ko: "단축키와 명령 팔레트",
     },
     summary: {
-      en: "Press Ctrl+K to search and trigger Cubism or Turboism commands immediately, paired with unified keybinding management",
-      zh: "按下 Ctrl+K 唤出全局命令面板即时搜索执行命令，并统一管理 Cubism 与插件快捷键",
-      ja: "Ctrl+K でグローバルコマンドパレットを開き、Cubism と Turboism の操作を即座に検索・実行できます",
-      ko: "Ctrl+K 명령 팔레트로 Cubism과 Turboism 기능을 즉시 검색·실행하고 단축키를 통합 관리합니다",
+      en: "Press Ctrl+K / Cmd+K to search and trigger Cubism or Turboism commands immediately, paired with unified keybinding management",
+      zh: "按下 Ctrl+K / Cmd+K 唤出全局命令面板即时搜索执行命令，并统一管理 Cubism 与插件快捷键",
+      ja: "Ctrl+K / Cmd+K でグローバルコマンドパレットを開き、Cubism と Turboism の操作を即座に検索・実行できます",
+      ko: "Ctrl+K / Cmd+K 명령 팔레트로 Cubism과 Turboism 기능을 즉시 검색·실행하고 단축키를 통합 관리합니다",
     },
     highlights: {
-      en: ["Global Ctrl+K palette", "Custom keybindings"],
-      zh: ["Ctrl+K 全局搜索执行", "统一自定义快捷键"],
-      ja: ["Ctrl+K 即時検索", "ショートカット管理"],
-      ko: ["Ctrl+K 전역 명령 검색", "맞춤 단축키 관리"],
+      en: ["Global Ctrl+K / Cmd+K palette", "Custom keybindings"],
+      zh: ["Ctrl+K / Cmd+K 全局搜索", "统一自定义快捷键"],
+      ja: ["Ctrl+K / Cmd+K 即時検索", "ショートカット管理"],
+      ko: ["Ctrl+K / Cmd+K 전역 검색", "맞춤 단축키 관리"],
     },
   },
   {
@@ -392,7 +392,7 @@ const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV1tk1szSE6e",
     pillar: "workflow",
-    docHref: "use/overview",
+    docHref: "use/first-party-plugins",
     title: {
       en: "Performance optimizations",
       zh: "性能优化",
@@ -428,7 +428,7 @@ export function getFeatureVideos(lang: Language): FeatureVideo[] {
 export const featuresCopy: Record<Language, FeaturesCopy> = {
   en: {
     title: "Built for every stage of Live2D rigging",
-    lead: "Explore 16 first-party capabilities organized by workflow pillar — scan summaries and jump to documentation right away, or open any clip for a quick demo.",
+    lead: "Explore 16 built-in runtime capabilities, bundled first-party plugins, and Plugin Market extensions organized by workflow pillar — scan summaries and jump to documentation right away, or open any clip for a quick demo.",
     pillarNavLabel: "Workflow pillars",
     pillars: [
       {
@@ -441,7 +441,7 @@ export const featuresCopy: Record<Language, FeaturesCopy> = {
         id: "rigging",
         title: "Parameters & Rigging",
         description:
-          "Batch-migrate bindings and lock or synchronize paired parameters without repetitive manual tweaks.",
+          "Batch-migrate parameter bindings, synchronize paired controls out of the box, and add on-demand parameter locking from the Plugin Market.",
       },
       {
         id: "assets",
@@ -470,7 +470,7 @@ export const featuresCopy: Record<Language, FeaturesCopy> = {
   },
   zh: {
     title: "覆盖 Live2D 创作全流程的核心能力",
-    lead: "按建模变形、参数绑定、资源导入与日常效率四大工作流支柱整理 16 项内置能力——无需逐个播放视频即可速览要点并直达文档。",
+    lead: "按建模变形、参数绑定、资源导入与日常效率四大工作流支柱整理 16 项内置能力、第一方插件与插件市场扩展能力——无需逐个播放视频即可速览要点并直达文档。",
     pillarNavLabel: "工作流支柱导航",
     pillars: [
       {
@@ -481,7 +481,8 @@ export const featuresCopy: Record<Language, FeaturesCopy> = {
       {
         id: "rigging",
         title: "参数与绑定",
-        description: "批量迁移参数绑定并实时锁定同步成对参数，减少繁琐重复的调参工作。",
+        description:
+          "批量迁移参数绑定、开箱同步成对参数，并可从插件市场按需安装参数锁定，减少繁琐重复的调参工作。",
       },
       {
         id: "assets",
@@ -508,7 +509,7 @@ export const featuresCopy: Record<Language, FeaturesCopy> = {
   },
   ja: {
     title: "Live2D 制作の全工程を支える機能",
-    lead: "モデリング、リギング、素材インポート、作業効率の 4 つの柱で 16 の機能を整理しました。動画を再生しなくても要約とドキュメントから全体像を把握できます。",
+    lead: "モデリング、リギング、素材インポート、作業効率の 4 つの柱で、ランタイム組み込み機能・同梱ファーストパーティプラグイン・プラグインマーケット拡張の 16 機能を整理しました。動画を再生しなくても要約とドキュメントから全体像を把握できます。",
     pillarNavLabel: "ワークフローの柱",
     pillars: [
       {
@@ -521,7 +522,7 @@ export const featuresCopy: Record<Language, FeaturesCopy> = {
         id: "rigging",
         title: "パラメータとリギング",
         description:
-          "パラメータ割り当ての一括移行やリアルタイム同期で、反復的なリギング作業を効率化します。",
+          "パラメータ割り当ての一括移行や同梱のリアルタイム同期に加え、プラグインマーケットのパラメータロックで反復的なリギング作業を効率化します。",
       },
       {
         id: "assets",
@@ -550,7 +551,7 @@ export const featuresCopy: Record<Language, FeaturesCopy> = {
   },
   ko: {
     title: "Live2D 리깅 전 과정을 위한 핵심 기능",
-    lead: "모델링, 리깅, 에셋 가져오기, 작업 효율의 4가지 워크플로 축으로 16개 기능을 정리했습니다. 영상을 재생하지 않아도 요약과 문서 링크로 빠르게 살펴볼 수 있습니다.",
+    lead: "모델링, 리깅, 에셋 가져오기, 작업 효율의 4가지 워크플로 축으로 런타임 내장 기능, 기본 제공 퍼스트 파티 플러그인, 플러그인 마켓 확장 등 16개 기능을 정리했습니다. 영상을 재생하지 않아도 요약과 문서 링크로 빠르게 살펴볼 수 있습니다.",
     pillarNavLabel: "워크플로 영역 탐색",
     pillars: [
       {
@@ -563,7 +564,7 @@ export const featuresCopy: Record<Language, FeaturesCopy> = {
         id: "rigging",
         title: "파라미터 및 리깅",
         description:
-          "파라미터 바인딩 일괄 이전과 실시간 잠금·동기화로 반복적인 리깅 조정을 줄여줍니다.",
+          "파라미터 바인딩 일괄 이전과 기본 제공 실시간 동기화에 더해 플러그인 마켓의 파라미터 잠금으로 반복적인 리깅 조정을 줄여줍니다.",
       },
       {
         id: "assets",
