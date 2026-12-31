@@ -77,6 +77,7 @@ function VideoCard({
           <div className={styles.cardFooter}>
             <a className={styles.docLink} href={resolvedDocHref}>
               {readDocs}
+              <span className="sr-only">{` (${title})`}</span>
               <span aria-hidden="true">→</span>
             </a>
           </div>
