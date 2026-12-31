@@ -6,6 +6,10 @@ const downloadPageSource = readFileSync(
   new URL("../src/components/download-page.tsx", import.meta.url),
   "utf8",
 );
+const releaseNotesSectionSource = readFileSync(
+  new URL("../src/components/release-notes-section.tsx", import.meta.url),
+  "utf8",
+);
 const changelogPageSource = readFileSync(
   new URL("../src/components/changelog-page.tsx", import.meta.url),
   "utf8",
@@ -19,36 +23,41 @@ const revealSource = readFileSync(
   "utf8",
 );
 
-test("DownloadPageView keeps one persistent release notes toggle button with aria-expanded, aria-controls, and reduced-motion scrolling", () => {
+test("ReleaseNotesSection keeps one persistent release notes toggle button with aria-expanded, aria-controls, and reduced-motion scrolling", () => {
+  // DownloadPageView delegates release notes rendering to the isolated ReleaseNotesSection component.
+  assert.match(downloadPageSource, /<ReleaseNotesSection\b/);
+
   // Creates a unique ID for the release notes container and binds it on notesBody.
-  assert.match(downloadPageSource, /const\s+notesBodyId\s*=\s*useId\(\)/);
+  assert.match(releaseNotesSectionSource, /const\s+notesBodyId\s*=\s*useId\(\)/);
   assert.match(
-    downloadPageSource,
+    releaseNotesSectionSource,
     /<div\s+id=\{notesBodyId\}\s+ref=\{notesContentRef\}\s+className=\{styles\.notesBody\}>/,
   );
 
   // Renders exactly one persistent notesToggleButton instead of two conditionally swapped buttons.
-  const toggleButtonMatches = downloadPageSource.match(/className=\{styles\.notesToggleButton\}/g);
+  const toggleButtonMatches = releaseNotesSectionSource.match(
+    /className=\{styles\.notesToggleButton\}/g,
+  );
   assert.equal(
     toggleButtonMatches?.length ?? 0,
     1,
-    "DownloadPageView must render one persistent notesToggleButton so focus is preserved on toggle",
+    "ReleaseNotesSection must render one persistent notesToggleButton so focus is preserved on toggle",
   );
-  assert.doesNotMatch(downloadPageSource, /\{isTooLong\s*&&\s*!isExpanded\s*&&/);
-  assert.doesNotMatch(downloadPageSource, /\{isTooLong\s*&&\s*isExpanded\s*&&/);
+  assert.doesNotMatch(releaseNotesSectionSource, /\{isTooLong\s*&&\s*!isExpanded\s*&&/);
+  assert.doesNotMatch(releaseNotesSectionSource, /\{isTooLong\s*&&\s*isExpanded\s*&&/);
   assert.match(
-    downloadPageSource,
+    releaseNotesSectionSource,
     /\{isTooLong\s*&&\s*\(\s*<div\s+className=\{isExpanded\s*\?\s*styles\.notesCollapseRow\s*:\s*styles\.notesFade\}>/,
   );
 
   // Exposes programmatic disclosure state and target container relationship.
-  assert.match(downloadPageSource, /aria-expanded=\{isExpanded\}/);
-  assert.match(downloadPageSource, /aria-controls=\{notesBodyId\}/);
+  assert.match(releaseNotesSectionSource, /aria-expanded=\{isExpanded\}/);
+  assert.match(releaseNotesSectionSource, /aria-controls=\{notesBodyId\}/);
 
   // Respects prefers-reduced-motion before smooth-scrolling on collapse.
-  assert.match(downloadPageSource, /prefers-reduced-motion:\s*reduce/);
+  assert.match(releaseNotesSectionSource, /prefers-reduced-motion:\s*reduce/);
   assert.match(
-    downloadPageSource,
+    releaseNotesSectionSource,
     /scrollIntoView\(\{\s*behavior:\s*prefersReducedMotion\s*\?\s*['"]auto['"]\s*:\s*['"]smooth['"],\s*block:\s*['"]nearest['"],?\s*\}\)/,
   );
 });
