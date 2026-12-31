@@ -47,7 +47,7 @@ const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV1rPnN6qEzy",
     pillar: "modeling",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "Selection brush",
       zh: "选区笔刷",
@@ -70,7 +70,7 @@ const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV12YnN6mEqB",
     pillar: "modeling",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "Real-time mirroring for warp deformers",
       zh: "弯曲变形器镜像对称编辑",
@@ -93,7 +93,7 @@ const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV1tYnz61Eyo",
     pillar: "modeling",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "One-click bounding box mirror for warp deformers",
       zh: "弯曲变形器一键镜像对称",
@@ -116,7 +116,7 @@ const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV1A9sL6UErQ",
     pillar: "modeling",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "ArtMesh mirror axis operations",
       zh: "图形网格镜像轴操作",
@@ -139,7 +139,7 @@ const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV1i7y2zpEDJ",
     pillar: "modeling",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "Row and column deformation for warp deformers",
       zh: "弯曲变形器行列变形",
@@ -162,7 +162,7 @@ const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV1c8WB66Ehi",
     pillar: "rigging",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "Batch parameter transfer",
       zh: "参数批量转移",
@@ -185,7 +185,7 @@ const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV1r8WB6zE36",
     pillar: "rigging",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "Parameter lock and sync",
       zh: "参数锁定与同步",
@@ -208,7 +208,7 @@ const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV13AnB67Ejw",
     pillar: "assets",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#workflow",
     title: {
       en: "External PSD editing",
       zh: "外部 PSD 编辑",
@@ -231,7 +231,7 @@ const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV1wcnN66EfM",
     pillar: "assets",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "Frame animation import",
       zh: "帧动画导入",
@@ -254,7 +254,7 @@ const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV1AFnN63EX3",
     pillar: "assets",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "3D model import",
       zh: "3D 模型导入",
@@ -277,7 +277,7 @@ const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV1pFyWziEZu",
     pillar: "assets",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "Texture atlas model image lock",
       zh: "纹理集模型图像锁定",
@@ -300,7 +300,7 @@ const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV1U2ni6uE3j",
     pillar: "workflow",
-    docHref: "use/first-party-plugins",
+    docHref: "reference/keyboard-shortcuts",
     title: {
       en: "Shortcuts and command palette",
       zh: "快捷键和命令面板",
@@ -323,7 +323,7 @@ const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV11Xni6NEHn",
     pillar: "workflow",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#appearance",
     title: {
       en: "Custom UI themes",
       zh: "自定义 UI 主题",
@@ -346,7 +346,7 @@ const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV1A4WB6kE3Z",
     pillar: "workflow",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#workflow",
     title: {
       en: "Native Tab enhancements",
       zh: "原生 Tab 增强",
@@ -369,7 +369,7 @@ const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV1CFyWziED4",
     pillar: "workflow",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#workflow",
     title: {
       en: "Recent file preview thumbnails",
       zh: "最近预览缩略图",
@@ -392,7 +392,7 @@ const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV1tk1szSE6e",
     pillar: "workflow",
-    docHref: "use/overview",
+    docHref: "use/first-party-plugins#analysis-and-performance",
     title: {
       en: "Performance optimizations",
       zh: "性能优化",
@@ -464,7 +464,7 @@ export const featuresCopy: Record<Language, FeaturesCopy> = {
     loading: "Loading video player…",
     failedTitle: "Video player did not load",
     failedBody:
-      "The Bilibili embed may be slow or blocked on your network. Read the feature overview below, retry, watch on Bilibili, or open the documentation.",
+      "The Bilibili embed may be slow or blocked on your network. Review the key highlights below, retry, open the documentation, or watch on Bilibili.",
     retry: "Retry",
     openBilibili: "Watch on Bilibili",
   },
@@ -502,7 +502,7 @@ export const featuresCopy: Record<Language, FeaturesCopy> = {
     loading: "正在加载视频播放器…",
     failedTitle: "视频播放器未能加载",
     failedBody:
-      "哔哩哔哩嵌入式播放器可能加载较慢或被当前网络拦截。你可以先阅读下方功能摘要，重试加载、前往哔哩哔哩观看，或直接查阅文档。",
+      "哔哩哔哩嵌入式播放器可能加载较慢或被当前网络拦截。你可以查看下方核心亮点，重试加载、直接查阅文档，或前往哔哩哔哩观看。",
     retry: "重试",
     openBilibili: "在哔哩哔哩观看",
   },
@@ -544,7 +544,7 @@ export const featuresCopy: Record<Language, FeaturesCopy> = {
     loading: "動画プレーヤーを読み込んでいます…",
     failedTitle: "動画プレーヤーを読み込めませんでした",
     failedBody:
-      "Bilibili の埋め込みプレーヤーが低速、またはネットワークでブロックされている可能性があります。下の機能概要を確認するか、再試行・Bilibili 視聴・ドキュメント閲覧をご利用ください。",
+      "Bilibili の埋め込みプレーヤーが低速、またはネットワークでブロックされている可能性があります。下の主なポイントを確認するか、再試行・ドキュメント閲覧・Bilibili 視聴をご利用ください。",
     retry: "再試行",
     openBilibili: "Bilibili で視聴",
   },
@@ -586,7 +586,7 @@ export const featuresCopy: Record<Language, FeaturesCopy> = {
     loading: "동영상 플레이어를 불러오는 중…",
     failedTitle: "동영상 플레이어를 불러오지 못했습니다",
     failedBody:
-      "Bilibili 임베드 플레이어가 느리거나 네트워크에서 차단되었을 수 있습니다. 아래 기능 요약을 확인하거나 다시 시도, Bilibili 시청, 문서 보기를 이용하세요.",
+      "Bilibili 임베드 플레이어가 느리거나 네트워크에서 차단되었을 수 있습니다. 아래 주요 포인트를 확인하거나 다시 시도, 문서 보기, Bilibili 시청을 이용하세요.",
     retry: "다시 시도",
     openBilibili: "Bilibili에서 보기",
   },
