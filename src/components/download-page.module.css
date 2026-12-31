@@ -1803,6 +1803,22 @@
   color: var(--tb-muted);
 }
 
+.archiveLoading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 16px;
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--tb-muted);
+}
+
+.archiveLoading .loader {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
 .archiveFallback {
   display: flex;
   align-items: center;

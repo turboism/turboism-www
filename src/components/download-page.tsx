@@ -43,7 +43,11 @@ const VERIFY_PROGRESS_THROTTLE_MS = 100;
 const COPY_RESET_DELAY_MS = 2500;
 const DOWNLOAD_STARTED_EVENT = 'turboism:download-started';
 
-const EMPTY_HISTORY: ReleaseHistoryResult = { status: 'unavailable', releases: [], fetchedAt: '' };
+type ArchiveHistoryState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'ready'; history: ReleaseHistoryResult }
+  | { status: 'unavailable' };
 
 export function DownloadPageView({
   locale,
@@ -51,7 +55,6 @@ export function DownloadPageView({
   initial,
   releaseNotes = null,
   releaseNotesMeta = null,
-  initialHistory = EMPTY_HISTORY,
   initialCumulative,
   showDownloadCounts = false,
 }: {
@@ -60,7 +63,6 @@ export function DownloadPageView({
   initial: UpdateDocument;
   releaseNotes?: ReactNode;
   releaseNotesMeta?: ReleaseNotesMeta | null;
-  initialHistory?: ReleaseHistoryResult;
   initialCumulative?: number | null;
   showDownloadCounts?: boolean;
 }) {
@@ -77,6 +79,8 @@ export function DownloadPageView({
   const [maxCollapsedHeight, setMaxCollapsedHeight] = useState<number | null>(null);
   const [expandedReleaseKey, setExpandedReleaseKey] = useState<string | null>(null);
   const [archiveExpandedChannel, setArchiveExpandedChannel] = useState<ReleaseChannel | null>(null);
+  const [archiveHistory, setArchiveHistory] = useState<ArchiveHistoryState>({ status: 'idle' });
+  const archiveControllerRef = useRef<AbortController | null>(null);
   const [isTooLong, setIsTooLong] = useState(false);
   const downloadColRef = useRef<HTMLDivElement>(null);
   const notesRef = useRef<HTMLElement>(null);
@@ -107,6 +111,13 @@ export function DownloadPageView({
       controller.abort();
     };
   }, [showDownloadCounts]);
+
+  useEffect(() => {
+    return () => {
+      archiveControllerRef.current?.abort();
+      archiveControllerRef.current = null;
+    };
+  }, []);
 
   function choose(next: ReleaseChannel) {
     setSwitchDirection(next === channel ? null : next === 'beta' ? 'forward' : 'backward');
@@ -223,8 +234,63 @@ export function DownloadPageView({
   const archiveHeadingId = useId();
   const archiveBodyId = useId();
   const notesBodyId = useId();
-  const previousReleases = filterPreviousReleases(initialHistory.releases, channel, release?.version ?? null).slice(0, 10);
+  const previousReleases =
+    isArchiveExpanded && archiveHistory.status === 'ready'
+      ? filterPreviousReleases(archiveHistory.history.releases, channel, release?.version ?? null).slice(0, 10)
+      : [];
   const dateFormatter = new Intl.DateTimeFormat(toHtmlLang(lang), { dateStyle: 'medium', timeZone: 'UTC' });
+
+  function toggleArchive() {
+    if (isArchiveExpanded) {
+      setArchiveExpandedChannel(null);
+      return;
+    }
+    setArchiveExpandedChannel(channel);
+    if (archiveHistory.status === 'ready' || archiveHistory.status === 'loading') {
+      return;
+    }
+    archiveControllerRef.current?.abort();
+    const controller = new AbortController();
+    archiveControllerRef.current = controller;
+    setArchiveHistory({ status: 'loading' });
+    void fetch('/api/downloads/history', {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok || controller.signal.aborted) {
+          return null;
+        }
+        const body = (await response.json()) as Partial<ReleaseHistoryResult> | null;
+        if (
+          body &&
+          body.status === 'ready' &&
+          Array.isArray(body.releases) &&
+          typeof body.fetchedAt === 'string'
+        ) {
+          return body as ReleaseHistoryResult;
+        }
+        return null;
+      })
+      .then((loaded) => {
+        if (archiveControllerRef.current !== controller || controller.signal.aborted) {
+          return;
+        }
+        archiveControllerRef.current = null;
+        if (loaded) {
+          setArchiveHistory({ status: 'ready', history: loaded });
+        } else {
+          setArchiveHistory({ status: 'unavailable' });
+        }
+      })
+      .catch(() => {
+        if (archiveControllerRef.current !== controller || controller.signal.aborted) {
+          return;
+        }
+        archiveControllerRef.current = null;
+        setArchiveHistory({ status: 'unavailable' });
+      });
+  }
 
   return <div className={styles.site}><SiteHeader lang={lang} setLang={setLang}/><main id="main-content" tabIndex={-1} className={styles.main}>
     <section className={styles.hero}><p className={styles.eyebrow}>{text.eyebrow}</p><h1>{renderHeroTitle(text.title, showDownloadCounts?cumulative:null)}</h1>{text.intro && <p className={styles.intro}>{text.intro}</p>}</section>
@@ -409,7 +475,7 @@ export function DownloadPageView({
             <button
               type="button"
               className={styles.archiveToggle}
-              onClick={() => setArchiveExpandedChannel(expanded => (expanded === channel ? null : channel))}
+              onClick={toggleArchive}
               aria-expanded={isArchiveExpanded}
               aria-controls={archiveBodyId}
             >
@@ -428,78 +494,90 @@ export function DownloadPageView({
           </a>
         </div>
       </div>
-      <div id={archiveBodyId} className={styles.archiveBody} hidden={!isArchiveExpanded}>
-        {initialHistory.status === 'unavailable' ? (
-          <div className={styles.archiveFallback} data-previous-versions-status="unavailable">
-            <p>{text.previousVersionsUnavailable}</p>
-            <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
-              {text.githubPage} ↗
-            </a>
-          </div>
-        ) : previousReleases.length === 0 ? (
-          <div className={styles.archiveFallback} data-previous-versions-status="empty">
-            <p>{text.previousVersionsEmpty}</p>
-            <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
-              {text.githubPage} ↗
-            </a>
-          </div>
-        ) : (
-          <ul className={styles.archiveList} data-previous-versions-status="ready">
-            {previousReleases.map((item, index) => (
-                <m.li
-                  key={item.tag}
-                  className={styles.archiveItem}
-                  data-archive-version={item.version}
-                  initial={featuresReady ? { opacity: 0, y: REVEAL_OFFSET_PX * 0.6 } : false}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={VIEWPORT_ONCE}
-                  transition={{
-                    duration: DURATION_BASE_SEC,
-                    delay: computeStaggerDelay(index),
-                    ease: VIOLET_EASE,
-                  }}
-                >
-                  <div className={styles.archiveMeta}>
-                    <span className={styles.archiveVersion}>v{item.version}</span>
-                    <time dateTime={item.publishedAt}>{dateFormatter.format(new Date(item.publishedAt))} UTC</time>
-                  </div>
-                  <div className={styles.archiveLinks}>
-                    {item.installer && (
-                      <a className={styles.archivePrimaryLink} href={item.installer.url} target="_blank" rel="noopener noreferrer">
-                        <span>{text.windows}</span>
-                        <span className={styles.archiveSize}>{formatArtifactSize(item.installer.size)}</span>
+      {isArchiveExpanded && (
+        <div id={archiveBodyId} className={styles.archiveBody}>
+          {archiveHistory.status === 'loading' || archiveHistory.status === 'idle' ? (
+            <div
+              className={styles.archiveLoading}
+              data-previous-versions-status="loading"
+              role="status"
+              aria-live="polite"
+            >
+              <span className={styles.loader} aria-hidden="true" />
+              <span>{text.previousVersionsLoading}</span>
+            </div>
+          ) : archiveHistory.status === 'unavailable' ? (
+            <div className={styles.archiveFallback} data-previous-versions-status="unavailable">
+              <p>{text.previousVersionsUnavailable}</p>
+              <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
+                {text.githubPage} ↗
+              </a>
+            </div>
+          ) : previousReleases.length === 0 ? (
+            <div className={styles.archiveFallback} data-previous-versions-status="empty">
+              <p>{text.previousVersionsEmpty}</p>
+              <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
+                {text.githubPage} ↗
+              </a>
+            </div>
+          ) : (
+            <ul className={styles.archiveList} data-previous-versions-status="ready">
+              {previousReleases.map((item, index) => (
+                  <m.li
+                    key={item.tag}
+                    className={styles.archiveItem}
+                    data-archive-version={item.version}
+                    initial={featuresReady ? { opacity: 0, y: REVEAL_OFFSET_PX * 0.6 } : false}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={VIEWPORT_ONCE}
+                    transition={{
+                      duration: DURATION_BASE_SEC,
+                      delay: computeStaggerDelay(index),
+                      ease: VIOLET_EASE,
+                    }}
+                  >
+                    <div className={styles.archiveMeta}>
+                      <span className={styles.archiveVersion}>v{item.version}</span>
+                      <time dateTime={item.publishedAt}>{dateFormatter.format(new Date(item.publishedAt))} UTC</time>
+                    </div>
+                    <div className={styles.archiveLinks}>
+                      {item.installer && (
+                        <a className={styles.archivePrimaryLink} href={item.installer.url} target="_blank" rel="noopener noreferrer">
+                          <span>{text.windows}</span>
+                          <span className={styles.archiveSize}>{formatArtifactSize(item.installer.size)}</span>
+                          <span className="sr-only">{` (v${item.version})`}</span>
+                        </a>
+                      )}
+                      {item.installer?.checksumUrl && (
+                        <a className={styles.archiveLink} href={item.installer.checksumUrl} target="_blank" rel="noopener noreferrer">
+                          {text.installerChecksum}
+                          <span className="sr-only">{` (v${item.version})`}</span>
+                        </a>
+                      )}
+                      {item.portable && (
+                        <a className={styles.archiveLink} href={item.portable.url} target="_blank" rel="noopener noreferrer">
+                          <span>{text.portable}</span>
+                          <span className={styles.archiveSize}>{formatArtifactSize(item.portable.size)}</span>
+                          <span className="sr-only">{` (v${item.version})`}</span>
+                        </a>
+                      )}
+                      {item.portable?.checksumUrl && (
+                        <a className={styles.archiveLink} href={item.portable.checksumUrl} target="_blank" rel="noopener noreferrer">
+                          {text.portableChecksum}
+                          <span className="sr-only">{` (v${item.version})`}</span>
+                        </a>
+                      )}
+                      <a className={styles.archiveLink} href={item.githubReleaseUrl} target="_blank" rel="noopener noreferrer">
+                        {text.githubRelease} ↗
                         <span className="sr-only">{` (v${item.version})`}</span>
                       </a>
-                    )}
-                    {item.installer?.checksumUrl && (
-                      <a className={styles.archiveLink} href={item.installer.checksumUrl} target="_blank" rel="noopener noreferrer">
-                        {text.installerChecksum}
-                        <span className="sr-only">{` (v${item.version})`}</span>
-                      </a>
-                    )}
-                    {item.portable && (
-                      <a className={styles.archiveLink} href={item.portable.url} target="_blank" rel="noopener noreferrer">
-                        <span>{text.portable}</span>
-                        <span className={styles.archiveSize}>{formatArtifactSize(item.portable.size)}</span>
-                        <span className="sr-only">{` (v${item.version})`}</span>
-                      </a>
-                    )}
-                    {item.portable?.checksumUrl && (
-                      <a className={styles.archiveLink} href={item.portable.checksumUrl} target="_blank" rel="noopener noreferrer">
-                        {text.portableChecksum}
-                        <span className="sr-only">{` (v${item.version})`}</span>
-                      </a>
-                    )}
-                    <a className={styles.archiveLink} href={item.githubReleaseUrl} target="_blank" rel="noopener noreferrer">
-                      {text.githubRelease} ↗
-                      <span className="sr-only">{` (v${item.version})`}</span>
-                    </a>
-                  </div>
-                </m.li>
-              ))}
-          </ul>
-        )}
-      </div>
+                    </div>
+                  </m.li>
+                ))}
+            </ul>
+          )}
+        </div>
+      )}
     </section>
     <section className={styles.guide}><h2>{text.install}</h2><p>{compatibility.summary ?? text.compatibility}</p><div className={styles.guideLinks}><a href={guide}>{text.guide} →</a><a href={compatibility.matrixUrl ?? defaultCompatibilityUrl(lang, channel)}>{text.compatibilityDetails} →</a></div></section>
   </main><SiteFooter lang={lang}/></div>;

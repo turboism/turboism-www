@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { unstable_cache } from "next/cache";
 import { loadUpdateDocumentResilient } from "@/lib/releases/resilient.mjs";
-import { projectDownloadReleaseHistory } from "@/lib/releases/history.mjs";
-import { getSharedReleaseHistory } from "@/lib/releases/cached-history";
 import { compactUpdateDocumentForLocale } from "@/lib/releases/release-details.mjs";
 import { hasOwnerAccess } from "@/lib/auth/owner-session.mjs";
 import { resolveRequestLocale } from "@/lib/request-locale";
@@ -36,16 +34,14 @@ export default async function DownloadPage({
 }) {
   const requested = (await searchParams).channel;
   const channel=requested === 'beta' ? requested : 'stable';
-  const [locale, rawRelease, rawHistory, requestHeaders] = await Promise.all([
+  const [locale, rawRelease, requestHeaders] = await Promise.all([
     resolveRequestLocale(),
     getCachedRelease(channel),
-    getSharedReleaseHistory(),
     headers(),
   ]);
   // Statistics are owner-only. Visitors never receive the numbers and never request them.
   const showDownloadCounts = hasOwnerAccess({cookieHeader: requestHeaders.get("cookie")});
   const { document: release, notes } = compactUpdateDocumentForLocale(rawRelease, locale);
-  const history = projectDownloadReleaseHistory(rawHistory);
   const renderedReleaseNotes = notes?.hasNotes ? (
     <ReleaseNotes
       text={notes.text}
@@ -68,7 +64,6 @@ export default async function DownloadPage({
         initial={release}
         releaseNotes={renderedReleaseNotes}
         releaseNotesMeta={releaseNotesMeta}
-        initialHistory={history}
         initialCumulative={null}
         showDownloadCounts={showDownloadCounts}
       />

@@ -81,7 +81,7 @@ test("createSharedReleaseHistoryLoader short-caches failures to prevent stampede
   assert.equal(calls, 3);
 });
 
-test("/download and /changelog share a single release history cache entry without duplicate cache keys", () => {
+test("/api/downloads/history and /changelog share a single release history cache entry without duplicate cache keys, while /download SSR does not await release history", () => {
   assert.deepEqual(SHARED_RELEASE_HISTORY_CACHE_KEY, ["turboism-release-history-v1"]);
   assert.ok(
     SHARED_RELEASE_HISTORY_REVALIDATE_SECONDS >= 180 &&
@@ -96,22 +96,35 @@ test("/download and /changelog share a single release history cache entry withou
     new URL("../src/app/download/page.tsx", import.meta.url),
     "utf8",
   );
+  const downloadHistoryRoute = readFileSync(
+    new URL("../src/app/api/downloads/history/route.ts", import.meta.url),
+    "utf8",
+  );
   const changelogPage = readFileSync(
     new URL("../src/app/changelog/page.tsx", import.meta.url),
     "utf8",
   );
 
-  // Both routes import and call the shared cache entry point
-  assert.match(downloadPage, /from ['"]@\/lib\/releases\/cached-history['"]/);
-  assert.match(downloadPage, /getSharedReleaseHistory\(\)/);
-  assert.match(downloadPage, /projectDownloadReleaseHistory\(/);
+  // /download SSR must not await release history or pass initialHistory to the client
+  assert.doesNotMatch(downloadPage, /from ['"]@\/lib\/releases\/cached-history['"]/);
+  assert.doesNotMatch(downloadPage, /getSharedReleaseHistory/);
+  assert.doesNotMatch(downloadPage, /projectDownloadReleaseHistory/);
+  assert.doesNotMatch(downloadPage, /\binitialHistory\b/);
+  assert.doesNotMatch(downloadPage, /turboism-download-history-v2/);
+  assert.doesNotMatch(downloadPage, /\bloadReleaseHistory\b/);
+
+  // /api/downloads/history and /changelog share the single cached-history entry point
+  assert.match(downloadHistoryRoute, /from ['"]@\/lib\/releases\/cached-history['"]/);
+  assert.match(downloadHistoryRoute, /getSharedReleaseHistory/);
+  assert.match(downloadHistoryRoute, /projectDownloadReleaseHistory/);
+  assert.doesNotMatch(downloadHistoryRoute, /unstable_cache/);
+  assert.doesNotMatch(downloadHistoryRoute, /\bloadReleaseHistory\b/);
+  assert.doesNotMatch(downloadHistoryRoute, /turboism-download-history-v2/);
 
   assert.match(changelogPage, /from ['"]@\/lib\/releases\/cached-history['"]/);
   assert.match(changelogPage, /getSharedReleaseHistory\(\)/);
 
-  // Neither route defines legacy duplicate release-history cache keys or calls loadReleaseHistory directly
-  assert.doesNotMatch(downloadPage, /turboism-download-history-v2/);
-  assert.doesNotMatch(downloadPage, /\bloadReleaseHistory\b/);
+  // /changelog defines no legacy duplicate release-history cache keys or direct loader calls
   assert.doesNotMatch(changelogPage, /turboism-changelog-history-v1/);
   assert.doesNotMatch(changelogPage, /\bloadReleaseHistory\b/);
   assert.doesNotMatch(changelogPage, /unstable_cache/);
