@@ -28,12 +28,17 @@ type DocCopy = {
   title: string;
   subtitle: string;
   more: string;
-  href: string;
   rows: { title: string; detail: string }[];
   code: { label: string; langs: DocSample[] };
 };
 
-type DocSample = { key: "java" | "python"; label: string; caption: string; lines: string[] };
+type DocSample = {
+  key: "java" | "python";
+  label: string;
+  caption: string;
+  docHref: string;
+  lines: string[];
+};
 
 export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
   en: {
@@ -51,7 +56,6 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
       title: "Plugin SDK",
       subtitle: "Java plugin SDK on Stable 0.70.16; Python SDK on Beta 0.70.17+",
       more: "Read the docs",
-      href: "https://turboism.dev/docs/en/beta/build-a-plugin/overview",
       rows: [
         {
           title: "Java and Python",
@@ -68,6 +72,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
             key: "java",
             label: "Java",
             caption: "HelloPlugin.java",
+            docHref: "build-a-plugin/overview",
             lines: [
               "// META-INF/turboism/plugin.json declares entrypoints",
               "public final class HelloPlugin implements TurboismPlugin {",
@@ -83,6 +88,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
             key: "python",
             label: "Python (Beta)",
             caption: "main.py",
+            docHref: "beta/build-a-plugin/overview",
             lines: [
               '# plugin.json: "language": "py", "entry": "main.py:HelloPlugin"',
               "class HelloPlugin:",
@@ -149,12 +155,19 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
           title: "Bounding box one-click mirror",
           detail: "One click mirrors a warp deformer by its bounding box",
         },
-        { title: "Frame animation import", detail: "Import frame sequences as timeline keyframes" },
-        { title: "3D model import", detail: "Import 3D models as reference underlays" },
+        {
+          title: "Frame animation import",
+          detail:
+            "Import sprite sheets or image sequences and bind frame visibility keys to a parameter",
+        },
+        {
+          title: "3D model import",
+          detail: "Import GLB, glTF, OBJ, or ZIP 3D meshes and textures directly into Cubism",
+        },
         { title: "Custom UI themes", detail: "Restyle the editor with custom UI themes" },
         {
           title: "Native tab enhancements",
-          detail: "Manage open projects in enhanced native tabs",
+          detail: "Add keyword filtering to native Parameter, Deformer, Scene, and Log panels",
         },
         {
           title: "Batch parameter transfer",
@@ -193,7 +206,6 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
       title: "插件 SDK",
       subtitle: "Stable 0.70.16 提供 Java 插件 SDK，Beta 0.70.17+ 新增 Python SDK",
       more: "阅读文档",
-      href: "https://turboism.dev/docs/zh/beta/build-a-plugin/overview",
       rows: [
         {
           title: "Java 与 Python",
@@ -210,6 +222,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
             key: "java",
             label: "Java",
             caption: "HelloPlugin.java",
+            docHref: "build-a-plugin/overview",
             lines: [
               "// META-INF/turboism/plugin.json declares entrypoints",
               "public final class HelloPlugin implements TurboismPlugin {",
@@ -225,6 +238,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
             key: "python",
             label: "Python (Beta)",
             caption: "main.py",
+            docHref: "beta/build-a-plugin/overview",
             lines: [
               '# plugin.json: "language": "py", "entry": "main.py:HelloPlugin"',
               "class HelloPlugin:",
@@ -261,10 +275,10 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
         { title: "选区笔刷", detail: "用笔刷直接在画布上选择图形网格" },
         { title: "弯曲变形器镜像对称编辑", detail: "编辑时另一侧实时镜像同步" },
         { title: "弯曲变形器一键镜像对称", detail: "按包围框一键镜像弯曲变形器" },
-        { title: "帧动画导入", detail: "把帧序列导入为时间轴关键帧" },
-        { title: "3D 模型导入", detail: "把 3D 模型作为参考底稿导入" },
+        { title: "帧动画导入", detail: "从精灵图或序列帧导入，将逐帧可见性关键帧绑定到参数" },
+        { title: "3D 模型导入", detail: "直接导入 GLB、glTF、OBJ 或 ZIP 中的 3D 网格与贴图" },
         { title: "自定义 UI 主题", detail: "为编辑器换上自定义主题" },
-        { title: "原生 Tab 增强", detail: "用增强的多标签管理打开的工程" },
+        { title: "原生 Tab 增强", detail: "为参数、变形器、场景与日志等原生面板提供关键词过滤" },
         { title: "参数批量转移", detail: "在参数之间批量复制数值与关键帧" },
         { title: "参数锁定与同步", detail: "锁定参数并保持两侧同步" },
         { title: "图形网格镜像轴操作", detail: "按轴批量镜像图形网格" },
@@ -290,7 +304,6 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
       title: "プラグイン SDK",
       subtitle: "Stable 0.70.16 は Java SDK、Beta 0.70.17+ で Python SDK に対応",
       more: "ドキュメントを読む",
-      href: "https://turboism.dev/docs/ja/beta/build-a-plugin/overview",
       rows: [
         {
           title: "Java と Python",
@@ -310,6 +323,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
             key: "java",
             label: "Java",
             caption: "HelloPlugin.java",
+            docHref: "build-a-plugin/overview",
             lines: [
               "// META-INF/turboism/plugin.json declares entrypoints",
               "public final class HelloPlugin implements TurboismPlugin {",
@@ -325,6 +339,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
             key: "python",
             label: "Python (Beta)",
             caption: "main.py",
+            docHref: "beta/build-a-plugin/overview",
             lines: [
               '# plugin.json: "language": "py", "entry": "main.py:HelloPlugin"',
               "class HelloPlugin:",
@@ -390,11 +405,17 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
         },
         {
           title: "フレームアニメーションのインポート",
-          detail: "連番フレームをタイムラインのキーに変換",
+          detail: "スプライトシートや連番画像を取り込み、表示キーをパラメータへ自動バインド",
         },
-        { title: "3D モデルのインポート", detail: "3D モデルを参考下敷きとして取り込み" },
+        {
+          title: "3D モデルのインポート",
+          detail: "GLB・glTF・OBJ・ZIP の 3D メッシュとテクスチャを直接取り込み",
+        },
         { title: "カスタム UI テーマ", detail: "エディターに独自のテーマを適用" },
-        { title: "ネイティブ Tab 強化", detail: "開いているプロジェクトをタブで管理" },
+        {
+          title: "ネイティブ Tab 強化",
+          detail: "パラメータ・デフォーマ・シーン・ログの各ネイティブパネルにキーワード検索を追加",
+        },
         { title: "パラメータの一括移行", detail: "値とキーをパラメータ間で一括コピー" },
         { title: "パラメータのロックと同期", detail: "パラメータをロックして両側を同期" },
         { title: "アートメッシュのミラー軸操作", detail: "軸に沿ってアートメッシュを一括ミラー" },
@@ -423,7 +444,6 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
       title: "플러그인 SDK",
       subtitle: "Stable 0.70.16은 Java SDK, Beta 0.70.17+는 Python SDK 지원",
       more: "문서 읽기",
-      href: "https://turboism.dev/docs/ko/beta/build-a-plugin/overview",
       rows: [
         {
           title: "Java와 Python",
@@ -440,6 +460,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
             key: "java",
             label: "Java",
             caption: "HelloPlugin.java",
+            docHref: "build-a-plugin/overview",
             lines: [
               "// META-INF/turboism/plugin.json declares entrypoints",
               "public final class HelloPlugin implements TurboismPlugin {",
@@ -455,6 +476,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
             key: "python",
             label: "Python (Beta)",
             caption: "main.py",
+            docHref: "beta/build-a-plugin/overview",
             lines: [
               '# plugin.json: "language": "py", "entry": "main.py:HelloPlugin"',
               "class HelloPlugin:",
@@ -509,10 +531,19 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
         { title: "선택 브러시", detail: "브러시로 캔버스 위 아트메시를 직접 선택" },
         { title: "워프 디포머 실시간 미러", detail: "편집 내용을 반대쪽에 실시간으로 반영" },
         { title: "경계 상자 원클릭 미러", detail: "경계 상자 기준으로 한 번에 미러" },
-        { title: "프레임 애니메이션 가져오기", detail: "연속 프레임을 타임라인 키로 변환" },
-        { title: "3D 모델 가져오기", detail: "3D 모델을 참조 밑그림으로 가져오기" },
+        {
+          title: "프레임 애니메이션 가져오기",
+          detail: "스프라이트 시트나 연속 이미지를 불러와 프레임 표시 키를 파라미터에 바인딩",
+        },
+        {
+          title: "3D 모델 가져오기",
+          detail: "GLB, glTF, OBJ, ZIP의 3D 메쉬와 텍스처를 직접 가져오기",
+        },
         { title: "사용자 UI 테마", detail: "에디터에 사용자 지정 테마 적용" },
-        { title: "네이티브 Tab 강화", detail: "열어둔 프로젝트를 탭으로 관리" },
+        {
+          title: "네이티브 Tab 강화",
+          detail: "파라미터·디포머·씬·로그 네이티브 패널에 키워드 필터 추가",
+        },
         { title: "파라미터 일괄 이동", detail: "값과 키를 파라미터 사이에 일괄 복사" },
         { title: "파라미터 잠금 및 동기화", detail: "파라미터를 잠그고 양쪽을 동기화" },
         { title: "아트메쉬 미러 축 조작", detail: "축을 기준으로 아트메쉬를 일괄 미러" },

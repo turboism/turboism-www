@@ -3,6 +3,7 @@ import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from
 import Link from "next/link";
 import type { KeyboardEvent } from "react";
 import type { BrandLocale } from "@/brand/shell";
+import { docsPath } from "@/data/home-copy";
 import { AcpDemo } from "./acp-demo";
 import { highlightCode } from "./code-highlight";
 import { optimizedShare, PERF_AXIS_MAX, PERF_AXIS_TICKS } from "./perf-chart";
@@ -163,9 +164,16 @@ const FeaturesPanel = memo(function FeaturesPanel({ copy }: { copy: PanelsCopy["
   );
 });
 
-const DocPanel = memo(function DocPanel({ copy }: { copy: PanelsCopy["sdk"] }) {
+const DocPanel = memo(function DocPanel({
+  lang,
+  copy,
+}: {
+  lang: BrandLocale;
+  copy: PanelsCopy["sdk"];
+}) {
   const [sample, setSample] = useState(copy.code.langs[0].key);
   const active = copy.code.langs.find((item) => item.key === sample) ?? copy.code.langs[0];
+  const docHref = docsPath(lang, active.docHref);
   const highlightedLines = useMemo(
     () => active.lines.map((line) => highlightCode(line, active.key)),
     [active],
@@ -175,7 +183,7 @@ const DocPanel = memo(function DocPanel({ copy }: { copy: PanelsCopy["sdk"] }) {
       <div className="vh-panel-paper">
         <header className="vh-panel-head">
           <h2>{copy.title}</h2>
-          <a className="vh-panel-link" href={copy.href}>
+          <a className="vh-panel-link" href={docHref}>
             {copy.more}
             <span aria-hidden="true"> →</span>
           </a>
@@ -396,7 +404,7 @@ export function HomePanels({
         aria-labelledby="vh-tab-sdk"
         hidden={tab !== "sdk"}
       >
-        <DocPanel copy={copy.sdk} />
+        <DocPanel lang={lang} copy={copy.sdk} />
       </div>
       <p className="vh-acp-caption">
         <span className="vh-acp-caption-mark" aria-hidden="true" />
