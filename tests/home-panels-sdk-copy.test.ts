@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { panelsCopy } from "../src/components/home-panels-copy";
+import { docsPath } from "../src/data/home-copy";
 
 const LOCALES = ["en", "zh", "ja", "ko"] as const;
 
@@ -13,19 +15,93 @@ const FORBIDDEN_SNIPPETS = [
   /\badd_panel\b/,
 ];
 
-test("homepage SDK samples use real TurboismPlugin lifecycle contracts across all locales", () => {
+const FEATURE_EXPECTATIONS = {
+  en: {
+    frameAnimation: {
+      slug: "frame-animation-import",
+      expected: [/sprite sheets|sequences/i, /visibility/i],
+      forbidden: [/timeline keyframes/i],
+    },
+    model3d: {
+      slug: "3d-model-import",
+      expected: [/GLB/, /glTF/, /OBJ/, /ZIP/, /meshes/i],
+      forbidden: [/reference underlays/i],
+    },
+    nativeTab: {
+      slug: "native-tab-enhancements",
+      expected: [/keyword filtering/i, /Parameter/, /Deformer/, /Scene/, /Log/],
+      forbidden: [/open projects/i],
+    },
+  },
+  zh: {
+    frameAnimation: {
+      slug: "frame-animation-import",
+      expected: [/精灵图/, /序列帧/, /显隐|可见性/, /参数/],
+      forbidden: [/时间轴关键帧/],
+    },
+    model3d: {
+      slug: "3d-model-import",
+      expected: [/GLB/, /glTF/, /OBJ/, /ZIP/, /网格/, /贴图/],
+      forbidden: [/参考底稿/],
+    },
+    nativeTab: {
+      slug: "native-tab-enhancements",
+      expected: [/关键词过滤/, /参数/, /变形器/, /场景/, /日志/],
+      forbidden: [/管理打开的工程/],
+    },
+  },
+  ja: {
+    frameAnimation: {
+      slug: "frame-animation-import",
+      expected: [/スプライト/, /連番画像/, /表示キー/],
+      forbidden: [/タイムラインのキー/],
+    },
+    model3d: {
+      slug: "3d-model-import",
+      expected: [/GLB/, /glTF/, /OBJ/, /ZIP/, /メッシュ/, /テクスチャ/],
+      forbidden: [/参考下敷き/],
+    },
+    nativeTab: {
+      slug: "native-tab-enhancements",
+      expected: [/検索/, /パラメータ/, /デフォーマ/],
+      forbidden: [/開いているプロジェクト/],
+    },
+  },
+  ko: {
+    frameAnimation: {
+      slug: "frame-animation-import",
+      expected: [/스프라이트/, /연속 이미지/, /가시성 키/],
+      forbidden: [/타임라인 키/],
+    },
+    model3d: {
+      slug: "3d-model-import",
+      expected: [/GLB/, /glTF/, /OBJ/, /ZIP/, /메쉬/, /텍스처/],
+      forbidden: [/참조 밑그림/],
+    },
+    nativeTab: {
+      slug: "native-tab-enhancements",
+      expected: [/키워드 필터/, /파라미터/, /디포머/, /씬/, /로그/],
+      forbidden: [/열어둔 프로젝트/],
+    },
+  },
+} as const;
+
+test("homepage SDK samples use real TurboismPlugin lifecycle contracts and channel-aware docs paths across all locales", () => {
+  const homePanelsSource = readFileSync(
+    new URL("../src/components/home-panels.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(homePanelsSource, /<DocPanel\s+lang=\{lang\}\s+copy=\{copy\.sdk\}\s*\/>/);
+  assert.match(homePanelsSource, /docsPath\(lang,\s*active\.docHref\)/);
+
   for (const locale of LOCALES) {
     const sdk = panelsCopy[locale].sdk;
 
-    assert.notEqual(
-      sdk.href,
-      "https://turboism.dev/docs",
-      `${locale}: sdk.href must not point to bare Stable https://turboism.dev/docs`,
-    );
-    assert.equal(
-      sdk.href,
-      `https://turboism.dev/docs/${locale}/beta/build-a-plugin/overview`,
-      `${locale}: sdk.href must point to the localized Beta plugin overview`,
+    assert.equal("href" in sdk, false, `${locale}: sdk must not hardcode a static href field`);
+    assert.doesNotMatch(
+      JSON.stringify(sdk),
+      /https?:\/\/turboism\.dev/,
+      `${locale}: sdk copy must not hardcode production turboism.dev URLs`,
     );
     assert.match(sdk.subtitle, /0\.70\.16/, `${locale}: subtitle must clarify Stable 0.70.16`);
     assert.match(sdk.subtitle, /0\.70\.17\+/, `${locale}: subtitle must clarify Beta 0.70.17+`);
@@ -34,6 +110,22 @@ test("homepage SDK samples use real TurboismPlugin lifecycle contracts across al
     const pythonSample = sdk.code.langs.find((lang) => lang.key === "python");
     assert.ok(javaSample, `${locale}: missing java sample`);
     assert.ok(pythonSample, `${locale}: missing python sample`);
+    assert.equal(
+      sdk.code.langs[0]?.key,
+      "java",
+      `${locale}: default SDK sample must be java (Stable)`,
+    );
+
+    assert.equal(
+      docsPath(locale, javaSample.docHref),
+      `/docs/${locale}/build-a-plugin/overview`,
+      `${locale}: java sample must route to Stable plugin overview`,
+    );
+    assert.equal(
+      docsPath(locale, pythonSample.docHref),
+      `/docs/${locale}/beta/build-a-plugin/overview`,
+      `${locale}: python sample must route to Beta plugin overview`,
+    );
 
     const javaText = javaSample.lines.join("\n");
     const pythonText = pythonSample.lines.join("\n");
@@ -63,5 +155,29 @@ test("homepage SDK samples use real TurboismPlugin lifecycle contracts across al
     assert.match(pythonText, /def enable\(self\)/);
     assert.match(pythonText, /def disable\(self\)/);
     assert.match(pythonText, /def shutdown\(self\)/);
+  }
+});
+
+test("homepage feature preview summaries match first-party plugin capabilities across all locales", () => {
+  for (const locale of LOCALES) {
+    const items = panelsCopy[locale].features.items;
+    const expectations = FEATURE_EXPECTATIONS[locale];
+
+    for (const [key, spec] of Object.entries(expectations)) {
+      const item = items.find((entry) => entry.slug === spec.slug);
+      assert.ok(item, `${locale}: missing feature preview item "${spec.slug}" (${key})`);
+
+      for (const pattern of spec.expected) {
+        assert.match(item.detail, pattern, `${locale} "${spec.slug}" detail must match ${pattern}`);
+      }
+
+      for (const pattern of spec.forbidden) {
+        assert.doesNotMatch(
+          item.detail,
+          pattern,
+          `${locale} "${spec.slug}" detail must not match outdated claim ${pattern}`,
+        );
+      }
+    }
   }
 });

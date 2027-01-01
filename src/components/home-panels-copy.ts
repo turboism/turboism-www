@@ -29,12 +29,17 @@ type DocCopy = {
   title: string;
   subtitle: string;
   more: string;
-  href: string;
   rows: { title: string; detail: string }[];
   code: { label: string; langs: DocSample[] };
 };
 
-type DocSample = { key: "java" | "python"; label: string; caption: string; lines: string[] };
+type DocSample = {
+  key: "java" | "python";
+  label: string;
+  caption: string;
+  docHref: string;
+  lines: string[];
+};
 
 export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
   en: {
@@ -52,7 +57,6 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
       title: "Plugin SDK",
       subtitle: "Java plugin SDK on Stable 0.70.16; Python SDK on Beta 0.70.17+",
       more: "Read the docs",
-      href: "https://turboism.dev/docs/en/beta/build-a-plugin/overview",
       rows: [
         {
           title: "Java and Python",
@@ -69,6 +73,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
             key: "java",
             label: "Java",
             caption: "HelloPlugin.java",
+            docHref: "build-a-plugin/overview",
             lines: [
               "// META-INF/turboism/plugin.json declares entrypoints",
               "public final class HelloPlugin implements TurboismPlugin {",
@@ -84,6 +89,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
             key: "python",
             label: "Python (Beta)",
             caption: "main.py",
+            docHref: "beta/build-a-plugin/overview",
             lines: [
               '# plugin.json: "language": "py", "entry": "main.py:HelloPlugin"',
               "class HelloPlugin:",
@@ -150,7 +156,6 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
       title: "插件 SDK",
       subtitle: "Stable 0.70.16 提供 Java 插件 SDK，Beta 0.70.17+ 新增 Python SDK",
       more: "阅读文档",
-      href: "https://turboism.dev/docs/zh/beta/build-a-plugin/overview",
       rows: [
         {
           title: "Java 与 Python",
@@ -167,6 +172,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
             key: "java",
             label: "Java",
             caption: "HelloPlugin.java",
+            docHref: "build-a-plugin/overview",
             lines: [
               "// META-INF/turboism/plugin.json declares entrypoints",
               "public final class HelloPlugin implements TurboismPlugin {",
@@ -182,6 +188,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
             key: "python",
             label: "Python (Beta)",
             caption: "main.py",
+            docHref: "beta/build-a-plugin/overview",
             lines: [
               '# plugin.json: "language": "py", "entry": "main.py:HelloPlugin"',
               "class HelloPlugin:",
@@ -230,7 +237,6 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
       title: "プラグイン SDK",
       subtitle: "Stable 0.70.16 は Java SDK、Beta 0.70.17+ で Python SDK に対応",
       more: "ドキュメントを読む",
-      href: "https://turboism.dev/docs/ja/beta/build-a-plugin/overview",
       rows: [
         {
           title: "Java と Python",
@@ -250,6 +256,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
             key: "java",
             label: "Java",
             caption: "HelloPlugin.java",
+            docHref: "build-a-plugin/overview",
             lines: [
               "// META-INF/turboism/plugin.json declares entrypoints",
               "public final class HelloPlugin implements TurboismPlugin {",
@@ -265,6 +272,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
             key: "python",
             label: "Python (Beta)",
             caption: "main.py",
+            docHref: "beta/build-a-plugin/overview",
             lines: [
               '# plugin.json: "language": "py", "entry": "main.py:HelloPlugin"',
               "class HelloPlugin:",
@@ -331,7 +339,6 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
       title: "플러그인 SDK",
       subtitle: "Stable 0.70.16은 Java SDK, Beta 0.70.17+는 Python SDK 지원",
       more: "문서 읽기",
-      href: "https://turboism.dev/docs/ko/beta/build-a-plugin/overview",
       rows: [
         {
           title: "Java와 Python",
@@ -348,6 +355,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
             key: "java",
             label: "Java",
             caption: "HelloPlugin.java",
+            docHref: "build-a-plugin/overview",
             lines: [
               "// META-INF/turboism/plugin.json declares entrypoints",
               "public final class HelloPlugin implements TurboismPlugin {",
@@ -363,6 +371,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
             key: "python",
             label: "Python (Beta)",
             caption: "main.py",
+            docHref: "beta/build-a-plugin/overview",
             lines: [
               '# plugin.json: "language": "py", "entry": "main.py:HelloPlugin"',
               "class HelloPlugin:",

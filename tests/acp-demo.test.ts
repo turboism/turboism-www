@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { attachTranscriptRailSync } from "../src/components/acp-demo";
 import { acpCopy } from "../src/components/acp-demo-copy";
 import { panelsCopy } from "../src/components/home-panels-copy";
+import { docsPath } from "../src/data/home-copy";
 
 const source = readFileSync(new URL("../src/components/acp-demo.tsx", import.meta.url), "utf8");
 const hero = readFileSync(new URL("../src/components/violet-hero.tsx", import.meta.url), "utf8");
@@ -134,17 +135,19 @@ test("homepage panel tabs ship ACP, performance and features copy in every local
     for (const doc of [copy.sdk]) {
       assert.equal(doc.rows.length, 4);
       assert.match(doc.subtitle, /Python/);
-      assert.ok(doc.href.startsWith(`https://turboism.dev/docs/${locale}/`));
       assert.deepEqual(
         doc.code.langs.map((sample) => sample.key),
         ["java", "python"],
       );
-      for (const sample of doc.code.langs)
+      for (const sample of doc.code.langs) {
         assert.ok(sample.label.length > 0 && sample.caption.length > 0 && sample.lines.length >= 4);
+        assert.ok(docsPath(locale, sample.docHref).startsWith(`/docs/${locale}/`));
+      }
       for (const row of doc.rows) assert.ok(row.title.length > 0 && row.detail.length > 0);
     }
   }
-  assert.match(panelsSource, /href=\{copy\.href\}/);
+  assert.match(panelsSource, /href=\{docHref\}/);
+  assert.match(panelsSource, /docsPath\(lang,\s*active\.docHref\)/);
   assert.doesNotMatch(panelsSource, /https:\/\/turboism\.dev\/docs/);
   assert.match(source, /href=\{docsPath\(lang\)\}/);
   assert.doesNotMatch(source, /https:\/\/turboism\.dev\/docs/);
