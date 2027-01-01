@@ -1,6 +1,6 @@
-import { validateCompatibility } from "./client.mjs";
+import { parseGitHubReleaseMetadata } from "./github-metadata.mjs";
 import { readLimitedJson, resolveGithubToken } from "./http-helpers.mjs";
-import { optionalReleaseNotes, selectReleaseNotes } from "./release-details.mjs";
+import { selectReleaseNotes } from "./release-details.mjs";
 
 export const GITHUB_REPO_URL = "https://github.com/turboism/Turboism";
 export const GITHUB_RELEASES_API_URL = "https://api.github.com/repos/turboism/Turboism/releases";
@@ -30,72 +30,6 @@ export function classifyReleaseChannel(raw) {
     return prereleasePart.split(".").includes("nightly") ? "nightly" : "beta";
   }
   return raw.prerelease === true ? "beta" : "stable";
-}
-
-function parseEmbeddedMetadata(body) {
-  const rawBody = typeof body === "string" ? body : "";
-  let notes = rawBody
-    .replace(/<!-- turboism-(?:build|notes|compatibility)-v1 [\s\S]*? -->/g, "")
-    .trim();
-  let rawNotesByLanguage = undefined;
-  let buildNumber = null;
-  let sourceRevision = null;
-  let compatibility = null;
-
-  const notesMatch = /<!-- turboism-notes-v1 ([\s\S]*?) -->/.exec(rawBody);
-  if (notesMatch) {
-    try {
-      const parsed = JSON.parse(notesMatch[1]);
-      if (parsed?.locales && typeof parsed.locales === "object" && !Array.isArray(parsed.locales)) {
-        rawNotesByLanguage = parsed.locales;
-        if (typeof parsed.locales.en === "string" && parsed.locales.en.trim().length > 0) {
-          notes = parsed.locales.en;
-        }
-      }
-      if (
-        typeof parsed?.sourceRevision === "string" &&
-        /^[a-f0-9]{40}$/.test(parsed.sourceRevision)
-      ) {
-        sourceRevision = parsed.sourceRevision;
-      }
-    } catch {}
-  }
-
-  const compatMatch = /<!-- turboism-compatibility-v1 ([\s\S]*?) -->/.exec(rawBody);
-  if (compatMatch) {
-    try {
-      compatibility = validateCompatibility(JSON.parse(compatMatch[1]));
-    } catch {}
-  }
-
-  const buildMatch = /<!-- turboism-build-v1 ([\s\S]*?) -->/.exec(rawBody);
-  if (buildMatch) {
-    try {
-      const parsed = JSON.parse(buildMatch[1]);
-      if (Number.isSafeInteger(parsed?.buildNumber) && parsed.buildNumber > 0) {
-        buildNumber = parsed.buildNumber;
-      }
-      if (
-        typeof parsed?.sourceRevision === "string" &&
-        /^[a-f0-9]{40}$/.test(parsed.sourceRevision)
-      ) {
-        sourceRevision = parsed.sourceRevision;
-      }
-    } catch {}
-  }
-
-  const optional = optionalReleaseNotes({
-    notesByLanguage: rawNotesByLanguage,
-    sourceRevision: sourceRevision ?? "",
-  });
-
-  return {
-    notes: optional.notesByLanguage?.en ? "" : notes.slice(0, 24000),
-    ...(optional.notesByLanguage ? { notesByLanguage: optional.notesByLanguage } : {}),
-    buildNumber,
-    sourceRevision,
-    compatibility,
-  };
 }
 
 function findCanonicalAsset(assets, root, expectedName) {
@@ -156,7 +90,7 @@ export function parseGitHubReleaseHistoryItem(raw) {
   const root = `${GITHUB_REPO_URL}/releases/download/${tag}/`;
   const installer = findCanonicalAsset(assets, root, `TurboismInstaller-${version}.exe`);
   const portable = findCanonicalAsset(assets, root, `turboism-${version}.zip`);
-  const metadata = parseEmbeddedMetadata(raw.body);
+  const metadata = parseGitHubReleaseMetadata(raw.body, { mode: "history" });
 
   return {
     version,
