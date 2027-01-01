@@ -31,7 +31,7 @@ test("ReleaseNotesSection keeps one persistent release notes toggle button with 
   assert.match(releaseNotesSectionSource, /const\s+notesBodyId\s*=\s*useId\(\)/);
   assert.match(
     releaseNotesSectionSource,
-    /<div\s+id=\{notesBodyId\}\s+ref=\{notesContentRef\}\s+className=\{styles\.notesBody\}>/,
+    /<div\s+id=\{notesBodyId\}\s+ref=\{notesContentRef\}\s+className=\{styles\.notesBody\}\s+onFocusCapture=\{handleNotesBodyFocusCapture\}\s*>/,
   );
 
   // Renders exactly one persistent notesToggleButton instead of two conditionally swapped buttons.
@@ -47,7 +47,7 @@ test("ReleaseNotesSection keeps one persistent release notes toggle button with 
   assert.doesNotMatch(releaseNotesSectionSource, /\{isTooLong\s*&&\s*isExpanded\s*&&/);
   assert.match(
     releaseNotesSectionSource,
-    /\{isTooLong\s*&&\s*\(\s*<div\s+className=\{isExpanded\s*\?\s*styles\.notesCollapseRow\s*:\s*styles\.notesFade\}>/,
+    /\{isTooLong\s*&&\s*\(\s*<div\s+ref=\{toggleContainerRef\}\s+className=\{isExpanded\s*\?\s*styles\.notesCollapseRow\s*:\s*styles\.notesFade\}\s*>/,
   );
 
   // Exposes programmatic disclosure state and target container relationship.
@@ -60,6 +60,59 @@ test("ReleaseNotesSection keeps one persistent release notes toggle button with 
     releaseNotesSectionSource,
     /scrollIntoView\(\{\s*behavior:\s*prefersReducedMotion\s*\?\s*['"]auto['"]\s*:\s*['"]smooth['"],\s*block:\s*['"]nearest['"],?\s*\}\)/,
   );
+});
+
+test("ReleaseNotesSection auto-expands and resets scrollTop when focus enters obscured or clipped release notes links", () => {
+  // Preserves text selection, visible link clicks, and screen-reader readability without inert.
+  assert.doesNotMatch(releaseNotesSectionSource, /\binert\b/);
+
+  // Tracks the bottom fade/toggle container and pending focused element across expansion.
+  assert.match(
+    releaseNotesSectionSource,
+    /const\s+toggleContainerRef\s*=\s*useRef<HTMLDivElement>\(null\)/,
+  );
+  assert.match(
+    releaseNotesSectionSource,
+    /const\s+pendingFocusedElementRef\s*=\s*useRef<HTMLElement\s*\|\s*null>\(null\)/,
+  );
+
+  // Focus capture handler checks collapsed state, .notesFade boundary, clipping, and scrollTop > 0.
+  const focusCaptureMatch = releaseNotesSectionSource.match(
+    /const\s+handleNotesBodyFocusCapture\s*=\s*\(event:\s*FocusEvent<HTMLDivElement>\)\s*=>\s*\{[\s\S]*?\n\s*\};/,
+  );
+  assert.ok(focusCaptureMatch, "handleNotesBodyFocusCapture must exist");
+  const focusCaptureSource = focusCaptureMatch[0];
+  assert.match(focusCaptureSource, /if\s*\(!isTooLong\s*\|\|\s*isExpanded\)\s*return;/);
+  assert.match(focusCaptureSource, /notesRect\.height\s*<=\s*0/);
+  assert.match(focusCaptureSource, /toggleContainerRef\.current\?\.getBoundingClientRect\(\)/);
+  assert.match(focusCaptureSource, /Math\.min\(notesRect\.bottom,\s*toggleRect\.top\)/);
+  assert.match(focusCaptureSource, /notes\.scrollTop\s*>\s*0/);
+  assert.match(focusCaptureSource, /targetRect\.top\s*<\s*notesRect\.top/);
+  assert.match(focusCaptureSource, /targetRect\.bottom\s*>\s*visibleBottom/);
+  assert.match(focusCaptureSource, /notes\.scrollTop\s*=\s*0;/);
+  assert.match(focusCaptureSource, /pendingFocusedElementRef\.current\s*=\s*target;/);
+  assert.match(focusCaptureSource, /setIsExpanded\(true\);/);
+
+  // Post-expansion effect verifies activeElement still matches target, resets scrollTop, and scrolls into view with reduced motion.
+  assert.match(
+    releaseNotesSectionSource,
+    /useEffect\(\(\)\s*=>\s*\{[\s\S]*?if\s*\(!isExpanded\)\s*return;[\s\S]*?pendingFocusedElementRef\.current[\s\S]*?notesRef\.current\.scrollTop\s*=\s*0;[\s\S]*?document\.activeElement\s*===\s*target[\s\S]*?target\.scrollIntoView\(\{\s*behavior:\s*prefersReducedMotion\s*\?\s*['"]auto['"]\s*:\s*['"]smooth['"],\s*block:\s*['"]nearest['"],?\s*\}\);[\s\S]*?\},\s*\[isExpanded\]\);/,
+  );
+
+  // Resets scrollTop and clears pendingFocusedElementRef on media-query transitions and toggle clicks.
+  const mediaChangeMatch = releaseNotesSectionSource.match(
+    /const\s+handleMediaChange\s*=\s*\(event:\s*MediaQueryListEvent\)\s*=>\s*\{[\s\S]*?\n\s*\};/,
+  );
+  assert.ok(mediaChangeMatch, "handleMediaChange must exist");
+  assert.match(mediaChangeMatch[0], /pendingFocusedElementRef\.current\s*=\s*null;/);
+  assert.match(mediaChangeMatch[0], /notesRef\.current\.scrollTop\s*=\s*0;/);
+
+  const toggleClickMatch = releaseNotesSectionSource.match(
+    /onClick=\{\(\)\s*=>\s*\{[\s\S]*?\n\s*\}\}/,
+  );
+  assert.ok(toggleClickMatch, "notesToggleButton onClick handler must exist");
+  assert.match(toggleClickMatch[0], /pendingFocusedElementRef\.current\s*=\s*null;/);
+  assert.match(toggleClickMatch[0], /notesRef\.current\.scrollTop\s*=\s*0;/);
 });
 
 test("ChangelogPageView transfers focus to the first newly revealed entry after loadMore and clears pending focus on filter change", () => {

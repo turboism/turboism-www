@@ -1,11 +1,19 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import type { Language } from "@/lib/i18n";
 import type { ReleaseNotesMeta } from "@/lib/releases/release-details.mjs";
 import styles from "./download-page.module.css";
 
 const MOBILE_SINGLE_COLUMN_QUERY = "(max-width: 860px)";
+
+function getPrefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
 
 export interface ReleaseNotesSectionProps {
   lang: Language;
@@ -37,6 +45,8 @@ export function ReleaseNotesSection({
   const notesRef = useRef<HTMLElement>(null);
   const notesContentRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLSpanElement>(null);
+  const toggleContainerRef = useRef<HTMLDivElement>(null);
+  const pendingFocusedElementRef = useRef<HTMLElement | null>(null);
   const notesBodyId = useId();
 
   useEffect(() => {
@@ -85,6 +95,10 @@ export function ReleaseNotesSection({
     attachObserverIfNeeded();
 
     const handleMediaChange = (event: MediaQueryListEvent) => {
+      pendingFocusedElementRef.current = null;
+      if (notesRef.current) {
+        notesRef.current.scrollTop = 0;
+      }
       if (event.matches) {
         disconnectObserver();
         setIsTooLong(false);
@@ -100,6 +114,50 @@ export function ReleaseNotesSection({
       mql?.removeEventListener("change", handleMediaChange);
     };
   }, [isExpanded]);
+
+  useEffect(() => {
+    if (!isExpanded) return;
+    const target = pendingFocusedElementRef.current;
+    if (!target) return;
+    pendingFocusedElementRef.current = null;
+    if (notesRef.current) {
+      notesRef.current.scrollTop = 0;
+    }
+    if (typeof document !== "undefined" && document.activeElement === target) {
+      const prefersReducedMotion = getPrefersReducedMotion();
+      target.scrollIntoView({
+        behavior: prefersReducedMotion ? "auto" : "smooth",
+        block: "nearest",
+      });
+    }
+  }, [isExpanded]);
+
+  const handleNotesBodyFocusCapture = (event: FocusEvent<HTMLDivElement>) => {
+    if (!isTooLong || isExpanded) return;
+    const notes = notesRef.current;
+    const target = event.target;
+    if (!notes || !(target instanceof HTMLElement)) return;
+
+    const notesRect = notes.getBoundingClientRect();
+    let shouldExpand = notesRect.height <= 0;
+
+    if (!shouldExpand) {
+      const targetRect = target.getBoundingClientRect();
+      const toggleRect = toggleContainerRef.current?.getBoundingClientRect();
+      const visibleBottom =
+        toggleRect && toggleRect.height > 0
+          ? Math.min(notesRect.bottom, toggleRect.top)
+          : notesRect.bottom;
+      shouldExpand =
+        notes.scrollTop > 0 || targetRect.top < notesRect.top || targetRect.bottom > visibleBottom;
+    }
+
+    if (!shouldExpand) return;
+
+    notes.scrollTop = 0;
+    pendingFocusedElementRef.current = target;
+    setIsExpanded(true);
+  };
 
   return (
     <section
@@ -119,7 +177,12 @@ export function ReleaseNotesSection({
           </div>
         )}
       </div>
-      <div id={notesBodyId} ref={notesContentRef} className={styles.notesBody}>
+      <div
+        id={notesBodyId}
+        ref={notesContentRef}
+        className={styles.notesBody}
+        onFocusCapture={handleNotesBodyFocusCapture}
+      >
         {releaseNotesMeta?.fallback && lang !== "en" && (
           <p data-notes-fallback>{notesFallbackNotice}</p>
         )}
@@ -128,17 +191,21 @@ export function ReleaseNotesSection({
       </div>
 
       {isTooLong && (
-        <div className={isExpanded ? styles.notesCollapseRow : styles.notesFade}>
+        <div
+          ref={toggleContainerRef}
+          className={isExpanded ? styles.notesCollapseRow : styles.notesFade}
+        >
           <button
             type="button"
             className={styles.notesToggleButton}
             onClick={() => {
+              pendingFocusedElementRef.current = null;
+              if (notesRef.current) {
+                notesRef.current.scrollTop = 0;
+              }
               if (isExpanded) {
                 setIsExpanded(false);
-                const prefersReducedMotion =
-                  typeof window !== "undefined" &&
-                  typeof window.matchMedia === "function" &&
-                  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                const prefersReducedMotion = getPrefersReducedMotion();
                 notesRef.current?.scrollIntoView({
                   behavior: prefersReducedMotion ? "auto" : "smooth",
                   block: "nearest",
