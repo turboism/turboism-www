@@ -4,6 +4,7 @@ import { loadUpdateDocument, unavailable } from "../../src/lib/releases/client.m
 import {
   createResilientLoader,
   fetchGitHubReleasesFallback,
+  parseGitHubReleaseFallback,
 } from "../../src/lib/releases/resilient.mjs";
 
 test.beforeEach((t) => {
@@ -271,5 +272,94 @@ test("fetchGitHubReleasesFallback sends Bearer Authorization and API version hea
     } else {
       process.env.GITHUB_TOKEN = previousToken;
     }
+  }
+});
+
+function makeRawFallbackRelease(body, version = "1.2.3") {
+  const digest = `sha256:${"a".repeat(64)}`;
+  return {
+    tag_name: `v${version}`,
+    draft: false,
+    prerelease: false,
+    published_at: "2026-09-01T00:00:00Z",
+    body,
+    assets: [
+      { name: `TurboismInstaller-${version}.exe`, size: 1234, digest },
+      { name: `TurboismInstaller-${version}.exe.sha256`, size: 96, digest },
+      { name: `turboism-${version}.zip`, size: 1234, digest },
+      { name: `turboism-${version}.zip.sha256`, size: 96, digest },
+    ],
+  };
+}
+
+test("parseGitHubReleaseFallback parses embedded notes, compatibility, and build comments", () => {
+  const rev = "d".repeat(40);
+  const compat = {
+    cubismEditor: {
+      versions: ["5.2.03", "5.3.04"],
+      ranges: [{ from: "5.2.03", to: "5.3.04" }],
+    },
+    platforms: ["windows-x64"],
+    matrixUrl: "https://turboism.dev/docs/use/compatibility",
+  };
+  const body = [
+    "Fallback body text",
+    `<!-- turboism-notes-v1 ${JSON.stringify({
+      sourceRevision: "e".repeat(40),
+      locales: {
+        en: "### English\n- Fallback notes",
+        zh: "### 中文\n- 回退说明",
+      },
+    })} -->`,
+    `<!-- turboism-compatibility-v1 ${JSON.stringify(compat)} -->`,
+    `<!-- turboism-build-v1 ${JSON.stringify({ buildNumber: 512, sourceRevision: rev })} -->`,
+  ].join("\n");
+
+  const doc = parseGitHubReleaseFallback(makeRawFallbackRelease(body), "stable");
+  assert.equal(doc?.status, "ready");
+  assert.equal(doc?.release?.buildNumber, 512);
+  assert.equal(doc?.release?.sourceRevision, rev);
+  assert.equal(doc?.release?.notes, "### English\n- Fallback notes");
+  assert.deepEqual(doc?.release?.notesByLanguage, {
+    en: "### English\n- Fallback notes",
+    zh: "### 中文\n- 回退说明",
+  });
+  assert.deepEqual(doc?.release?.compatibility, compat);
+
+  // When build-v1 omits sourceRevision, falls back to notes-v1 sourceRevision
+  const notesRevOnlyBody = [
+    "Body text",
+    `<!-- turboism-notes-v1 ${JSON.stringify({
+      sourceRevision: "f".repeat(40),
+      locales: ["invalid-array-locales"],
+    })} -->`,
+    `<!-- turboism-build-v1 ${JSON.stringify({ buildNumber: 513 })} -->`,
+  ].join("\n");
+  const docFromNotesRev = parseGitHubReleaseFallback(
+    makeRawFallbackRelease(notesRevOnlyBody),
+    "stable",
+  );
+  assert.equal(docFromNotesRev?.release?.buildNumber, 513);
+  assert.equal(docFromNotesRev?.release?.sourceRevision, "f".repeat(40));
+  assert.equal(docFromNotesRev?.release?.notes, "Body text");
+  assert.equal(docFromNotesRev?.release?.notesByLanguage, undefined);
+});
+
+test("parseGitHubReleaseFallback and fetchGitHubReleasesFallback fail closed on invalid buildNumber, sourceRevision, or oversized notes", async () => {
+  const invalidCases = [
+    `<!-- turboism-build-v1 ${JSON.stringify({ buildNumber: 0 })} -->`,
+    `<!-- turboism-build-v1 ${JSON.stringify({ buildNumber: -3 })} -->`,
+    `<!-- turboism-build-v1 ${JSON.stringify({ buildNumber: "not-a-number" })} -->`,
+    `<!-- turboism-build-v1 ${JSON.stringify({ sourceRevision: "not-a-40-hex-sha" })} -->`,
+    `<!-- turboism-notes-v1 ${JSON.stringify({ sourceRevision: "SHORT" })} -->`,
+    "x".repeat(24001),
+  ];
+
+  for (const body of invalidCases) {
+    const raw = makeRawFallbackRelease(body);
+    assert.throws(() => parseGitHubReleaseFallback(raw, "stable"), /Invalid release API document/);
+
+    const fetched = await fetchGitHubReleasesFallback("stable", async () => json([raw]));
+    assert.equal(fetched, null);
   }
 });

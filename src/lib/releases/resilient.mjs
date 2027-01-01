@@ -1,4 +1,5 @@
 import { loadUpdateDocument, validateUpdateDocument } from "./client.mjs";
+import { parseGitHubReleaseMetadata } from "./github-metadata.mjs";
 import { resolveGithubToken } from "./http-helpers.mjs";
 const REPO = "https://github.com/turboism/Turboism";
 const GITHUB_API_VERSION = "2022-11-28";
@@ -38,46 +39,8 @@ export function parseGitHubReleaseFallback(raw, channel) {
 
   if (!installerSha || !zipSha) return null;
 
-  const body = String(raw.body ?? "");
-  let notes = body
-    .replace(/<!-- turboism-(?:build|notes|compatibility)-v1 [\s\S]*? -->/g, "")
-    .trim();
-  let notesByLanguage = undefined;
-  const notesMatch = /<!-- turboism-notes-v1 ([\s\S]*?) -->/.exec(body);
-  if (notesMatch) {
-    try {
-      const m = JSON.parse(notesMatch[1]);
-      if (m?.locales && typeof m.locales === "object") {
-        notesByLanguage = m.locales;
-        if (typeof m.locales.en === "string") notes = m.locales.en;
-      }
-    } catch {}
-  }
-
-  let compatibility = null;
-  const compatMatch = /<!-- turboism-compatibility-v1 ([\s\S]*?) -->/.exec(body);
-  if (compatMatch) {
-    try {
-      compatibility = JSON.parse(compatMatch[1]);
-    } catch {}
-  }
-
-  let buildNumber = null;
-  let sourceRevision = null;
-  const buildMatch = /<!-- turboism-build-v1 ([\s\S]*?) -->/.exec(body);
-  if (buildMatch) {
-    try {
-      const b = JSON.parse(buildMatch[1]);
-      if (b?.buildNumber) buildNumber = b.buildNumber;
-      if (b?.sourceRevision) sourceRevision = b.sourceRevision;
-    } catch {}
-  }
-  if (!sourceRevision && notesMatch) {
-    try {
-      const m = JSON.parse(notesMatch[1]);
-      if (m?.sourceRevision) sourceRevision = m.sourceRevision;
-    } catch {}
-  }
+  const { notes, notesByLanguage, compatibility, buildNumber, sourceRevision } =
+    parseGitHubReleaseMetadata(raw.body, { mode: "fallback" });
 
   const root = REPO + "/releases/download/" + tag + "/";
 
