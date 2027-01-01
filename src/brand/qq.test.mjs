@@ -44,3 +44,32 @@ test("all four languages keep the QQ panel but the icon itself never launches QQ
   assert.match(qqMarkup("invalid"), /QQ/);
   new Function(qqStaticScript());
 });
+
+test("QQ copy button hover state uses high-contrast --tb-ink text on --tb-yellow background", () => {
+  const markup = qqMarkup("en");
+  const hoverRule = markup.match(/\.tb-qq-copy:hover\{([^}]+)\}/)?.[1] ?? "";
+  assert.ok(
+    hoverRule.includes("background:var(--tb-yellow)"),
+    ".tb-qq-copy:hover must preserve --tb-yellow background",
+  );
+  assert.ok(
+    hoverRule.includes("color:var(--tb-ink)"),
+    ".tb-qq-copy:hover must set --tb-ink text color for WCAG AA/AAA contrast",
+  );
+
+  const luminance = (hex) => {
+    const [r, g, b] = [0, 2, 4]
+      .map((i) => Number.parseInt(hex.slice(1 + i, 3 + i), 16) / 255)
+      .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => {
+    const l1 = luminance(a);
+    const l2 = luminance(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+  assert.ok(
+    contrast("#30294B", "#EEE8AA") >= 10.8,
+    "--tb-ink on --tb-yellow must achieve >= 10.8:1 (>= 4.5:1 WCAG SC 1.4.3)",
+  );
+});
