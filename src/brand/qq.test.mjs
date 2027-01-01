@@ -44,3 +44,30 @@ test("all four languages keep the QQ panel but the icon itself never launches QQ
   assert.match(qqMarkup("invalid"), /QQ/);
   new Function(qqStaticScript());
 });
+
+test("QQ copy button hover state uses high-contrast --tb-ink text on --tb-yellow background", () => {
+  const markup = qqMarkup("en");
+  const hoverRule = markup.match(/\.tb-qq-copy:hover\{([^}]+)\}/)?.[1] ?? "";
+  assert.ok(hoverRule, "expected .tb-qq-copy:hover rule in QQ markup");
+  assert.ok(
+    hoverRule.includes("background:var(--tb-yellow)"),
+    "QQ copy hover state should keep --tb-yellow highlight background",
+  );
+  assert.ok(
+    hoverRule.includes("color:var(--tb-ink)"),
+    "QQ copy hover state must set --tb-ink text color for WCAG 2.2 SC 1.4.3 contrast",
+  );
+
+  const luminance = (hex) => {
+    const clean = hex.replace(/^#/, "");
+    const channels = [0, 2, 4].map((offset) => {
+      const value = Number.parseInt(clean.slice(offset, offset + 2), 16) / 255;
+      return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  };
+  const l1 = luminance("#EEE8AA");
+  const l2 = luminance("#30294B");
+  const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  assert.ok(ratio >= 10.8, `expected #30294B on #EEE8AA contrast >= 10.8:1, got ${ratio}`);
+});
