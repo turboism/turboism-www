@@ -91,6 +91,7 @@ export function DownloadPageView({
   const [cumulative, setCumulative] = useState<number | null>(initialCumulative ?? null);
   const [archiveExpandedChannel, setArchiveExpandedChannel] = useState<ReleaseChannel | null>(null);
   const [archiveHistory, setArchiveHistory] = useState<ArchiveHistoryState>({ status: 'idle' });
+  const [archiveAnnounceSeq, setArchiveAnnounceSeq] = useState(0);
   const archiveControllerRef = useRef<AbortController | null>(null);
   const [routeResult, setRouteResult] = useState<{key:string;route:'official'|'edge';status:'ready'|'skipped'}|null>(null);
   const text = copy;
@@ -218,6 +219,20 @@ export function DownloadPageView({
     [archiveReleases, channel, releaseVersion],
   );
   const dateFormatter = getDateFormatter(lang);
+  const archiveLiveSuffix = archiveAnnounceSeq % 2 === 1 ? '\u00A0' : '';
+  const archivePoliteAnnouncement = !isArchiveExpanded
+    ? ''
+    : archiveHistory.status === 'loading' || archiveHistory.status === 'idle'
+      ? `${text.previousVersionsLoading}${archiveLiveSuffix}`
+      : archiveHistory.status === 'ready'
+        ? previousReleases.length === 0
+          ? `${text.previousVersionsEmpty}${archiveLiveSuffix}`
+          : `${text.previousVersionsReady.replace('{count}', String(previousReleases.length))}${archiveLiveSuffix}`
+        : '';
+  const archiveAlertAnnouncement =
+    isArchiveExpanded && archiveHistory.status === 'unavailable'
+      ? `${text.previousVersionsUnavailable}${archiveLiveSuffix}`
+      : '';
 
   function toggleArchive() {
     if (isArchiveExpanded) {
@@ -225,6 +240,7 @@ export function DownloadPageView({
       return;
     }
     setArchiveExpandedChannel(channel);
+    setArchiveAnnounceSeq((prev) => prev + 1);
     if (archiveHistory.status === 'ready' || archiveHistory.status === 'loading') {
       return;
     }
@@ -256,6 +272,7 @@ export function DownloadPageView({
           return;
         }
         archiveControllerRef.current = null;
+        setArchiveAnnounceSeq((prev) => prev + 1);
         if (loaded) {
           setArchiveHistory({ status: 'ready', history: loaded });
         } else {
@@ -267,6 +284,7 @@ export function DownloadPageView({
           return;
         }
         archiveControllerRef.current = null;
+        setArchiveAnnounceSeq((prev) => prev + 1);
         setArchiveHistory({ status: 'unavailable' });
       });
   }
@@ -408,7 +426,7 @@ export function DownloadPageView({
               className={styles.archiveToggle}
               onClick={toggleArchive}
               aria-expanded={isArchiveExpanded}
-              aria-controls={archiveBodyId}
+              aria-controls={isArchiveExpanded ? archiveBodyId : undefined}
             >
               <span>{text.previousVersions}</span>
               <span aria-hidden="true" className={styles.toggleArrow}>{isArchiveExpanded ? '↑' : '↓'}</span>
@@ -425,15 +443,27 @@ export function DownloadPageView({
           </a>
         </div>
       </div>
+      <div
+        className="sr-only"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-previous-versions-live
+      >
+        {archivePoliteAnnouncement}
+      </div>
+      <div
+        className="sr-only"
+        role="alert"
+        aria-atomic="true"
+        data-previous-versions-alert
+      >
+        {archiveAlertAnnouncement}
+      </div>
       {isArchiveExpanded && (
         <div id={archiveBodyId} className={styles.archiveBody}>
           {archiveHistory.status === 'loading' || archiveHistory.status === 'idle' ? (
-            <div
-              className={styles.archiveLoading}
-              data-previous-versions-status="loading"
-              role="status"
-              aria-live="polite"
-            >
+            <div className={styles.archiveLoading} data-previous-versions-status="loading">
               <span className={styles.loader} aria-hidden="true" />
               <span>{text.previousVersionsLoading}</span>
             </div>
