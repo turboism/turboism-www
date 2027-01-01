@@ -1,5 +1,10 @@
 import { unstable_cache } from "next/cache";
 import { parseContributors, type Contributor } from "./contributors";
+import {
+  createSharedCachedLoader,
+  fetchReadyResource,
+  SharedResourceUnavailableError,
+} from "./shared-cached-loader";
 
 export const UPSTREAM_CONTRIBUTORS_URL = "https://thanks.turboism.dev/thanks/contributors.json";
 export const SHARED_CONTRIBUTORS_CACHE_KEY = ["turboism-contributors-v1"];
@@ -12,13 +17,9 @@ export interface ContributorsLoadResult {
   readonly contributors: readonly Contributor[];
 }
 
-export class ContributorsUnavailableError extends Error {
-  readonly result: ContributorsLoadResult;
-
+export class ContributorsUnavailableError extends SharedResourceUnavailableError<ContributorsLoadResult> {
   constructor(result: ContributorsLoadResult) {
-    super("Supporter list unavailable");
-    this.name = "ContributorsUnavailableError";
-    this.result = result;
+    super("Supporter list unavailable", result, "ContributorsUnavailableError");
   }
 }
 
@@ -66,11 +67,7 @@ export async function loadContributorsFromUpstream({
 export async function fetchReadyContributors(
   loader: () => Promise<ContributorsLoadResult> = () => loadContributorsFromUpstream(),
 ): Promise<ContributorsLoadResult> {
-  const result = await loader();
-  if (result.status !== "ready") {
-    throw new ContributorsUnavailableError(result);
-  }
-  return result;
+  return fetchReadyResource(loader, (result) => new ContributorsUnavailableError(result));
 }
 
 /**
@@ -86,35 +83,14 @@ export function createSharedContributorsLoader({
   now?: () => number;
   failureTtlMs?: number;
 }): () => Promise<ContributorsLoadResult> {
-  let recentFailure: { result: ContributorsLoadResult; expiresAt: number } | null = null;
-
-  return async function loadSharedContributors(): Promise<ContributorsLoadResult> {
-    const currentTime = now();
-    if (recentFailure && currentTime < recentFailure.expiresAt) {
-      return recentFailure.result;
-    }
-
-    try {
-      const result = await loadCached();
-      if (result && result.status === "ready") {
-        recentFailure = null;
-        return result;
-      }
-      const fallback: ContributorsLoadResult =
-        result && result.status === "unavailable"
-          ? result
-          : { status: "unavailable", contributors: [] };
-      recentFailure = { result: fallback, expiresAt: now() + failureTtlMs };
-      return fallback;
-    } catch (error) {
-      const fallback: ContributorsLoadResult =
-        error instanceof ContributorsUnavailableError
-          ? error.result
-          : { status: "unavailable", contributors: [] };
-      recentFailure = { result: fallback, expiresAt: now() + failureTtlMs };
-      return fallback;
-    }
-  };
+  return createSharedCachedLoader({
+    loadCached,
+    now,
+    failureTtlMs,
+    isUnavailableError: (error): error is ContributorsUnavailableError =>
+      error instanceof ContributorsUnavailableError,
+    createFallback: () => ({ status: "unavailable", contributors: [] }),
+  });
 }
 
 const getCachedReadyContributors = unstable_cache(

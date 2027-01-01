@@ -10,11 +10,20 @@ export type FeaturePillar = {
 
 export type FeatureVideo = {
   id: string;
+  slug: string;
   pillar: FeaturePillarId;
   title: string;
   summary: string;
   highlights: string[];
   docHref?: string;
+};
+
+export type HomeFeatureItem = {
+  id: string;
+  slug: string;
+  href: string;
+  title: string;
+  detail: string;
 };
 
 export type FeaturesCopy = {
@@ -36,9 +45,11 @@ export type FeaturesCopy = {
 
 type LocalizedFeatureEntry = {
   id: string;
+  slug: string;
   pillar: FeaturePillarId;
   docHref: string;
   title: Record<Language, string>;
+  homeDetail: Record<Language, string>;
   summary: Record<Language, string>;
   highlights: Record<Language, [string, string]>;
 };
@@ -46,13 +57,20 @@ type LocalizedFeatureEntry = {
 const featureEntries: LocalizedFeatureEntry[] = [
   {
     id: "BV1rPnN6qEzy",
+    slug: "selection-brush",
     pillar: "modeling",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "Selection brush",
       zh: "选区笔刷",
       ja: "選択ブラシ",
       ko: "선택 브러시",
+    },
+    homeDetail: {
+      en: "Brush over meshes to select vertices or objects",
+      zh: "用笔刷直接涂抹选中网格顶点或对象",
+      ja: "ブラシでなぞって頂点やオブジェクトを選択",
+      ko: "브러시로 드래그해 정점과 오브젝트 선택",
     },
     summary: {
       en: "Paint over dense meshes to select vertices or objects smoothly instead of clicking or lassoing points one by one",
@@ -69,13 +87,20 @@ const featureEntries: LocalizedFeatureEntry[] = [
   },
   {
     id: "BV12YnN6mEqB",
+    slug: "warp-deformer-realtime-mirror",
     pillar: "modeling",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "Real-time mirroring for warp deformers",
       zh: "弯曲变形器镜像对称编辑",
       ja: "ワープデフォーマのリアルタイムミラー操作",
       ko: "워프 디포머 실시간 미러 조작",
+    },
+    homeDetail: {
+      en: "Hold Alt to mirror warp deformer edits live",
+      zh: "按住 Alt 拖动实时镜像对称编辑弯曲变形器",
+      ja: "Alt ドラッグでワープデフォーマをリアルタイム対称編集",
+      ko: "Alt 드래그로 워프 디포머를 실시간 대칭 편집",
     },
     summary: {
       en: "Hold Alt while dragging Warp Deformer control points to mirror edits in real time and keep symmetrical shapes aligned",
@@ -92,13 +117,20 @@ const featureEntries: LocalizedFeatureEntry[] = [
   },
   {
     id: "BV1tYnz61Eyo",
+    slug: "warp-deformer-bbox-mirror",
     pillar: "modeling",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "One-click bounding box mirror for warp deformers",
       zh: "弯曲变形器一键镜像对称",
       ja: "ワープデフォーマのバウンディングボックスをワンクリックでミラー",
       ko: "워프 디포머 바운딩 박스 원클릭 미러",
+    },
+    homeDetail: {
+      en: "Align and mirror warp deformers in one click",
+      zh: "包围盒编辑时一键镜像对齐弯曲变形器",
+      ja: "バウンディングボックスでワンクリック反転・整列",
+      ko: "바운딩 박스에서 원클릭으로 반전 및 정렬",
     },
     summary: {
       en: "Align and mirror Warp Deformer shapes across the bounding box in one click to finish symmetric poses faster",
@@ -115,13 +147,20 @@ const featureEntries: LocalizedFeatureEntry[] = [
   },
   {
     id: "BV1A9sL6UErQ",
+    slug: "artmesh-mirror-axis",
     pillar: "modeling",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "ArtMesh mirror axis operations",
       zh: "图形网格镜像轴操作",
       ja: "アートメッシュのミラー軸操作",
       ko: "아트메쉬 미러 축 조작",
+    },
+    homeDetail: {
+      en: "Mirror ArtMeshes with a movable, rotatable axis",
+      zh: "用可自由移动和旋转的独立镜像轴对称编辑",
+      ja: "移動・回転できる独立ミラー軸で対称編集",
+      ko: "이동·회전 가능한 독립 미러 축으로 대칭 편집",
     },
     summary: {
       en: "Move and rotate an independent mirror axis for ArtMesh editing so even tilted or off-center parts stay symmetrical",
@@ -138,13 +177,20 @@ const featureEntries: LocalizedFeatureEntry[] = [
   },
   {
     id: "BV1i7y2zpEDJ",
+    slug: "warp-deformer-row-column",
     pillar: "modeling",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "Row and column deformation for warp deformers",
       zh: "弯曲变形器行列变形",
       ja: "ワープデフォーマの行・列変形",
       ko: "워프 디포머 행·열 변형",
+    },
+    homeDetail: {
+      en: "Move whole rows or columns of control points",
+      zh: "整行或整列移动弯曲变形器控制点",
+      ja: "制御点を行・列単位で一括移動",
+      ko: "제어점을 행·열 단위로 한 번에 이동",
     },
     summary: {
       en: "Drag entire rows or columns of Warp Deformer control points from edge handles or grid picks for cleaner curves",
@@ -161,13 +207,20 @@ const featureEntries: LocalizedFeatureEntry[] = [
   },
   {
     id: "BV1c8WB66Ehi",
+    slug: "batch-parameter-transfer",
     pillar: "rigging",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "Batch parameter transfer",
       zh: "参数批量转移",
       ja: "パラメータの一括移行",
       ko: "파라미터 일괄 이동",
+    },
+    homeDetail: {
+      en: "Move parameter bindings in bulk with optional inversion",
+      zh: "批量迁移网格或变形器的参数绑定并支持反转",
+      ja: "パラメータ割り当てを一括移行・値反転に対応",
+      ko: "파라미터 바인딩 일괄 이전 및 값 반전 지원",
     },
     summary: {
       en: "Move parameter bindings on an ArtMesh or Deformer to target parameters in bulk, with optional value inversion",
@@ -184,13 +237,20 @@ const featureEntries: LocalizedFeatureEntry[] = [
   },
   {
     id: "BV1r8WB6zE36",
+    slug: "parameter-lock-sync",
     pillar: "rigging",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "Parameter lock and sync",
       zh: "参数锁定与同步",
       ja: "パラメータのロックと同期",
       ko: "파라미터 잠금 및 동기화",
+    },
+    homeDetail: {
+      en: "Lock and sync checked parameters with range mapping",
+      zh: "实时锁定并按归一化区间同步已勾选参数",
+      ja: "選択パラメータを正規化レンジでリアルタイム同期",
+      ko: "선택 파라미터를 정규화 범위로 실시간 잠금·동기화",
     },
     summary: {
       en: "Lock and synchronize checked parameters in real time with normalized range mapping so paired controls stay in step",
@@ -207,13 +267,20 @@ const featureEntries: LocalizedFeatureEntry[] = [
   },
   {
     id: "BV13AnB67Ejw",
+    slug: "external-psd-editing",
     pillar: "assets",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#workflow",
     title: {
       en: "External PSD editing",
       zh: "外部 PSD 编辑",
       ja: "外部 PSD 編集",
       ko: "외부 PSD 편집",
+    },
+    homeDetail: {
+      en: "Edit PSDs in Photoshop and reload straight back",
+      zh: "联动外部软件修图后直接重载 PSD",
+      ja: "Photoshop 等で編集した PSD を直接再読み込み",
+      ko: "Photoshop 등에서 편집한 PSD를 바로 다시 불러오기",
     },
     summary: {
       en: "Send model layers to Photoshop or another external editor for touch-ups and reload the updated PSD back into Cubism",
@@ -230,13 +297,20 @@ const featureEntries: LocalizedFeatureEntry[] = [
   },
   {
     id: "BV1wcnN66EfM",
+    slug: "frame-animation-import",
     pillar: "assets",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "Frame animation import",
       zh: "帧动画导入",
       ja: "フレームアニメーションのインポート",
       ko: "프레임 애니메이션 가져오기",
+    },
+    homeDetail: {
+      en: "Import sprite sheets or sequences with visibility keys",
+      zh: "导入精灵图或序列帧并自动绑定参数显隐关键帧",
+      ja: "連番画像やスプライトを取り込み表示キーを自動生成",
+      ko: "스프라이트·연속 이미지를 불러와 가시성 키 자동 바인딩",
     },
     summary: {
       en: "Import sprite sheets or image sequences directly into Cubism and auto-bind frame visibility keyframes to a parameter",
@@ -253,13 +327,20 @@ const featureEntries: LocalizedFeatureEntry[] = [
   },
   {
     id: "BV1AFnN63EX3",
+    slug: "3d-model-import",
     pillar: "assets",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "3D model import",
       zh: "3D 模型导入",
       ja: "3D モデルのインポート",
       ko: "3D 모델 가져오기",
+    },
+    homeDetail: {
+      en: "Import GLB, glTF, OBJ, or ZIP 3D meshes directly",
+      zh: "直接导入 GLB/glTF/OBJ/ZIP 的 3D 网格与贴图",
+      ja: "GLB・glTF・OBJ・ZIP の 3D メッシュとテクスチャを直接読込",
+      ko: "GLB·glTF·OBJ·ZIP 3D 메쉬와 텍스처를 직접 가져오기",
     },
     summary: {
       en: "Bring 3D meshes, textures, and geometry from GLB, glTF, OBJ, or ZIP packages directly into your Cubism scene",
@@ -276,13 +357,20 @@ const featureEntries: LocalizedFeatureEntry[] = [
   },
   {
     id: "BV1pFyWziEZu",
+    slug: "texture-atlas-image-lock",
     pillar: "assets",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#modeling",
     title: {
       en: "Texture atlas model image lock",
       zh: "纹理集模型图像锁定",
       ja: "テクスチャアトラスのモデル画像ロック",
       ko: "텍스처 아틀라스 모델 이미지 잠금",
+    },
+    homeDetail: {
+      en: "Lock placed model images while packing the atlas",
+      zh: "在纹理集编辑器中锁定已排布的模型图像",
+      ja: "テクスチャアトラス上の配置済み画像をロック",
+      ko: "텍스처 아틀라스에 배치된 모델 이미지 잠금",
     },
     summary: {
       en: "Lock placed model images inside the texture atlas editor to prevent accidental moves while organizing remaining parts",
@@ -299,13 +387,20 @@ const featureEntries: LocalizedFeatureEntry[] = [
   },
   {
     id: "BV1U2ni6uE3j",
+    slug: "shortcuts-command-palette",
     pillar: "workflow",
-    docHref: "use/first-party-plugins",
+    docHref: "reference/keyboard-shortcuts",
     title: {
       en: "Shortcuts and command palette",
       zh: "快捷键和命令面板",
       ja: "ショートカットとコマンドパレット",
       ko: "단축키와 명령 팔레트",
+    },
+    homeDetail: {
+      en: "Search commands with Ctrl+K and manage keybindings",
+      zh: "Ctrl+K 搜索执行命令并统一管理快捷键",
+      ja: "Ctrl+K で操作を即時検索しショートカットを管理",
+      ko: "Ctrl+K 명령 검색 실행 및 단축키 통합 관리",
     },
     summary: {
       en: "Press Ctrl+K to search and trigger Cubism or Turboism commands immediately, paired with unified keybinding management",
@@ -322,13 +417,20 @@ const featureEntries: LocalizedFeatureEntry[] = [
   },
   {
     id: "BV11Xni6NEHn",
+    slug: "custom-ui-themes",
     pillar: "workflow",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#appearance",
     title: {
       en: "Custom UI themes",
       zh: "自定义 UI 主题",
       ja: "カスタム UI テーマ",
       ko: "사용자 UI 테마",
+    },
+    homeDetail: {
+      en: "Switch built-in or custom Cubism UI themes",
+      zh: "通过主题管理器切换内置或自定义 UI 主题",
+      ja: "内蔵テーマやカスタム UI テーマを自在に切り替え",
+      ko: "내장 또는 사용자 지정 UI 테마 자유롭게 전환",
     },
     summary: {
       en: "Switch built-in or community UI themes through the theme manager to tailor Cubism Editor for long rigging sessions",
@@ -345,13 +447,20 @@ const featureEntries: LocalizedFeatureEntry[] = [
   },
   {
     id: "BV1A4WB6kE3Z",
+    slug: "native-tab-enhancements",
     pillar: "workflow",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#workflow",
     title: {
       en: "Native Tab enhancements",
       zh: "原生 Tab 增强",
       ja: "ネイティブ Tab 強化",
       ko: "네이티브 Tab 강화",
+    },
+    homeDetail: {
+      en: "Keyword filtering for Parameter, Deformer, Scene & Log tabs",
+      zh: "为参数、变形器、场景与日志原生面板添加关键词过滤",
+      ja: "パラメータ・デフォーマ等のネイティブタブに検索枠を追加",
+      ko: "파라미터·디포머·씬·로그 네이티브 탭에 키워드 필터 추가",
     },
     summary: {
       en: "Add keyword filtering and smoother tab ergonomics to native Parameter, Deformer, Scene, and Log palettes",
@@ -368,13 +477,20 @@ const featureEntries: LocalizedFeatureEntry[] = [
   },
   {
     id: "BV1CFyWziED4",
+    slug: "recent-file-thumbnails",
     pillar: "workflow",
-    docHref: "use/first-party-plugins",
+    docHref: "use/first-party-plugins#workflow",
     title: {
       en: "Recent file preview thumbnails",
       zh: "最近预览缩略图",
       ja: "最近使ったファイルのプレビューサムネイル",
       ko: "최근 파일 미리보기 썸네일",
+    },
+    homeDetail: {
+      en: "Hover recent projects to preview model thumbnails",
+      zh: "悬停最近文件列表即可查看模型预览缩略图",
+      ja: "最近使ったファイルにホバーでサムネイルを表示",
+      ko: "최근 파일 목록 호버 시 모델 미리보기 썸네일 표시",
     },
     summary: {
       en: "Hover over recent projects to see visual preview thumbnails so you can open the exact model file without guessing names",
@@ -391,13 +507,20 @@ const featureEntries: LocalizedFeatureEntry[] = [
   },
   {
     id: "BV1tk1szSE6e",
+    slug: "performance-optimizations",
     pillar: "workflow",
-    docHref: "use/overview",
+    docHref: "use/first-party-plugins#analysis-and-performance",
     title: {
       en: "Performance optimizations",
       zh: "性能优化",
       ja: "パフォーマンス最適化",
       ko: "성능 최적화",
+    },
+    homeDetail: {
+      en: "Lower editor overhead with live CPU, FPS & memory stats",
+      zh: "降低复杂工程开销并实时监控 CPU、FPS 与内存",
+      ja: "重いモデルの負荷を軽減し CPU・FPS・メモリを監視",
+      ko: "복잡한 모델 부하를 줄이고 CPU·FPS·메모리 실시간 확인",
     },
     summary: {
       en: "Reduce editor overhead on complex models and monitor live CPU, FPS, and JVM memory metrics inside Cubism",
@@ -414,14 +537,29 @@ const featureEntries: LocalizedFeatureEntry[] = [
   },
 ];
 
+export function getFeatureAnchorId(slug: string): string {
+  return `feature-${slug}`;
+}
+
 export function getFeatureVideos(lang: Language): FeatureVideo[] {
   return featureEntries.map((entry) => ({
     id: entry.id,
+    slug: entry.slug,
     pillar: entry.pillar,
     title: entry.title[lang],
     summary: entry.summary[lang],
     highlights: [...entry.highlights[lang]],
     docHref: entry.docHref,
+  }));
+}
+
+export function getHomeFeatureItems(lang: Language): HomeFeatureItem[] {
+  return featureEntries.map((entry) => ({
+    id: entry.id,
+    slug: entry.slug,
+    href: `/features#${getFeatureAnchorId(entry.slug)}`,
+    title: entry.title[lang],
+    detail: entry.homeDetail[lang],
   }));
 }
 
@@ -464,7 +602,7 @@ export const featuresCopy: Record<Language, FeaturesCopy> = {
     loading: "Loading video player…",
     failedTitle: "Video player did not load",
     failedBody:
-      "The Bilibili embed may be slow or blocked on your network. Read the feature overview below, retry, watch on Bilibili, or open the documentation.",
+      "The Bilibili embed may be slow or blocked on your network. Review the key highlights below, retry, open the documentation, or watch on Bilibili.",
     retry: "Retry",
     openBilibili: "Watch on Bilibili",
   },
@@ -502,7 +640,7 @@ export const featuresCopy: Record<Language, FeaturesCopy> = {
     loading: "正在加载视频播放器…",
     failedTitle: "视频播放器未能加载",
     failedBody:
-      "哔哩哔哩嵌入式播放器可能加载较慢或被当前网络拦截。你可以先阅读下方功能摘要，重试加载、前往哔哩哔哩观看，或直接查阅文档。",
+      "哔哩哔哩嵌入式播放器可能加载较慢或被当前网络拦截。你可以查看下方核心亮点，重试加载、直接查阅文档，或前往哔哩哔哩观看。",
     retry: "重试",
     openBilibili: "在哔哩哔哩观看",
   },
@@ -544,7 +682,7 @@ export const featuresCopy: Record<Language, FeaturesCopy> = {
     loading: "動画プレーヤーを読み込んでいます…",
     failedTitle: "動画プレーヤーを読み込めませんでした",
     failedBody:
-      "Bilibili の埋め込みプレーヤーが低速、またはネットワークでブロックされている可能性があります。下の機能概要を確認するか、再試行・Bilibili 視聴・ドキュメント閲覧をご利用ください。",
+      "Bilibili の埋め込みプレーヤーが低速、またはネットワークでブロックされている可能性があります。下の主なポイントを確認するか、再試行・ドキュメント閲覧・Bilibili 視聴をご利用ください。",
     retry: "再試行",
     openBilibili: "Bilibili で視聴",
   },
@@ -586,7 +724,7 @@ export const featuresCopy: Record<Language, FeaturesCopy> = {
     loading: "동영상 플레이어를 불러오는 중…",
     failedTitle: "동영상 플레이어를 불러오지 못했습니다",
     failedBody:
-      "Bilibili 임베드 플레이어가 느리거나 네트워크에서 차단되었을 수 있습니다. 아래 기능 요약을 확인하거나 다시 시도, Bilibili 시청, 문서 보기를 이용하세요.",
+      "Bilibili 임베드 플레이어가 느리거나 네트워크에서 차단되었을 수 있습니다. 아래 주요 포인트를 확인하거나 다시 시도, 문서 보기, Bilibili 시청을 이용하세요.",
     retry: "다시 시도",
     openBilibili: "Bilibili에서 보기",
   },

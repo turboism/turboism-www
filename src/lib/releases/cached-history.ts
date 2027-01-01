@@ -1,17 +1,18 @@
 import { unstable_cache } from "next/cache";
+import {
+  createSharedCachedLoader,
+  fetchReadyResource,
+  SharedResourceUnavailableError,
+} from "../shared-cached-loader";
 import { loadReleaseHistory, type ReleaseHistoryResult } from "./history.mjs";
 
 export const SHARED_RELEASE_HISTORY_CACHE_KEY = ["turboism-release-history-v1"];
 export const SHARED_RELEASE_HISTORY_REVALIDATE_SECONDS = 300;
 export const SHARED_RELEASE_HISTORY_FAILURE_TTL_MS = 30_000;
 
-export class ReleaseHistoryUnavailableError extends Error {
-  readonly result: ReleaseHistoryResult;
-
+export class ReleaseHistoryUnavailableError extends SharedResourceUnavailableError<ReleaseHistoryResult> {
   constructor(result: ReleaseHistoryResult) {
-    super("GitHub release history unavailable");
-    this.name = "ReleaseHistoryUnavailableError";
-    this.result = result;
+    super("GitHub release history unavailable", result, "ReleaseHistoryUnavailableError");
   }
 }
 
@@ -22,11 +23,7 @@ export class ReleaseHistoryUnavailableError extends Error {
 export async function fetchReadyReleaseHistory(
   loader: () => Promise<ReleaseHistoryResult> = () => loadReleaseHistory(),
 ): Promise<ReleaseHistoryResult> {
-  const history = await loader();
-  if (history.status !== "ready") {
-    throw new ReleaseHistoryUnavailableError(history);
-  }
-  return history;
+  return fetchReadyResource(loader, (history) => new ReleaseHistoryUnavailableError(history));
 }
 
 /**
@@ -43,35 +40,18 @@ export function createSharedReleaseHistoryLoader({
   now?: () => number;
   failureTtlMs?: number;
 }): () => Promise<ReleaseHistoryResult> {
-  let recentFailure: { result: ReleaseHistoryResult; expiresAt: number } | null = null;
-
-  return async function loadSharedReleaseHistory(): Promise<ReleaseHistoryResult> {
-    const currentTime = now();
-    if (recentFailure && currentTime < recentFailure.expiresAt) {
-      return recentFailure.result;
-    }
-
-    try {
-      const history = await loadCached();
-      if (history && history.status === "ready") {
-        recentFailure = null;
-        return history;
-      }
-      const fallback: ReleaseHistoryResult =
-        history && history.status === "unavailable"
-          ? history
-          : { status: "unavailable", releases: [], fetchedAt: new Date(now()).toISOString() };
-      recentFailure = { result: fallback, expiresAt: now() + failureTtlMs };
-      return fallback;
-    } catch (error) {
-      const fallback: ReleaseHistoryResult =
-        error instanceof ReleaseHistoryUnavailableError
-          ? error.result
-          : { status: "unavailable", releases: [], fetchedAt: new Date(now()).toISOString() };
-      recentFailure = { result: fallback, expiresAt: now() + failureTtlMs };
-      return fallback;
-    }
-  };
+  return createSharedCachedLoader({
+    loadCached,
+    now,
+    failureTtlMs,
+    isUnavailableError: (error): error is ReleaseHistoryUnavailableError =>
+      error instanceof ReleaseHistoryUnavailableError,
+    createFallback: (timestampMs) => ({
+      status: "unavailable",
+      releases: [],
+      fetchedAt: new Date(timestampMs).toISOString(),
+    }),
+  });
 }
 
 const getCachedReadyReleaseHistory = unstable_cache(

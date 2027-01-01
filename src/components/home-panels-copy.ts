@@ -1,4 +1,5 @@
 import type { BrandLocale } from "@/brand/shell";
+import { getHomeFeatureItems, type HomeFeatureItem } from "./features-copy";
 
 export type PanelsTabKey = "acp" | "perf" | "features" | "sdk";
 
@@ -19,7 +20,7 @@ export type PanelsCopy = {
     title: string;
     subtitle: string;
     more: string;
-    items: { title: string; detail: string }[];
+    items: HomeFeatureItem[];
   };
   sdk: DocCopy;
 };
@@ -137,58 +138,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
       title: "Features",
       subtitle: "Every plugin feature shipping today",
       more: "Explore features",
-      items: [
-        {
-          title: "Shortcuts and command palette",
-          detail: "A searchable palette for frequent editor actions",
-        },
-        {
-          title: "External PSD editing",
-          detail: "Edit the PSD in Photoshop and textures update on return",
-        },
-        { title: "Selection brush", detail: "Brush over the canvas to select art meshes directly" },
-        {
-          title: "Real-time warp deformer mirroring",
-          detail: "Mirror warp deformer edits to the other side live",
-        },
-        {
-          title: "Bounding box one-click mirror",
-          detail: "One click mirrors a warp deformer by its bounding box",
-        },
-        {
-          title: "Frame animation import",
-          detail:
-            "Import sprite sheets or image sequences and bind frame visibility keys to a parameter",
-        },
-        {
-          title: "3D model import",
-          detail: "Import GLB, glTF, OBJ, or ZIP 3D meshes and textures directly into Cubism",
-        },
-        { title: "Custom UI themes", detail: "Restyle the editor with custom UI themes" },
-        {
-          title: "Native tab enhancements",
-          detail: "Add keyword filtering to native Parameter, Deformer, Scene, and Log panels",
-        },
-        {
-          title: "Batch parameter transfer",
-          detail: "Copy values and keys between parameters in bulk",
-        },
-        { title: "Parameter lock and sync", detail: "Lock parameters and keep both sides in sync" },
-        {
-          title: "ArtMesh mirror axis operations",
-          detail: "Mirror art meshes across axes in batch",
-        },
-        { title: "Recent file thumbnails", detail: "Recent files show model preview thumbnails" },
-        { title: "Texture atlas image lock", detail: "Lock chosen images while packing the atlas" },
-        {
-          title: "Warp deformer row and column deform",
-          detail: "Deform warp deformer rows and columns as a whole",
-        },
-        {
-          title: "Performance optimizations",
-          detail: "Faster open, save, export and real-time editing",
-        },
-      ],
+      items: getHomeFeatureItems("en"),
     },
   },
   zh: {
@@ -269,24 +219,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
       title: "功能",
       subtitle: "当前插件已提供的功能",
       more: "查看全部功能",
-      items: [
-        { title: "快捷键和命令面板", detail: "为高频操作提供可搜索的命令面板" },
-        { title: "外部 PSD 编辑", detail: "在 Photoshop 里改图，回来后贴图自动更新" },
-        { title: "选区笔刷", detail: "用笔刷直接在画布上选择图形网格" },
-        { title: "弯曲变形器镜像对称编辑", detail: "编辑时另一侧实时镜像同步" },
-        { title: "弯曲变形器一键镜像对称", detail: "按包围框一键镜像弯曲变形器" },
-        { title: "帧动画导入", detail: "从精灵图或序列帧导入，将逐帧可见性关键帧绑定到参数" },
-        { title: "3D 模型导入", detail: "直接导入 GLB、glTF、OBJ 或 ZIP 中的 3D 网格与贴图" },
-        { title: "自定义 UI 主题", detail: "为编辑器换上自定义主题" },
-        { title: "原生 Tab 增强", detail: "为参数、变形器、场景与日志等原生面板提供关键词过滤" },
-        { title: "参数批量转移", detail: "在参数之间批量复制数值与关键帧" },
-        { title: "参数锁定与同步", detail: "锁定参数并保持两侧同步" },
-        { title: "图形网格镜像轴操作", detail: "按轴批量镜像图形网格" },
-        { title: "最近预览缩略图", detail: "最近文件列表显示模型缩略图" },
-        { title: "纹理集图像锁定", detail: "打包图集时锁定指定的模型图像" },
-        { title: "弯曲变形器行列变形", detail: "按行、列整体调整弯曲变形器" },
-        { title: "性能优化", detail: "打开、保存、导出与实时编辑全面提速" },
-      ],
+      items: getHomeFeatureItems("zh"),
     },
   },
   ja: {
@@ -388,45 +321,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
       title: "機能",
       subtitle: "現在のプラグインが提供する機能",
       more: "機能を見る",
-      items: [
-        {
-          title: "ショートカットとコマンドパレット",
-          detail: "頻繁な操作を検索できるコマンドパレット",
-        },
-        { title: "外部 PSD 編集", detail: "Photoshop で編集するとテクスチャが自動更新" },
-        { title: "選択ブラシ", detail: "ブラシでキャンバス上のアートメッシュを直接選択" },
-        {
-          title: "ワープデフォーマのリアルタイムミラー",
-          detail: "編集内容を反対側へリアルタイムに鏡像",
-        },
-        {
-          title: "バウンディングボックスのワンクリックミラー",
-          detail: "包囲枠ごとワープデフォーマを一括ミラー",
-        },
-        {
-          title: "フレームアニメーションのインポート",
-          detail: "スプライトシートや連番画像を取り込み、表示キーをパラメータへ自動バインド",
-        },
-        {
-          title: "3D モデルのインポート",
-          detail: "GLB・glTF・OBJ・ZIP の 3D メッシュとテクスチャを直接取り込み",
-        },
-        { title: "カスタム UI テーマ", detail: "エディターに独自のテーマを適用" },
-        {
-          title: "ネイティブ Tab 強化",
-          detail: "パラメータ・デフォーマ・シーン・ログの各ネイティブパネルにキーワード検索を追加",
-        },
-        { title: "パラメータの一括移行", detail: "値とキーをパラメータ間で一括コピー" },
-        { title: "パラメータのロックと同期", detail: "パラメータをロックして両側を同期" },
-        { title: "アートメッシュのミラー軸操作", detail: "軸に沿ってアートメッシュを一括ミラー" },
-        {
-          title: "最近使ったファイルのサムネイル",
-          detail: "最近のファイルにモデルのサムネイルを表示",
-        },
-        { title: "テクスチャアトラスの画像ロック", detail: "アトラス化時に指定画像をロック" },
-        { title: "ワープデフォーマの行・列変形", detail: "行や列ごとにワープデフォーマを変形" },
-        { title: "パフォーマンス最適化", detail: "開く・保存・書き出し・リアルタイム編集を高速化" },
-      ],
+      items: getHomeFeatureItems("ja"),
     },
   },
   ko: {
@@ -525,33 +420,7 @@ export const panelsCopy: Record<BrandLocale, PanelsCopy> = {
       title: "기능",
       subtitle: "현재 플러그인이 제공하는 기능",
       more: "기능 살펴보기",
-      items: [
-        { title: "단축키와 명령 팔레트", detail: "자주 쓰는 작업을 검색으로 실행하는 팔레트" },
-        { title: "외부 PSD 편집", detail: "Photoshop에서 수정하면 텍스처가 자동 갱신" },
-        { title: "선택 브러시", detail: "브러시로 캔버스 위 아트메시를 직접 선택" },
-        { title: "워프 디포머 실시간 미러", detail: "편집 내용을 반대쪽에 실시간으로 반영" },
-        { title: "경계 상자 원클릭 미러", detail: "경계 상자 기준으로 한 번에 미러" },
-        {
-          title: "프레임 애니메이션 가져오기",
-          detail: "스프라이트 시트나 연속 이미지를 불러와 프레임 표시 키를 파라미터에 바인딩",
-        },
-        {
-          title: "3D 모델 가져오기",
-          detail: "GLB, glTF, OBJ, ZIP의 3D 메쉬와 텍스처를 직접 가져오기",
-        },
-        { title: "사용자 UI 테마", detail: "에디터에 사용자 지정 테마 적용" },
-        {
-          title: "네이티브 Tab 강화",
-          detail: "파라미터·디포머·씬·로그 네이티브 패널에 키워드 필터 추가",
-        },
-        { title: "파라미터 일괄 이동", detail: "값과 키를 파라미터 사이에 일괄 복사" },
-        { title: "파라미터 잠금 및 동기화", detail: "파라미터를 잠그고 양쪽을 동기화" },
-        { title: "아트메쉬 미러 축 조작", detail: "축을 기준으로 아트메쉬를 일괄 미러" },
-        { title: "최근 파일 썸네일", detail: "최근 파일에 모델 썸네일 표시" },
-        { title: "텍스처 아틀라스 이미지 잠금", detail: "아틀라스 묶기 때 지정 이미지 고정" },
-        { title: "워프 디포머 행·열 변형", detail: "행과 열 단위로 워프 디포머를 변형" },
-        { title: "성능 최적화", detail: "열기·저장·내보내기·실시간 편집 가속" },
-      ],
+      items: getHomeFeatureItems("ko"),
     },
   },
 };

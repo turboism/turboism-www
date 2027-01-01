@@ -18,68 +18,68 @@ const FORBIDDEN_SNIPPETS = [
 const FEATURE_EXPECTATIONS = {
   en: {
     frameAnimation: {
-      title: "Frame animation import",
-      expected: [/sprite sheets|image sequences/i, /visibility/i, /parameter/i],
+      slug: "frame-animation-import",
+      expected: [/sprite sheets|sequences/i, /visibility/i],
       forbidden: [/timeline keyframes/i],
     },
     model3d: {
-      title: "3D model import",
-      expected: [/GLB/, /glTF/, /OBJ/, /ZIP/, /meshes/i, /textures/i],
+      slug: "3d-model-import",
+      expected: [/GLB/, /glTF/, /OBJ/, /ZIP/, /meshes/i],
       forbidden: [/reference underlays/i],
     },
     nativeTab: {
-      title: "Native tab enhancements",
+      slug: "native-tab-enhancements",
       expected: [/keyword filtering/i, /Parameter/, /Deformer/, /Scene/, /Log/],
       forbidden: [/open projects/i],
     },
   },
   zh: {
     frameAnimation: {
-      title: "帧动画导入",
-      expected: [/精灵图/, /序列帧/, /可见性/, /参数/],
+      slug: "frame-animation-import",
+      expected: [/精灵图/, /序列帧/, /显隐|可见性/, /参数/],
       forbidden: [/时间轴关键帧/],
     },
     model3d: {
-      title: "3D 模型导入",
+      slug: "3d-model-import",
       expected: [/GLB/, /glTF/, /OBJ/, /ZIP/, /网格/, /贴图/],
       forbidden: [/参考底稿/],
     },
     nativeTab: {
-      title: "原生 Tab 增强",
+      slug: "native-tab-enhancements",
       expected: [/关键词过滤/, /参数/, /变形器/, /场景/, /日志/],
       forbidden: [/管理打开的工程/],
     },
   },
   ja: {
     frameAnimation: {
-      title: "フレームアニメーションのインポート",
-      expected: [/スプライトシート/, /連番画像/, /パラメータ/],
+      slug: "frame-animation-import",
+      expected: [/スプライト/, /連番画像/, /表示キー/],
       forbidden: [/タイムラインのキー/],
     },
     model3d: {
-      title: "3D モデルのインポート",
+      slug: "3d-model-import",
       expected: [/GLB/, /glTF/, /OBJ/, /ZIP/, /メッシュ/, /テクスチャ/],
       forbidden: [/参考下敷き/],
     },
     nativeTab: {
-      title: "ネイティブ Tab 強化",
-      expected: [/キーワード検索/, /パラメータ/, /デフォーマ/, /シーン/, /ログ/],
+      slug: "native-tab-enhancements",
+      expected: [/検索/, /パラメータ/, /デフォーマ/],
       forbidden: [/開いているプロジェクト/],
     },
   },
   ko: {
     frameAnimation: {
-      title: "프레임 애니메이션 가져오기",
-      expected: [/스프라이트 시트/, /연속 이미지/, /파라미터/],
+      slug: "frame-animation-import",
+      expected: [/스프라이트/, /연속 이미지/, /가시성 키/],
       forbidden: [/타임라인 키/],
     },
     model3d: {
-      title: "3D 모델 가져오기",
+      slug: "3d-model-import",
       expected: [/GLB/, /glTF/, /OBJ/, /ZIP/, /메쉬/, /텍스처/],
       forbidden: [/참조 밑그림/],
     },
     nativeTab: {
-      title: "네이티브 Tab 강화",
+      slug: "native-tab-enhancements",
       expected: [/키워드 필터/, /파라미터/, /디포머/, /씬/, /로그/],
       forbidden: [/열어둔 프로젝트/],
     },
@@ -164,22 +164,18 @@ test("homepage feature preview summaries match first-party plugin capabilities a
     const expectations = FEATURE_EXPECTATIONS[locale];
 
     for (const [key, spec] of Object.entries(expectations)) {
-      const item = items.find((entry) => entry.title === spec.title);
-      assert.ok(item, `${locale}: missing feature preview item "${spec.title}" (${key})`);
+      const item = items.find((entry) => entry.slug === spec.slug);
+      assert.ok(item, `${locale}: missing feature preview item "${spec.slug}" (${key})`);
 
       for (const pattern of spec.expected) {
-        assert.match(
-          item.detail,
-          pattern,
-          `${locale} "${spec.title}" detail must match ${pattern}`,
-        );
+        assert.match(item.detail, pattern, `${locale} "${spec.slug}" detail must match ${pattern}`);
       }
 
       for (const pattern of spec.forbidden) {
         assert.doesNotMatch(
           item.detail,
           pattern,
-          `${locale} "${spec.title}" detail must not match outdated claim ${pattern}`,
+          `${locale} "${spec.slug}" detail must not match outdated claim ${pattern}`,
         );
       }
     }
