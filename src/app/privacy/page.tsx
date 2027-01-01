@@ -6,7 +6,7 @@ import { buildPageMetadata } from "@/lib/seo";
 export const metadata: Metadata = buildPageMetadata({
   title: "Privacy Policy",
   description:
-    "How Turboism and Turboism Plugin Directory handle OAuth sign-in, session cookies, and submitted plugins.",
+    "How Turboism and Turboism Plugin Directory handle OAuth sign-in, first-party cookies, Neon Postgres data retention, community reviews, and submitted plugins.",
   path: "/privacy",
 });
 

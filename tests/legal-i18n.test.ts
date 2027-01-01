@@ -129,3 +129,84 @@ test("the shared footer exposes localized privacy and terms entries", () => {
     assert.equal(nav.labels[language].terms, labels.terms, `${language} brand footer terms label`);
   }
 });
+
+test("legal disclosures stay aligned with plugin directory cookies, storage, and preflight scans", () => {
+  const flattenDocument = (doc: LegalDocument) =>
+    doc.sections
+      .flatMap((section) => [
+        section.heading,
+        ...section.blocks.flatMap((block) =>
+          (block.kind === "p" ? block.segments : block.items.flat()).map((segment) =>
+            typeof segment === "string"
+              ? segment
+              : segment.type === "link"
+                ? segment.label
+                : segment.text,
+          ),
+        ),
+      ])
+      .join(" ");
+
+  const requiredCookies = [
+    "turboism_plugin_session",
+    "turboism_plugin_oauth_flow",
+    "tb_visitor_id",
+    "turboism-language",
+  ];
+  const requiredTables = [
+    "plugin_like_actors",
+    "plugin_download_actors",
+    "plugin_reviews",
+    "plugin_review_replies",
+    "plugin_visibility",
+    "store_audit_log",
+  ];
+  const forbiddenPrivacyPhrases = [
+    "held only in your signed session cookie",
+    "仅保存在你的签名会话 Cookie 中",
+    "署名付きセッション Cookie にのみ保持",
+    "서명된 세션 쿠키에만 보관",
+  ];
+  const forbiddenTermsPhrases = [
+    "for basic package structure and manifest format only",
+    "仅进行基础包结构与清单格式校验",
+    "パッケージ構造とマニフェスト形式の基本的な確認のみ",
+    "패키지 구조와 매니페스트 형식만 기본적으로",
+  ];
+
+  for (const language of languages) {
+    const privacyText = flattenDocument(legalCopy[language].privacy);
+    const termsText = flattenDocument(legalCopy[language].terms);
+
+    for (const cookie of requiredCookies) {
+      assert.ok(
+        privacyText.includes(cookie),
+        `${language} privacy policy must disclose cookie ${cookie}`,
+      );
+    }
+    for (const table of requiredTables) {
+      assert.ok(
+        privacyText.includes(table),
+        `${language} privacy policy must disclose persisted table ${table}`,
+      );
+    }
+    for (const phrase of forbiddenPrivacyPhrases) {
+      assert.ok(
+        !privacyText.includes(phrase),
+        `${language} privacy policy must not contain outdated claim: ${phrase}`,
+      );
+    }
+
+    assert.ok(termsText.includes("JVM"), `${language} terms must mention JVM bytecode scanning`);
+    assert.ok(
+      termsText.includes("Python AST"),
+      `${language} terms must mention Python AST scanning`,
+    );
+    for (const phrase of forbiddenTermsPhrases) {
+      assert.ok(
+        !termsText.includes(phrase),
+        `${language} terms must not contain outdated claim: ${phrase}`,
+      );
+    }
+  }
+});

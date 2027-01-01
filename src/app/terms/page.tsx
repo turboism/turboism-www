@@ -6,7 +6,7 @@ import { buildPageMetadata } from "@/lib/seo";
 export const metadata: Metadata = buildPageMetadata({
   title: "Terms of Service",
   description:
-    "Terms governing use of Turboism and third-party plugin submissions on Turboism Plugin Directory.",
+    "Terms governing use of Turboism, third-party plugin submissions, automated preflight scans, community reviews, and publisher pages on Turboism Plugin Directory.",
   path: "/terms",
 });
 
