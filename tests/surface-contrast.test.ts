@@ -6,6 +6,10 @@ import { PLATFORM_PALETTES } from "../src/components/sponsor-ticket-stub-rendere
 const WCAG_AA_NORMAL_TEXT_RATIO = 4.5;
 const WCAG_AA_NON_TEXT_RATIO = 3.0;
 
+const aboutCss = readFileSync(
+  new URL("../src/components/about-page.module.css", import.meta.url),
+  "utf8",
+);
 const brandCss = readFileSync(new URL("../src/brand/brand.css", import.meta.url), "utf8");
 const changelogCss = readFileSync(
   new URL("../src/components/changelog-page.module.css", import.meta.url),
@@ -767,4 +771,71 @@ test("PerfPanel baseline bars and legend swatches meet WCAG 2.2 AA non-text cont
       `violet-home.css ${selector} (${fill}) on .vh-panel-paper (${paperBg}) is ${ratio.toFixed(2)}:1 (< ${WCAG_AA_NON_TEXT_RATIO}:1)`,
     );
   }
+});
+
+test("about-page.module.css prose and list links keep resting underlines and WCAG AA contrast without affecting .actions buttons", () => {
+  const tokens = parseRootTokens(brandCss);
+  const aboutRules = parseCssRules(aboutCss);
+  const paperBg = getPropertyForSelector(aboutRules, ".site", "background");
+
+  for (const selector of [".section p a", ".list a"] as const) {
+    assert.equal(
+      getPropertyForSelector(aboutRules, selector, "text-decoration"),
+      "underline",
+      `about-page.module.css ${selector} must show a non-color underline indicator at rest`,
+    );
+    assert.equal(
+      getPropertyForSelector(aboutRules, selector, "text-decoration-color"),
+      "currentColor",
+      `about-page.module.css ${selector} should use currentColor for underline`,
+    );
+    assert.equal(
+      getPropertyForSelector(aboutRules, selector, "text-decoration-thickness"),
+      "1px",
+      `about-page.module.css ${selector} should set a 1px resting underline`,
+    );
+    assert.equal(
+      getPropertyForSelector(aboutRules, selector, "text-underline-offset"),
+      "3px",
+      `about-page.module.css ${selector} should offset underline by 3px`,
+    );
+    assert.equal(
+      getPropertyForSelector(aboutRules, selector, "text-decoration-skip-ink"),
+      "auto",
+      `about-page.module.css ${selector} should enable text-decoration-skip-ink: auto`,
+    );
+
+    const restColor = getPropertyForSelector(aboutRules, selector, "color");
+    const restRatio = contrastRatio(restColor, paperBg, tokens);
+    assert.ok(
+      restRatio >= WCAG_AA_NORMAL_TEXT_RATIO,
+      `about-page.module.css ${selector} (${restColor}) on ${paperBg} is ${restRatio.toFixed(2)}:1 (< ${WCAG_AA_NORMAL_TEXT_RATIO}:1)`,
+    );
+
+    for (const state of [":hover", ":focus-visible"] as const) {
+      const stateSelector = `${selector}${state}`;
+      const stateColor = getPropertyForSelector(aboutRules, stateSelector, "color");
+      const stateRatio = contrastRatio(stateColor, paperBg, tokens);
+      assert.ok(
+        stateRatio >= WCAG_AA_NORMAL_TEXT_RATIO,
+        `about-page.module.css ${stateSelector} (${stateColor}) on ${paperBg} is ${stateRatio.toFixed(2)}:1 (< ${WCAG_AA_NORMAL_TEXT_RATIO}:1)`,
+      );
+      assert.equal(
+        getPropertyForSelector(aboutRules, stateSelector, "text-decoration-thickness"),
+        "1.5px",
+        `about-page.module.css ${stateSelector} should emphasize underline thickness on ${state}`,
+      );
+    }
+  }
+
+  assert.equal(
+    getPropertyForSelector(aboutRules, ".section p a", "overflow-wrap"),
+    "anywhere",
+    "about-page.module.css .section p a should wrap long URLs or emails on narrow viewports",
+  );
+  assert.equal(
+    getPropertyForSelector(aboutRules, ".actions a", "text-decoration"),
+    "none",
+    "about-page.module.css .actions a must retain button styling without underline",
+  );
 });
