@@ -151,10 +151,12 @@ const FeaturesPanel = memo(function FeaturesPanel({ copy }: { copy: PanelsCopy["
         <p className="vh-feat-sub">{copy.subtitle}</p>
         <ul className="vh-feat-grid">
           {copy.items.map((item, index) => (
-            <li className="vh-feat-card" key={item.title}>
-              <span className="vh-feat-index">{String(index + 1).padStart(2, "0")}</span>
-              <span className="vh-feat-title">{item.title}</span>
-              <span className="vh-feat-detail">{item.detail}</span>
+            <li className="vh-feat-item" key={item.slug}>
+              <Link className="vh-feat-card" href={item.href}>
+                <span className="vh-feat-index">{String(index + 1).padStart(2, "0")}</span>
+                <span className="vh-feat-title">{item.title}</span>
+                <span className="vh-feat-detail">{item.detail}</span>
+              </Link>
             </li>
           ))}
         </ul>

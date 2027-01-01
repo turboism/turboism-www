@@ -30,6 +30,7 @@ function VideoCard({
   readDocs,
   loading = 'lazy',
   fetchPriority,
+  isTargeted = false,
   onPlay,
 }: {
   video: FeatureVideo;
@@ -38,13 +39,18 @@ function VideoCard({
   readDocs: string;
   loading?: 'eager' | 'lazy';
   fetchPriority?: 'high' | 'auto';
+  isTargeted?: boolean;
   onPlay: (trigger: HTMLButtonElement) => void;
 }) {
-  const { id, title, summary, highlights, docHref } = video;
+  const { id, slug, title, summary, highlights, docHref } = video;
   const resolvedDocHref = docHref ? docsPath(lang, docHref) : null;
 
   return (
-    <article className={styles.card}>
+    <article
+      id={`feature-${slug}`}
+      data-targeted={isTargeted ? 'true' : undefined}
+      className={styles.card}
+    >
       <div className={styles.frame}>
         <button
           type="button"
@@ -101,9 +107,20 @@ export function FeaturesPage({
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
   const [playerState, setPlayerState] = useState<PlayerState>('loading');
   const [reloadKey, setReloadKey] = useState(0);
+  const [targetedAnchor, setTargetedAnchor] = useState<string | null>(null);
 
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    const syncHash = () => {
+      const hash = window.location.hash.slice(1);
+      setTargetedAnchor(hash || null);
+    };
+    syncHash();
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
 
   const pillarSections = useMemo(() => {
     const grouped = new Map<FeaturePillarId, FeatureVideo[]>();
@@ -212,6 +229,7 @@ export function FeaturesPage({
                         readDocs={text.readDocs}
                         loading={isAboveTheFold ? 'eager' : 'lazy'}
                         fetchPriority={isHighPriority ? 'high' : undefined}
+                        isTargeted={targetedAnchor === `feature-${video.slug}`}
                         onPlay={(trigger) => openVideo(video.id, trigger)}
                       />
                     </Reveal>
