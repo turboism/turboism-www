@@ -10,6 +10,10 @@ const changelogPage = readFileSync(
   new URL("../src/components/changelog-page.tsx", import.meta.url),
   "utf8",
 );
+const featuresPage = readFileSync(
+  new URL("../src/components/features-page.tsx", import.meta.url),
+  "utf8",
+);
 const sponsorPage = readFileSync(
   new URL("../src/components/sponsor-page.tsx", import.meta.url),
   "utf8",
@@ -210,4 +214,22 @@ test("Homepage demo panels and ACP settings dialog use h2 headings with matching
   assert.doesNotMatch(violetHomeCss, /\.vh-panel-head h3\b/);
   assert.match(violetHomeCss, /\.vh-acp-dialog-head h2\s*\{/);
   assert.doesNotMatch(violetHomeCss, /\.vh-acp-dialog-head h3\b/);
+});
+
+test("FeaturesPage VideoCard doc links append sr-only feature title without aria-label override", () => {
+  const videoCardMatch = featuresPage.match(
+    /function VideoCard\([\s\S]*?\n\}\n\nexport function FeaturesPage/,
+  );
+  assert.ok(videoCardMatch, "VideoCard must exist in features-page.tsx");
+  const videoCard = videoCardMatch[0];
+
+  const docLinkMatch = videoCard.match(/<a\b[^>]*className=\{styles\.docLink\}[^>]*>[\s\S]*?<\/a>/);
+  assert.ok(docLinkMatch, "VideoCard docLink anchor must exist");
+  const docLink = docLinkMatch[0];
+
+  assert.doesNotMatch(docLink, /aria-label=/);
+  assert.match(
+    docLink,
+    /\{readDocs\}\s*<span className="sr-only">\{` \(\$\{title\}\)`\}<\/span>\s*<span aria-hidden="true">→<\/span>/,
+  );
 });

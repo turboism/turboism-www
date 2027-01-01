@@ -54,6 +54,13 @@ test("features-copy organizes all 16 features into 4 workflow pillars across all
       `${locale} feature list must preserve all 16 IDs`,
     );
 
+    const normalizedTitles = videos.map((video) => video.title.trim());
+    assert.equal(
+      new Set(normalizedTitles).size,
+      videos.length,
+      `${locale} feature titles must be unique so card doc links have distinct accessible names`,
+    );
+
     const counts = new Map<FeaturePillarId, number>();
     for (const video of videos) {
       assert.ok(

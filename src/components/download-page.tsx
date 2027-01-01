@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useId, useRef, useState, useTransition, type ChangeEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition, type ChangeEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, m } from 'motion/react';
@@ -34,6 +34,7 @@ import type { DownloadCopy } from './download-copy';
 import { unavailableMessage } from './download-copy-utils';
 import styles from './download-page.module.css';
 import { DownloadCount } from './download-counts';
+import { ReleaseNotesSection } from './release-notes-section';
 import { useDownloadCounts } from './use-download-counts';
 import { defaultCompatibilityUrl, selectReleaseCompatibility, type ReleaseNotesMeta } from '@/lib/releases/release-details.mjs';
 import { applyTiltVariables, primeTiltRect, resetTiltVariables } from '@/lib/tilt-3d';
@@ -42,12 +43,24 @@ const DOWNLOAD_CARD_MAX_TILT_DEG = 3;
 const VERIFY_PROGRESS_THROTTLE_MS = 100;
 const COPY_RESET_DELAY_MS = 2500;
 const DOWNLOAD_STARTED_EVENT = 'turboism:download-started';
+const EMPTY_RELEASES: ReleaseHistoryResult['releases'] = [];
 
 type ArchiveHistoryState =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'ready'; history: ReleaseHistoryResult }
   | { status: 'unavailable' };
+
+const dateFormatterCache = new Map<Language, Intl.DateTimeFormat>();
+
+function getDateFormatter(lang: Language): Intl.DateTimeFormat {
+  let formatter = dateFormatterCache.get(lang);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(toHtmlLang(lang), { dateStyle: 'medium', timeZone: 'UTC' });
+    dateFormatterCache.set(lang, formatter);
+  }
+  return formatter;
+}
 
 export function DownloadPageView({
   locale,
@@ -76,15 +89,9 @@ export function DownloadPageView({
   const busy = isPending;
   const [switchDirection, setSwitchDirection] = useState<'forward' | 'backward' | null>(null);
   const [cumulative, setCumulative] = useState<number | null>(initialCumulative ?? null);
-  const [maxCollapsedHeight, setMaxCollapsedHeight] = useState<number | null>(null);
-  const [expandedReleaseKey, setExpandedReleaseKey] = useState<string | null>(null);
   const [archiveExpandedChannel, setArchiveExpandedChannel] = useState<ReleaseChannel | null>(null);
   const [archiveHistory, setArchiveHistory] = useState<ArchiveHistoryState>({ status: 'idle' });
   const archiveControllerRef = useRef<AbortController | null>(null);
-  const [isTooLong, setIsTooLong] = useState(false);
-  const downloadColRef = useRef<HTMLDivElement>(null);
-  const notesRef = useRef<HTMLElement>(null);
-  const notesContentRef = useRef<HTMLDivElement>(null);
   const [routeResult, setRouteResult] = useState<{key:string;route:'official'|'edge';status:'ready'|'skipped'}|null>(null);
   const text = copy;
 
@@ -121,7 +128,6 @@ export function DownloadPageView({
 
   function choose(next: ReleaseChannel) {
     setSwitchDirection(next === channel ? null : next === 'beta' ? 'forward' : 'backward');
-    setExpandedReleaseKey(null);
     setArchiveExpandedChannel(null);
     setPendingChannel(next);
     const nextUrl = next === 'stable' ? '/download' : `/download?channel=${next}`;
@@ -143,7 +149,6 @@ export function DownloadPageView({
   const data = initial;
   const release = !busy && data.channel === channel && data.status === 'ready' ? data.release : null;
   const currentReleaseKey = release ? `${release.channel}-${release.version}-${lang}` : null;
-  const isExpanded = Boolean(currentReleaseKey && expandedReleaseKey === currentReleaseKey);
   const isArchiveExpanded = archiveExpandedChannel === channel;
   // Hidden statistics must not trigger requests; the hook returns null without a version.
   const counts=useDownloadCounts(showDownloadCounts?release?.version??null:null);
@@ -159,34 +164,6 @@ export function DownloadPageView({
   const installerAsset = release?.assets.find(a => a.kind === 'windows-installer') ?? release?.assets[0] ?? null;
   const portableAsset = release?.assets.find(a => a.kind === 'full' || a.name.endsWith('.zip')) ?? null;
   const showPortable = Boolean(portableAsset && installerAsset && portableAsset.key !== installerAsset.key);
-
-  const updateNotesHeight = useCallback(() => {
-    if (!downloadColRef.current || !notesRef.current || !notesContentRef.current) return;
-    const leftH = downloadColRef.current.offsetHeight;
-    const contentH = notesContentRef.current.scrollHeight;
-    const headerEl = notesRef.current.querySelector(`.${styles.notesHeader}`);
-    const headerH = headerEl ? (headerEl as HTMLElement).offsetHeight : 48;
-    const naturalNotesH = headerH + contentH + 48;
-    if (leftH > 100 && naturalNotesH > leftH + 24) {
-      setMaxCollapsedHeight(leftH);
-      setIsTooLong(true);
-    } else {
-      setMaxCollapsedHeight(null);
-      setIsTooLong(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    updateNotesHeight();
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => updateNotesHeight()) : null;
-    if (downloadColRef.current && ro) ro.observe(downloadColRef.current);
-    if (notesContentRef.current && ro) ro.observe(notesContentRef.current);
-    window.addEventListener('resize', updateNotesHeight);
-    return () => {
-      ro?.disconnect();
-      window.removeEventListener('resize', updateNotesHeight);
-    };
-  }, [updateNotesHeight, release?.version, lang, releaseNotesMeta?.language, busy]);
 
   useEffect(() => {
     if(!sampleAsset)return;
@@ -233,12 +210,14 @@ export function DownloadPageView({
   const troubleshooting = channel === 'beta' ? `/docs/${lang}/beta/troubleshooting` : `/docs/${lang}/troubleshooting`;
   const archiveHeadingId = useId();
   const archiveBodyId = useId();
-  const notesBodyId = useId();
-  const previousReleases =
-    isArchiveExpanded && archiveHistory.status === 'ready'
-      ? filterPreviousReleases(archiveHistory.history.releases, channel, release?.version ?? null).slice(0, 10)
-      : [];
-  const dateFormatter = new Intl.DateTimeFormat(toHtmlLang(lang), { dateStyle: 'medium', timeZone: 'UTC' });
+  const archiveReleases =
+    isArchiveExpanded && archiveHistory.status === 'ready' ? archiveHistory.history.releases : EMPTY_RELEASES;
+  const releaseVersion = release?.version ?? null;
+  const previousReleases = useMemo(
+    () => filterPreviousReleases(archiveReleases, channel, releaseVersion).slice(0, 10),
+    [archiveReleases, channel, releaseVersion],
+  );
+  const dateFormatter = getDateFormatter(lang);
 
   function toggleArchive() {
     if (isArchiveExpanded) {
@@ -325,7 +304,7 @@ export function DownloadPageView({
                   {text.build} {release.buildNumber}
                 </span>
               )}
-              <span>{new Intl.DateTimeFormat(toHtmlLang(lang), {dateStyle: 'medium', timeZone: 'UTC'}).format(new Date(release.publishedAt))} UTC</span>
+              <span>{dateFormatter.format(new Date(release.publishedAt))} UTC</span>
               <a href={`https://github.com/turboism/Turboism/commit/${release.sourceRevision}`} target="_blank" rel="noopener noreferrer">
                 {text.revision} <code>{release.sourceRevision.slice(0, 8)}</code> ↗
               </a>
@@ -360,7 +339,7 @@ export function DownloadPageView({
           direction={switchDirection}
         >
           <div className={styles.contentGrid} data-switch-dir={switchDirection ?? undefined}>
-          <div ref={downloadColRef} className={styles.downloadCol}>
+          <div className={styles.downloadCol}>
             <div className={styles.variantsContainer}>
               {installerAsset && (
                 <AssetCard
@@ -397,67 +376,19 @@ export function DownloadPageView({
           </div>
 
           <div className={styles.notesCol}>
-            <section
-              ref={notesRef}
-              className={styles.notes}
-              data-release-notes
-              data-notes-collapsed={isTooLong && !isExpanded ? 'true' : 'false'}
-              style={{
-                maxHeight: isTooLong && !isExpanded && maxCollapsedHeight ? `${maxCollapsedHeight}px` : undefined,
-              }}
-            >
-              <div className={styles.notesHeader}>
-                <h2>{text.notes}</h2>
-                {release.notesCompareUrl && (
-                  <div className={styles.notesLinks}>
-                    <a data-notes-compare href={release.notesCompareUrl} target="_blank" rel="noopener noreferrer">
-                      {text.fullChanges} ↗
-                    </a>
-                  </div>
-                )}
-              </div>
-              <div id={notesBodyId} ref={notesContentRef} className={styles.notesBody}>
-                {releaseNotesMeta?.fallback && lang !== 'en' && (
-                  <p data-notes-fallback>{text.notesFallbackNotice}</p>
-                )}
-                {releaseNotesMeta?.hasNotes && releaseNotes ? (
-                  releaseNotes
-                ) : (
-                  <p>{text.notesFallback}</p>
-                )}
-              </div>
-
-              {isTooLong && (
-                <div className={isExpanded ? styles.notesCollapseRow : styles.notesFade}>
-                  <button
-                    type="button"
-                    className={styles.notesToggleButton}
-                    onClick={() => {
-                      if (isExpanded) {
-                        setExpandedReleaseKey(null);
-                        const prefersReducedMotion =
-                          typeof window !== 'undefined' &&
-                          typeof window.matchMedia === 'function' &&
-                          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                        notesRef.current?.scrollIntoView({
-                          behavior: prefersReducedMotion ? 'auto' : 'smooth',
-                          block: 'nearest',
-                        });
-                      } else {
-                        setExpandedReleaseKey(currentReleaseKey);
-                      }
-                    }}
-                    aria-expanded={isExpanded}
-                    aria-controls={notesBodyId}
-                  >
-                    <span>{isExpanded ? text.collapseNotes : text.expandNotes}</span>
-                    <span aria-hidden="true" className={styles.toggleArrow}>
-                      {isExpanded ? '↑' : '↓'}
-                    </span>
-                  </button>
-                </div>
-              )}
-            </section>
+            <ReleaseNotesSection
+              key={currentReleaseKey}
+              lang={lang}
+              notesHeading={text.notes}
+              fullChangesLabel={text.fullChanges}
+              notesFallbackNotice={text.notesFallbackNotice}
+              notesFallback={text.notesFallback}
+              expandNotesLabel={text.expandNotes}
+              collapseNotesLabel={text.collapseNotes}
+              notesCompareUrl={release.notesCompareUrl ?? null}
+              releaseNotes={releaseNotes}
+              releaseNotesMeta={releaseNotesMeta}
+            />
           </div>
         </div>
         </ChannelTransition>
