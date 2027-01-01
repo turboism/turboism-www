@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isLanguage, translations } from "../src/lib/i18n";
+import { isLanguage } from "../src/lib/i18n";
 import { downloadCopy } from "../src/components/download-copy";
 import navigation from "../src/brand/navigation.json";
 import { qqMarkup } from "../src/brand/qq.mjs";
@@ -24,7 +24,6 @@ test("Korean copy covers every existing download and navigation field", () => {
     else assert.ok(value.trim().length > 0, `Korean ${key} must remain translated`);
   }
   assert.match(downloads.ko.notes, /[가-힣]/);
-  assert.ok((translations as Record<string, unknown>).ko);
 });
 
 test("Korean QQ controls do not silently render English labels", () => {

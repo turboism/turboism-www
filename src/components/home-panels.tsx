@@ -151,10 +151,12 @@ const FeaturesPanel = memo(function FeaturesPanel({ copy }: { copy: PanelsCopy["
         <p className="vh-feat-sub">{copy.subtitle}</p>
         <ul className="vh-feat-grid">
           {copy.items.map((item, index) => (
-            <li className="vh-feat-card" key={item.title}>
-              <span className="vh-feat-index">{String(index + 1).padStart(2, "0")}</span>
-              <span className="vh-feat-title">{item.title}</span>
-              <span className="vh-feat-detail">{item.detail}</span>
+            <li className="vh-feat-item" key={item.slug}>
+              <Link className="vh-feat-card" href={item.href}>
+                <span className="vh-feat-index">{String(index + 1).padStart(2, "0")}</span>
+                <span className="vh-feat-title">{item.title}</span>
+                <span className="vh-feat-detail">{item.detail}</span>
+              </Link>
             </li>
           ))}
         </ul>
@@ -318,9 +320,6 @@ export function HomePanels({
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") setHovered(true);
       }}
-      onPointerMove={(event) => {
-        if (event.pointerType === "mouse" && onRotateControl(event.target)) setHovered(false);
-      }}
       onPointerLeave={(event) => {
         if (event.pointerType === "mouse") setHovered(false);
       }}
@@ -353,6 +352,18 @@ export function HomePanels({
           type="button"
           className="vh-acp-rotate"
           aria-label={rotating ? copy.rotate.pause : copy.rotate.resume}
+          onPointerEnter={(event) => {
+            if (event.pointerType === "mouse") setHovered(false);
+          }}
+          onPointerLeave={(event) => {
+            if (
+              event.pointerType === "mouse" &&
+              event.relatedTarget instanceof Node &&
+              section.current?.contains(event.relatedTarget)
+            ) {
+              setHovered(true);
+            }
+          }}
           onClick={() => setIntent(rotating ? "paused" : "playing")}
         >
           <span

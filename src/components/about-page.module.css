@@ -109,15 +109,27 @@
   color: var(--tb-muted);
 }
 
+.section p a,
 .list a {
   color: var(--tb-violet);
-  text-decoration: none;
   font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: auto;
 }
 
-.list a:hover {
-  text-decoration: underline;
-  text-underline-offset: 5px;
+.section p a {
+  overflow-wrap: anywhere;
+}
+
+.section p a:hover,
+.section p a:focus-visible,
+.list a:hover,
+.list a:focus-visible {
+  color: var(--tb-deep);
+  text-decoration-thickness: 1.5px;
 }
 
 .actions {
