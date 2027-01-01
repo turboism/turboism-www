@@ -30,9 +30,10 @@ function parseCommentJson(rawBody, pattern) {
  * Parses embedded `turboism-{notes,compatibility,build}-v1` HTML comment metadata
  * from a GitHub Release body, parsing each comment block with JSON.parse at most once.
  *
- * - `mode: "history"` validates all fields locally, filters locales through
- *   `optionalReleaseNotes`, deduplicates `notes` when `notesByLanguage.en` is present,
- *   and truncates fallback `notes` to 24,000 characters.
+ * - `mode: "history"` validates all fields locally, delegates plain-object `locales`
+ *   to `optionalReleaseNotes` (which requires a valid non-whitespace `locales.en`),
+ *   deduplicates `notes` when `notesByLanguage.en` is present, and truncates fallback
+ *   `notes` to 24,000 characters.
  * - `mode: "fallback"` preserves raw `buildNumber`, `sourceRevision`, `compatibility`,
  *   and untruncated `notes` so downstream `validateUpdateDocument` enforces fail-closed
  *   validation, while skipping non-object/array `locales` or whitespace-only `locales.en`.
@@ -49,9 +50,12 @@ export function parseGitHubReleaseMetadata(body, options = { mode: "history" }) 
   let rawNotesByLanguage = undefined;
   if (isRecord(notesPayload) && isRecord(notesPayload.locales)) {
     const english = notesPayload.locales.en;
-    if (typeof english === "string" && english.trim().length > 0) {
+    const hasEnglish = typeof english === "string" && english.trim().length > 0;
+    if (hasEnglish) {
       rawNotesByLanguage = notesPayload.locales;
       notes = english;
+    } else if (mode === "history") {
+      rawNotesByLanguage = notesPayload.locales;
     }
   }
 

@@ -153,6 +153,21 @@ test("skips array locales and whitespace-only locales.en, falling back to stripp
     assert.equal(parsed.notes, "Stripped body fallback");
     assert.equal("notesByLanguage" in parsed, false);
   }
+
+  // Non-English-only locale maps (missing `en`):
+  // - fallback mode skips `notesByLanguage` directly
+  // - history mode delegates the plain-object locale map to `optionalReleaseNotes`,
+  //   which requires a non-whitespace string `locales.en` (matching pre-refactor history.mjs)
+  const nonEnglishOnlyBody = [
+    "Stripped body fallback",
+    `<!-- turboism-notes-v1 ${JSON.stringify({ locales: { zh: "中文说明", ja: "日本語ノート", ko: "한국어 노트" } })} -->`,
+  ].join("\n");
+
+  for (const mode of ["history", "fallback"]) {
+    const parsed = parseGitHubReleaseMetadata(nonEnglishOnlyBody, { mode });
+    assert.equal(parsed.notes, "Stripped body fallback");
+    assert.equal("notesByLanguage" in parsed, false);
+  }
 });
 
 test("enforces mode validation differences for invalid buildNumber, compatibility, and oversized notes", () => {
