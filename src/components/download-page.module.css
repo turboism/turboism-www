@@ -336,7 +336,7 @@
   display: grid;
   grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
   gap: 32px;
-  align-items: start;
+  align-items: stretch;
   margin: 34px 0 36px;
 }
 
@@ -348,6 +348,7 @@
 }
 
 .notesCol {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -1099,7 +1100,9 @@
 
 /* Ruled notebook page for release notes */
 .notes {
-  position: relative;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   padding: 26px 26px 26px 46px;
@@ -1125,7 +1128,12 @@
   box-shadow:
     5px 6px 0 rgba(48, 41, 75, 0.07),
     0 14px 26px -18px rgba(48, 41, 75, 0.16);
-  transition: max-height 0.25s ease-out;
+}
+
+.notes[data-notes-expanded="true"] {
+  position: relative;
+  inset: auto;
+  overflow: visible;
 }
 
 .notes::before {
@@ -1144,10 +1152,6 @@
   background-size: 11px 36px;
   background-repeat: repeat-y;
   pointer-events: none;
-}
-
-.notes[data-notes-collapsed="true"] {
-  overflow: hidden;
 }
 
 .notesHeader {
@@ -1195,6 +1199,13 @@
   min-width: 0;
 }
 
+.notesSentinel {
+  display: block;
+  width: 100%;
+  height: 1px;
+  pointer-events: none;
+}
+
 .notes [data-notes-fallback] {
   padding: 10px 14px;
   border: 1px dashed rgba(106, 90, 205, 0.28);
@@ -1234,6 +1245,7 @@
   justify-content: center;
   padding-bottom: 16px;
   pointer-events: none;
+  transition: opacity 0.2s ease;
 }
 
 .notesFade .notesToggleButton {
@@ -1273,7 +1285,9 @@
 }
 
 .toggleArrow {
+  display: inline-block;
   font-size: 11px;
+  transition: transform 0.2s ease;
 }
 
 .notes:has(.markdown) {
@@ -1928,6 +1942,9 @@
   }
 
   .notes {
+    position: relative;
+    inset: auto;
+    overflow: visible;
     padding: 22px 20px 22px 38px;
     background-image:
       linear-gradient(
@@ -2061,7 +2078,9 @@
   .download,
   .portableStub,
   .integritySummary::after,
+  .notesFade,
   .notesToggleButton,
+  .toggleArrow,
   .archivePrimaryLink,
   .archiveLink {
     transition: none;
