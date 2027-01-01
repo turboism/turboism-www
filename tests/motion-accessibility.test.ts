@@ -6,6 +6,7 @@ const bannerSource = readFileSync(
   new URL("../src/brand/announcement-banner.tsx", import.meta.url),
   "utf8",
 );
+const brandCss = readFileSync(new URL("../src/brand/brand.css", import.meta.url), "utf8");
 const violetHomeCss = readFileSync(new URL("../src/app/violet-home.css", import.meta.url), "utf8");
 const violetHeroSource = readFileSync(
   new URL("../src/components/violet-hero.tsx", import.meta.url),
@@ -26,10 +27,11 @@ test('AnnouncementBanner renders a keyboard-operable pause toggle separated from
   assert.match(bannerSource, /aria-label=\{toggleLabel\}/);
   assert.match(bannerSource, /title=\{toggleLabel\}/);
   assert.match(bannerSource, /data-paused=\{paused\}/);
-  assert.match(bannerSource, /\.tb-announcement\[data-paused=true\] \.tb-announcement-toggle/);
-  assert.match(bannerSource, /\.tb-announcement\[data-paused=true\] \.tb-announcement-track/);
-  assert.match(bannerSource, /animation-play-state:paused/);
-  assert.match(bannerSource, /\.tb-announcement-toggle:focus-visible\{outline:/);
+  assert.doesNotMatch(bannerSource, /<style>/);
+  assert.match(brandCss, /\.tb-announcement\[data-paused=true\] \.tb-announcement-toggle/);
+  assert.match(brandCss, /\.tb-announcement\[data-paused=true\] \.tb-announcement-track/);
+  assert.match(brandCss, /animation-play-state:paused/);
+  assert.match(brandCss, /\.tb-announcement-toggle:focus-visible\{outline:/);
 
   // Button must live outside the role="status" container so toggling does not re-announce the banner text.
   const statusIdx = bannerSource.indexOf('className="tb-announcement-viewport" role="status"');
@@ -51,14 +53,14 @@ test('AnnouncementBanner renders a keyboard-operable pause toggle separated from
     );
   }
 
-  // Preserves reduced-motion handling with multi-line wrapping and dynamic height sync.
-  assert.match(bannerSource, /@media\(prefers-reduced-motion:reduce\)/);
-  assert.doesNotMatch(bannerSource, /overflow-x:\s*auto/);
-  assert.match(bannerSource, /white-space:normal;overflow-wrap:anywhere/);
-  assert.match(
-    bannerSource,
-    /body:has\(\.tb-announcement\)\{padding-top:var\(--tb-announcement-height,\$\{HEIGHT\}px\)\}/,
-  );
+  // Preserves reduced-motion handling with multi-line wrapping and zero-CLS offset sync.
+  assert.match(brandCss, /@media\(prefers-reduced-motion:reduce\)\{\.tb-announcement,/);
+  assert.doesNotMatch(brandCss, /overflow-x:\s*auto/);
+  assert.match(brandCss, /white-space:normal;overflow-wrap:anywhere/);
+  assert.doesNotMatch(brandCss, /body:has\(\.tb-announcement\)/);
+  assert.doesNotMatch(bannerSource, /body:has\(\.tb-announcement\)/);
+  assert.match(brandCss, /:root:has\(\.tb-announcement\)\{--tb-announcement-offset:28px\}/);
+  assert.match(bannerSource, /--tb-announcement-offset/);
 });
 
 test("VioletHero renders immediately visible on SSR without infinite animations and respects prefers-reduced-motion", () => {

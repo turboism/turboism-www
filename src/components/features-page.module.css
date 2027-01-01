@@ -10,13 +10,13 @@
 .pillarCount{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--tb-soft);color:var(--tb-muted-on-soft);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
 .pillarLink:hover .pillarCount{background:var(--tb-violet);color:var(--tb-on-violet-muted)}
 .pillars{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
-.pillarSection{padding-top:32px;border-top:1px solid var(--tb-border);scroll-margin-top:calc(var(--tb-header-height,5rem) + 20px)}
+.pillarSection{padding-top:32px;border-top:1px solid var(--tb-border);scroll-margin-top:calc(var(--tb-header-height,5rem) + var(--tb-announcement-offset,0px) + 20px)}
 .pillarHeader{margin:0 0 24px;max-width:720px}
 .pillarTitle{font:500 clamp(20px,2.4vw,26px)/1.3 var(--tb-display);letter-spacing:-0.02em;color:var(--tb-ink);margin:0 0 8px}
 .pillarDesc{font-size:14px;line-height:1.7;color:var(--tb-muted);margin:0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px 22px;align-items:stretch}
 .grid>div{display:flex}
-.card{margin:0;width:100%;display:flex;flex-direction:column;border:1px solid var(--tb-border);border-radius:8px;background:var(--tb-paper);overflow:hidden;scroll-margin-top:calc(var(--tb-header-height,5rem) + 24px);transition:transform .24s cubic-bezier(0.22,1,0.36,1),border-color .2s ease,box-shadow .24s cubic-bezier(0.22,1,0.36,1)}
+.card{margin:0;width:100%;display:flex;flex-direction:column;border:1px solid var(--tb-border);border-radius:8px;background:var(--tb-paper);overflow:hidden;scroll-margin-top:calc(var(--tb-header-height,5rem) + var(--tb-announcement-offset,0px) + 24px);transition:transform .24s cubic-bezier(0.22,1,0.36,1),border-color .2s ease,box-shadow .24s cubic-bezier(0.22,1,0.36,1)}
 .card:hover,.card:has(.frame button:focus-visible){border-color:var(--tb-violet);transform:translateY(-3px);box-shadow:0 12px 26px -14px rgba(48,41,75,0.22)}
 .card:target,.card[data-targeted="true"]{border-color:var(--tb-violet);box-shadow:0 0 0 3px rgba(106,90,205,0.28),0 14px 28px -14px rgba(48,41,75,0.26)}
 .frame{position:relative;aspect-ratio:16/9;border-bottom:1px solid var(--tb-border);overflow:hidden;background:var(--tb-soft)}
@@ -82,5 +82,5 @@
 .modalFooterLink{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--tb-violet);text-decoration:none;padding:4px 8px;border-radius:4px}
 .modalFooterLink:hover{background:var(--tb-soft);text-decoration:underline;text-underline-offset:4px}
 .modalFooterLink:focus-visible{outline:2px solid var(--tb-violet);outline-offset:2px}
-@media(max-width:700px){.main{padding:104px 18px 40px}.hero{margin-bottom:36px}.lead{font-size:14px}.pillarNav{gap:8px}.pillarLink{padding:7px 12px;font-size:12px;min-height:36px}.pillars{gap:40px}.pillarSection{padding-top:24px}.grid{grid-template-columns:1fr;gap:18px}.actions a{padding:12px 14px;font-size:12px;gap:12px}.modalViewport{padding:12px}.modalHeader{padding:12px 14px}.modalTitle{font-size:14px}.modalSummary{font-size:12px}.modalFooter{padding:10px 14px}.playerPlaceholder,.playerFallback{padding:18px 14px}}
+@media(max-width:700px){.main{padding:124px 18px 40px}.hero{margin-bottom:36px}.lead{font-size:14px}.pillarNav{gap:8px}.pillarLink{padding:7px 12px;font-size:12px;min-height:36px}.pillars{gap:40px}.pillarSection{padding-top:24px}.grid{grid-template-columns:1fr;gap:18px}.actions a{padding:12px 14px;font-size:12px;gap:12px}.modalViewport{padding:12px}.modalHeader{padding:12px 14px}.modalTitle{font-size:14px}.modalSummary{font-size:12px}.modalFooter{padding:10px 14px}.playerPlaceholder,.playerFallback{padding:18px 14px}}
 @media(prefers-reduced-motion:reduce){.skeletonBar,.skeletonBarShort{animation:none}.pillarLink,.card,.cardTitle,.frame img,.play,.actions a,.modalBackdrop,.modalContent,.modalClose,.modalIframeReady,.retryButton,.externalLink{transition:none}.pillarLink:hover,.card:hover,.card:has(.frame button:focus-visible),.frame button:hover img,.frame button:focus-visible img,.frame button:hover .play,.frame button:focus-visible .play,.frame button:active .play,.actions a:hover{transform:none}}

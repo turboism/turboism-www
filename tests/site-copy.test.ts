@@ -39,7 +39,8 @@ test("sponsor page uses the shared fluid marketing viewport shell without lockin
   const shellCss = readFileSync("src/components/marketing-viewport-shell.module.css", "utf8");
   assert.doesNotMatch(css, /html:has\(\.tb-sponsor-page\)/);
   assert.doesNotMatch(css, /max-height:\s*calc\(100dvh/);
-  assert.match(shellCss, /min-height:\s*calc\(100dvh - var\(--tb-announcement-height, 0px\)\)/);
+  assert.match(shellCss, /min-height:\s*100dvh;/);
+  assert.doesNotMatch(shellCss, /--tb-announcement-height/);
   assert.match(shellCss, /overflow-x:\s*clip/);
   assert.match(sponsor, /MarketingViewportShell/);
   assert.match(sponsor, /tb-sponsor-page/);
