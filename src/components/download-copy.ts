@@ -101,6 +101,7 @@ const en = {
   previousVersions: "Previous versions",
   previousVersionsHint: "Need to roll back a project? Download an earlier build from this channel.",
   previousVersionsLoading: "Loading previous versions…",
+  previousVersionsReady: "Loaded {count} previous versions",
   previousVersionsEmpty: "No earlier versions are listed for this channel yet.",
   previousVersionsUnavailable:
     "Could not load older versions right now. Browse all archived releases on GitHub.",
@@ -216,6 +217,7 @@ export const downloadCopy: Record<Language, DownloadCopy> = {
     previousVersionsHint:
       "프로젝트를 이전 버전으로 되돌려야 하나요? 이 채널의 이전 빌드를 다운로드할 수 있습니다.",
     previousVersionsLoading: "이전 버전 목록을 불러오는 중…",
+    previousVersionsReady: "이전 버전 {count}개를 불러왔습니다",
     previousVersionsEmpty: "이 채널에는 아직 표시할 이전 버전이 없습니다.",
     previousVersionsUnavailable:
       "지금은 이전 버전 목록을 불러올 수 없습니다. GitHub에서 전체 릴리스 기록을 확인해 주세요.",
@@ -318,6 +320,7 @@ export const downloadCopy: Record<Language, DownloadCopy> = {
     previousVersions: "历史版本",
     previousVersionsHint: "需要回退工程版本？可从此通道下载早期构建。",
     previousVersionsLoading: "正在加载历史版本…",
+    previousVersionsReady: "已加载 {count} 个历史版本",
     previousVersionsEmpty: "当前通道暂无更早的历史版本记录。",
     previousVersionsUnavailable:
       "暂时无法加载历史版本列表，请前往 GitHub Releases 查看全部历史发行版。",
@@ -426,6 +429,7 @@ export const downloadCopy: Record<Language, DownloadCopy> = {
     previousVersionsHint:
       "プロジェクトを以前のバージョンへ戻す必要がある場合は、このチャンネルの過去ビルドを利用できます。",
     previousVersionsLoading: "過去のバージョンを読み込み中…",
+    previousVersionsReady: "過去のバージョンを {count} 件読み込みました",
     previousVersionsEmpty: "このチャンネルに表示できる過去のバージョンはまだありません。",
     previousVersionsUnavailable:
       "現在、過去のバージョン一覧を読み込めません。GitHub Releases からすべての履歴を確認してください。",
