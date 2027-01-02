@@ -93,6 +93,7 @@ export function DownloadPageView({
   const [archiveHistory, setArchiveHistory] = useState<ArchiveHistoryState>({ status: 'idle' });
   const [archiveAnnounceSeq, setArchiveAnnounceSeq] = useState(0);
   const archiveControllerRef = useRef<AbortController | null>(null);
+  const archiveToggleRef = useRef<HTMLButtonElement | null>(null);
   const [routeResult, setRouteResult] = useState<{key:string;route:'official'|'edge';status:'ready'|'skipped'}|null>(null);
   const text = copy;
 
@@ -234,19 +235,14 @@ export function DownloadPageView({
       ? `${text.previousVersionsUnavailable}${archiveLiveSuffix}`
       : '';
 
-  function toggleArchive() {
-    if (isArchiveExpanded) {
-      setArchiveExpandedChannel(null);
-      return;
-    }
-    setArchiveExpandedChannel(channel);
-    setArchiveAnnounceSeq((prev) => prev + 1);
-    if (archiveHistory.status === 'ready' || archiveHistory.status === 'loading') {
+  function loadArchiveHistory() {
+    if (archiveHistory.status === 'loading') {
       return;
     }
     archiveControllerRef.current?.abort();
     const controller = new AbortController();
     archiveControllerRef.current = controller;
+    setArchiveAnnounceSeq((prev) => prev + 1);
     setArchiveHistory({ status: 'loading' });
     void fetch('/api/downloads/history', {
       headers: { Accept: 'application/json' },
@@ -287,6 +283,27 @@ export function DownloadPageView({
         setArchiveAnnounceSeq((prev) => prev + 1);
         setArchiveHistory({ status: 'unavailable' });
       });
+  }
+
+  function toggleArchive() {
+    if (isArchiveExpanded) {
+      setArchiveExpandedChannel(null);
+      return;
+    }
+    setArchiveExpandedChannel(channel);
+    if (archiveHistory.status === 'ready' || archiveHistory.status === 'loading') {
+      setArchiveAnnounceSeq((prev) => prev + 1);
+      return;
+    }
+    loadArchiveHistory();
+  }
+
+  function retryArchive() {
+    if (archiveHistory.status === 'loading') {
+      return;
+    }
+    archiveToggleRef.current?.focus();
+    loadArchiveHistory();
   }
 
   return <div className={styles.site}><SiteHeader lang={lang} setLang={setLang}/><main id="main-content" tabIndex={-1} className={styles.main}>
@@ -422,6 +439,7 @@ export function DownloadPageView({
         <div>
           <h2 id={archiveHeadingId}>
             <button
+              ref={archiveToggleRef}
               type="button"
               className={styles.archiveToggle}
               onClick={toggleArchive}
@@ -470,9 +488,18 @@ export function DownloadPageView({
           ) : archiveHistory.status === 'unavailable' ? (
             <div className={styles.archiveFallback} data-previous-versions-status="unavailable">
               <p>{text.previousVersionsUnavailable}</p>
-              <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
-                {text.githubPage} ↗
-              </a>
+              <div className={styles.archiveFallbackActions}>
+                <button
+                  type="button"
+                  className={styles.archiveRetryButton}
+                  onClick={retryArchive}
+                >
+                  {text.retry} ↻
+                </button>
+                <a href={GITHUB_RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
+                  {text.githubPage} ↗
+                </a>
+              </div>
             </div>
           ) : previousReleases.length === 0 ? (
             <div className={styles.archiveFallback} data-previous-versions-status="empty">
