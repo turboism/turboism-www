@@ -1862,6 +1862,44 @@
   color: var(--tb-deep);
 }
 
+.archiveFallbackActions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.archiveRetryButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--tb-violet);
+  background: var(--tb-soft);
+  border: 1px solid rgba(106, 90, 205, 0.42);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+
+.archiveRetryButton:hover {
+  color: #fff;
+  background: var(--tb-violet);
+  border-color: var(--tb-deep);
+}
+
+.archiveRetryButton:focus-visible {
+  outline: 2px solid var(--tb-violet);
+  outline-offset: 2px;
+}
+
 /* Bottom journal index strip */
 .guide {
   padding: 24px 26px;
@@ -2098,7 +2136,8 @@
   .notesToggleButton,
   .toggleArrow,
   .archivePrimaryLink,
-  .archiveLink {
+  .archiveLink,
+  .archiveRetryButton {
     transition: none;
   }
 
