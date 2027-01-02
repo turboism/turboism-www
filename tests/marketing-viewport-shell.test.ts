@@ -30,7 +30,8 @@ test("both homepage and sponsor page render inside the shared MarketingViewportS
 
 test("shared marketing viewport shell uses fluid min-height flex-column layout with horizontal clip only", () => {
   const css = stripComments(shellCss);
-  assert.match(css, /min-height:\s*calc\(100dvh - var\(--tb-announcement-height, 0px\)\)/);
+  assert.match(css, /min-height:\s*100dvh;/);
+  assert.doesNotMatch(css, /--tb-announcement-height/);
   assert.match(css, /display:\s*flex/);
   assert.match(css, /flex-direction:\s*column/);
   assert.match(css, /overflow-x:\s*clip/);

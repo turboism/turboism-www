@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { attachMenu } from "./menu.mjs";
 import {
   STAR_CACHE_STORAGE_KEY,
@@ -24,7 +25,11 @@ test("approved palette, shared fonts, and identical site navigation", () => {
   assert.doesNotMatch(css, /--color-(red|amber|green)-\d+\s*:/);
   assert.ok(css.includes("prefers-reduced-motion"));
   assert.ok(css.includes(".tb-sr-only{"));
-  assert.ok(css.includes("html{scroll-padding-top:calc(var(--tb-header-height) + 1rem)}"));
+  assert.ok(
+    css.includes(
+      "html{scroll-padding-top:calc(var(--tb-header-height) + var(--tb-announcement-offset,0px) + 1rem)}",
+    ),
+  );
   assert.ok(css.includes(".tb-skip-link{"));
   assert.ok(css.includes("z-index:70"));
   assert.ok(css.includes(".tb-footer-legal{"));
@@ -753,8 +758,10 @@ test("loadGitHubStars uses fresh cache, falls back across endpoints, and updates
   assert.equal(attrs.get("title"), "GitHub (28,700 스타)");
 });
 
-test("AnnouncementBanner keeps clear button semantics, wraps in reduced motion, and syncs height", () => {
+test("AnnouncementBanner keeps clear button semantics, static fixed-overlay styles, and zero-CLS layout", () => {
   const banner = read("announcement-banner.tsx");
+  const css = read("brand.css");
+  const adapter = read("../components/announcement-banner.tsx");
 
   // Action button uses dynamic localized pause/resume labels without conflicting aria-pressed state.
   assert.match(banner, /type="button"/);
@@ -762,10 +769,6 @@ test("AnnouncementBanner keeps clear button semantics, wraps in reduced motion, 
   assert.match(banner, /aria-label=\{toggleLabel\}/);
   assert.match(banner, /title=\{toggleLabel\}/);
   assert.match(banner, /data-paused=\{paused\}/);
-  assert.match(banner, /\.tb-announcement\[data-paused=true\] \.tb-announcement-toggle/);
-  assert.match(banner, /\.tb-announcement\[data-paused=true\] \.tb-announcement-track/);
-  assert.match(banner, /animation-play-state:paused/);
-  assert.match(banner, /\.tb-announcement-toggle:focus-visible\{outline:/);
 
   for (const locale of ["en", "zh", "ja", "ko"]) {
     assert.match(
@@ -786,20 +789,558 @@ test("AnnouncementBanner keeps clear button semantics, wraps in reduced motion, 
     'pause button must be outside the role="status" live region',
   );
 
-  // Reduced-motion mode wraps text cleanly without unfocusable horizontal overflow.
-  assert.match(banner, /@media\(prefers-reduced-motion:reduce\)/);
-  assert.doesNotMatch(banner, /overflow-x:\s*auto/);
-  assert.match(banner, /height:auto;min-height:\$\{HEIGHT\}px;padding:6px 16px/);
-  assert.match(banner, /white-space:normal;overflow-wrap:anywhere/);
-  assert.match(banner, /padding:6px 12px/);
-  assert.match(banner, /animation:none/);
-  assert.match(banner, /\.tb-announcement-toggle\{display:none\}/);
+  // Styles are migrated out of the component into src/brand/brand.css as a fixed overlay without body:has() CLS.
+  assert.doesNotMatch(banner, /<style>/);
+  assert.doesNotMatch(banner, /body:has\(\.tb-announcement\)/);
+  assert.doesNotMatch(banner, /--tb-announcement-height/);
+  assert.doesNotMatch(banner, /getBoundingClientRect/);
+  assert.doesNotMatch(css, /body:has\(\.tb-announcement\)/);
+  assert.match(banner, /--tb-announcement-offset/);
+  assert.ok(css.includes("--tb-announcement-offset:0px"));
+  assert.ok(css.includes(":root:has(.tb-announcement){--tb-announcement-offset:28px}"));
 
-  // Dynamic height sync keeps body padding and viewport shells aligned with wrapped banners.
   assert.match(
-    banner,
-    /body:has\(\.tb-announcement\)\{padding-top:var\(--tb-announcement-height,\$\{HEIGHT\}px\)\}/,
+    css,
+    /\.tb-announcement\{position:fixed;top:var\(--tb-header-height,5rem\);left:0;right:0;z-index:55;/,
   );
-  assert.match(banner, /setProperty\("--tb-announcement-height"/);
-  assert.match(banner, /removeProperty\("--tb-announcement-height"/);
+  assert.match(css, /\.tb-announcement\[data-paused=true\] \.tb-announcement-toggle/);
+  assert.match(css, /\.tb-announcement\[data-paused=true\] \.tb-announcement-track/);
+  assert.match(css, /animation-play-state:paused/);
+  assert.match(css, /\.tb-announcement-toggle:focus-visible\{outline:/);
+
+  // Reduced-motion mode wraps text cleanly without unfocusable horizontal overflow.
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.tb-announcement,/);
+  assert.doesNotMatch(css, /overflow-x:\s*auto/);
+  assert.match(css, /height:auto;min-height:28px;padding:6px 16px/);
+  assert.match(css, /white-space:normal;overflow-wrap:anywhere/);
+  assert.match(css, /padding:6px 12px/);
+  assert.match(css, /animation:none/);
+  assert.match(css, /\.tb-announcement-toggle\{display:none\}/);
+
+  // App adapter reads useLocale() and passes locale explicitly so AnnouncementBanner skips MutationObserver.
+  assert.match(adapter, /useLocale\(\)/);
+  assert.match(adapter, /locale=\{lang\}/);
+});
+
+function loadAnnouncementBannerModule(reactMock = {}) {
+  const require = createRequire(new URL("../../package.json", import.meta.url));
+  const ts = require("typescript");
+  const source = read("announcement-banner.tsx");
+  const transpiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+  }).outputText;
+  const mod = { exports: {} };
+  const customRequire = (id) => {
+    if (id === "react") return reactMock;
+    if (id === "react/jsx-runtime") {
+      return {
+        jsx: (type, props) => ({ type, props }),
+        jsxs: (type, props) => ({ type, props }),
+        Fragment: Symbol.for("react.fragment"),
+      };
+    }
+    return require(id);
+  };
+  new Function("require", "module", "exports", transpiled)(customRequire, mod, mod.exports);
+  return mod.exports;
+}
+
+test("AnnouncementBanner caches non-empty and empty responses with TTL, refreshes stale cache, deduplicates concurrent fetches, aborts on timeout, and tolerates restricted storage", async () => {
+  const mod = loadAnnouncementBannerModule();
+  const {
+    ANNOUNCEMENT_CACHE_STORAGE_KEY,
+    ANNOUNCEMENT_CACHE_TTL_MS,
+    ANNOUNCEMENT_FETCH_TIMEOUT_MS,
+    fetchAnnouncement,
+    loadAnnouncement,
+    resetAnnouncementCache,
+  } = mod;
+
+  assert.equal(ANNOUNCEMENT_CACHE_TTL_MS, 15 * 60 * 1000);
+  assert.equal(ANNOUNCEMENT_FETCH_TIMEOUT_MS, 5000);
+
+  const store = new Map();
+  const storage = {
+    getItem: (key) => store.get(key) ?? null,
+    setItem: (key, value) => {
+      store.set(key, value);
+    },
+  };
+  const now = 1_700_000_000_000;
+  let fetchCalls = 0;
+
+  // First load fetches and writes localStorage + memory cache.
+  resetAnnouncementCache();
+  const first = await loadAnnouncement({
+    storage,
+    fetcher: async () => {
+      fetchCalls++;
+      return new Response("en: Scheduled maintenance\nzh: 计划维护", {
+        status: 200,
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      });
+    },
+    nowMs: now,
+  });
+  assert.equal(first, "en: Scheduled maintenance\nzh: 计划维护");
+  assert.equal(fetchCalls, 1);
+  assert.ok(store.has(ANNOUNCEMENT_CACHE_STORAGE_KEY));
+
+  // Fresh cache hit (both memory and localStorage after memory reset) avoids network fetch.
+  const second = await loadAnnouncement({
+    storage,
+    fetcher: async () => {
+      throw new Error("should not fetch while memory cache is fresh");
+    },
+    nowMs: now + 60_000,
+  });
+  assert.equal(second, first);
+
+  resetAnnouncementCache();
+  const third = await loadAnnouncement({
+    storage,
+    fetcher: async () => {
+      throw new Error("should not fetch while localStorage cache is fresh");
+    },
+    nowMs: now + 60_000,
+  });
+  assert.equal(third, first);
+
+  // Stale cache emits cached text immediately and refreshes in background.
+  const staleUpdates = [];
+  const refreshed = await loadAnnouncement({
+    storage,
+    fetcher: async () => {
+      fetchCalls++;
+      return new Response("en: Updated notice", {
+        status: 200,
+        headers: { "content-type": "text/plain" },
+      });
+    },
+    nowMs: now + ANNOUNCEMENT_CACHE_TTL_MS + 1000,
+    onUpdate: (value) => staleUpdates.push(value),
+  });
+  assert.equal(refreshed, "en: Updated notice");
+  assert.deepEqual(staleUpdates, [first, "en: Updated notice"]);
+  assert.equal(fetchCalls, 2);
+
+  // Empty announcement response is also cached with timestamp so subsequent mounts skip fetch.
+  resetAnnouncementCache();
+  store.clear();
+  const emptyFirst = await loadAnnouncement({
+    storage,
+    fetcher: async () => {
+      fetchCalls++;
+      return new Response("", {
+        status: 200,
+        headers: { "content-type": "text/plain" },
+      });
+    },
+    nowMs: now,
+  });
+  assert.equal(emptyFirst, "");
+  assert.equal(fetchCalls, 3);
+  resetAnnouncementCache();
+  const emptySecond = await loadAnnouncement({
+    storage,
+    fetcher: async () => {
+      throw new Error("should not refetch cached empty announcement");
+    },
+    nowMs: now + 60_000,
+  });
+  assert.equal(emptySecond, "");
+
+  // Concurrent loads deduplicate into a single in-flight fetch.
+  resetAnnouncementCache();
+  store.clear();
+  const originalFetch = globalThis.fetch;
+  let concurrentFetches = 0;
+  let resolveFetch;
+  globalThis.fetch = () => {
+    concurrentFetches++;
+    return new Promise((resolve) => {
+      resolveFetch = resolve;
+    });
+  };
+  try {
+    const p1 = loadAnnouncement({ storage, nowMs: now });
+    const p2 = loadAnnouncement({ storage, nowMs: now });
+    const p3 = loadAnnouncement({ storage, nowMs: now });
+    assert.equal(concurrentFetches, 1, "concurrent calls must share one in-flight fetch");
+    resolveFetch(
+      new Response("en: Shared response", {
+        status: 200,
+        headers: { "content-type": "text/plain" },
+      }),
+    );
+    const results = await Promise.all([p1, p2, p3]);
+    assert.deepEqual(results, [
+      "en: Shared response",
+      "en: Shared response",
+      "en: Shared response",
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  // Timeout aborts hanging requests via AbortController and resolves safely to null.
+  let aborted = false;
+  const timedOut = await fetchAnnouncement({
+    timeoutMs: 20,
+    fetcher: (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          aborted = true;
+          reject(new Error("AbortError"));
+        });
+      }),
+  });
+  assert.equal(aborted, true, "hanging fetch must be aborted when timeout expires");
+  assert.equal(timedOut, null);
+
+  // Restricted storage throwing SecurityError falls back safely to module memory cache.
+  resetAnnouncementCache();
+  const throwingStorage = {
+    getItem() {
+      throw new Error("SecurityError: storage disabled");
+    },
+    setItem() {
+      throw new Error("QuotaExceededError");
+    },
+  };
+  let restrictedFetches = 0;
+  const r1 = await loadAnnouncement({
+    storage: throwingStorage,
+    fetcher: async () => {
+      restrictedFetches++;
+      return new Response("en: Memory fallback", {
+        status: 200,
+        headers: { "content-type": "text/plain" },
+      });
+    },
+    nowMs: now,
+  });
+  const r2 = await loadAnnouncement({
+    storage: throwingStorage,
+    fetcher: async () => {
+      throw new Error("should hit module memory cache when localStorage is unavailable");
+    },
+    nowMs: now + 1000,
+  });
+  assert.equal(r1, "en: Memory fallback");
+  assert.equal(r2, "en: Memory fallback");
+  assert.equal(restrictedFetches, 1);
+});
+
+test("AnnouncementBanner skips MutationObserver when locale prop is provided and coalesces ResizeObserver measurements with requestAnimationFrame", () => {
+  let stateIndex = 0;
+  const states = [];
+  const effects = [];
+  const refs = [];
+  let refIndex = 0;
+
+  const reactMock = {
+    useState(initial) {
+      const idx = stateIndex++;
+      if (!(idx in states)) {
+        states[idx] = typeof initial === "function" ? initial() : initial;
+      }
+      return [
+        states[idx],
+        (next) => {
+          states[idx] = typeof next === "function" ? next(states[idx]) : next;
+        },
+      ];
+    },
+    useEffect(fn) {
+      effects.push(fn);
+    },
+    useRef(initial) {
+      const idx = refIndex++;
+      if (!(idx in refs)) refs[idx] = { current: initial };
+      return refs[idx];
+    },
+  };
+
+  const { AnnouncementBanner, resetAnnouncementCache } = loadAnnouncementBannerModule(reactMock);
+  resetAnnouncementCache();
+
+  const origDocument = globalThis.document;
+  const origWindow = globalThis.window;
+  const origMutationObserver = globalThis.MutationObserver;
+  const origResizeObserver = globalThis.ResizeObserver;
+  const origLocalStorage = globalThis.localStorage;
+
+  let mutationObserverCount = 0;
+  let resizeCallback = null;
+  let rafQueue = [];
+  let nextRafId = 1;
+  let canceledRafIds = [];
+
+  globalThis.document = { documentElement: { lang: "en" } };
+  globalThis.window = {
+    matchMedia: () => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    }),
+    requestAnimationFrame(cb) {
+      const id = nextRafId++;
+      rafQueue.push({ id, cb });
+      return id;
+    },
+    cancelAnimationFrame(id) {
+      canceledRafIds.push(id);
+      rafQueue = rafQueue.filter((item) => item.id !== id);
+    },
+  };
+  globalThis.MutationObserver = class {
+    constructor() {
+      mutationObserverCount++;
+    }
+    observe() {}
+    disconnect() {}
+  };
+  globalThis.ResizeObserver = class {
+    constructor(cb) {
+      resizeCallback = cb;
+    }
+    observe() {}
+    disconnect() {}
+  };
+  globalThis.localStorage = {
+    getItem: () =>
+      JSON.stringify({
+        raw: "en: Long banner announcement text\nzh: 中文公告内容",
+        fetchedAt: Date.now(),
+      }),
+    setItem() {},
+  };
+
+  try {
+    // Render with explicit locale="zh": MutationObserver must NOT be created.
+    stateIndex = 0;
+    refIndex = 0;
+    effects.length = 0;
+    AnnouncementBanner({ locale: "zh" });
+    const cleanups1 = effects.map((fn) => fn());
+    assert.equal(mutationObserverCount, 0, "explicit locale prop must skip MutationObserver");
+
+    // Re-render now that raw state was populated synchronously from fresh localStorage cache.
+    stateIndex = 0;
+    refIndex = 0;
+    effects.length = 0;
+    refs[0] = { current: { clientWidth: 100, dataset: { scroll: "false" } } };
+    refs[1] = { current: { offsetWidth: 300 } };
+    const tree = AnnouncementBanner({ locale: "zh" });
+    assert.ok(tree, "banner should render when cached text is available");
+    const cleanups2 = effects.map((fn) => fn());
+    assert.equal(mutationObserverCount, 0, "explicit locale prop must still skip MutationObserver");
+    assert.equal(rafQueue.length, 1, "initial measurement should schedule one rAF");
+
+    // Burst of ResizeObserver callbacks before frame runs must coalesce into the pending rAF.
+    resizeCallback();
+    resizeCallback();
+    resizeCallback();
+    assert.equal(rafQueue.length, 1, "ResizeObserver burst must coalesce into one rAF");
+
+    // Flush the rAF and verify scroll state updated.
+    const { cb } = rafQueue.shift();
+    cb();
+    assert.equal(states[2], true, "scroll state should become true when item overflows container");
+
+    // Schedule another frame and verify cleanup cancels it.
+    resizeCallback();
+    assert.equal(rafQueue.length, 1);
+    for (const cleanup of [...cleanups2, ...cleanups1]) cleanup?.();
+    assert.equal(canceledRafIds.length, 1, "effect cleanup must cancel pending rAF");
+
+    // Render without locale prop: MutationObserver fallback must be attached.
+    states.length = 0;
+    refs.length = 0;
+    stateIndex = 0;
+    refIndex = 0;
+    effects.length = 0;
+    AnnouncementBanner();
+    const cleanups3 = effects.map((fn) => fn());
+    assert.equal(
+      mutationObserverCount,
+      1,
+      "omitting locale prop must retain MutationObserver fallback",
+    );
+    for (const cleanup of cleanups3) cleanup?.();
+  } finally {
+    globalThis.document = origDocument;
+    globalThis.window = origWindow;
+    globalThis.MutationObserver = origMutationObserver;
+    globalThis.ResizeObserver = origResizeObserver;
+    globalThis.localStorage = origLocalStorage;
+  }
+});
+
+test("AnnouncementBanner syncs --tb-announcement-offset across motion modes, deduplicates writes, and cleans up on unmount or empty text", () => {
+  let stateIndex = 0;
+  const states = [];
+  const effects = [];
+  const refs = [];
+  let refIndex = 0;
+
+  const reactMock = {
+    useState(initial) {
+      const idx = stateIndex++;
+      if (!(idx in states)) {
+        states[idx] = typeof initial === "function" ? initial() : initial;
+      }
+      return [
+        states[idx],
+        (next) => {
+          states[idx] = typeof next === "function" ? next(states[idx]) : next;
+        },
+      ];
+    },
+    useEffect(fn) {
+      effects.push(fn);
+    },
+    useRef(initial) {
+      const idx = refIndex++;
+      if (!(idx in refs)) refs[idx] = { current: initial };
+      return refs[idx];
+    },
+  };
+
+  const { AnnouncementBanner, resetAnnouncementCache } = loadAnnouncementBannerModule(reactMock);
+  resetAnnouncementCache();
+
+  const origDocument = globalThis.document;
+  const origWindow = globalThis.window;
+  const origResizeObserver = globalThis.ResizeObserver;
+  const origLocalStorage = globalThis.localStorage;
+
+  const setCalls = [];
+  const removeCalls = [];
+  let resizeCallback = null;
+  let motionChangeCallback = null;
+  let reducedMotion = false;
+  let rafQueue = [];
+  let nextRafId = 1;
+
+  globalThis.document = {
+    documentElement: {
+      lang: "en",
+      style: {
+        setProperty(name, value) {
+          setCalls.push([name, value]);
+        },
+        removeProperty(name) {
+          removeCalls.push(name);
+        },
+      },
+    },
+  };
+  globalThis.window = {
+    matchMedia: () => ({
+      get matches() {
+        return reducedMotion;
+      },
+      addEventListener(event, cb) {
+        if (event === "change") motionChangeCallback = cb;
+      },
+      removeEventListener(event, cb) {
+        if (event === "change" && motionChangeCallback === cb) motionChangeCallback = null;
+      },
+    }),
+    requestAnimationFrame(cb) {
+      const id = nextRafId++;
+      rafQueue.push({ id, cb });
+      return id;
+    },
+    cancelAnimationFrame(id) {
+      rafQueue = rafQueue.filter((item) => item.id !== id);
+    },
+  };
+  globalThis.ResizeObserver = class {
+    constructor(cb) {
+      resizeCallback = cb;
+    }
+    observe() {}
+    disconnect() {}
+  };
+  globalThis.localStorage = {
+    getItem: () =>
+      JSON.stringify({
+        raw: "en: Scheduled maintenance across all regions this weekend",
+        fetchedAt: Date.now(),
+      }),
+    setItem() {},
+  };
+
+  const flushRaf = () => {
+    while (rafQueue.length > 0) {
+      const { cb } = rafQueue.shift();
+      cb();
+    }
+  };
+
+  try {
+    // First render with empty raw removes any stale inline offset.
+    stateIndex = 0;
+    refIndex = 0;
+    effects.length = 0;
+    AnnouncementBanner({ locale: "en" });
+    const cleanups1 = effects.map((fn) => fn());
+    assert.deepEqual(removeCalls, ["--tb-announcement-offset"]);
+
+    // Second render with cached announcement text syncs single-line offset (28px).
+    stateIndex = 0;
+    refIndex = 0;
+    effects.length = 0;
+    const rootEl = { clientWidth: 360, offsetHeight: 28, dataset: { scroll: "false" } };
+    refs[0] = { current: rootEl };
+    refs[1] = { current: { offsetWidth: 500 } };
+    AnnouncementBanner({ locale: "en" });
+    const cleanups2 = effects.map((fn) => fn());
+    flushRaf();
+    assert.deepEqual(setCalls, [["--tb-announcement-offset", "28px"]]);
+
+    // Repeating same borderBoxSize height does not trigger redundant style writes.
+    resizeCallback([{ borderBoxSize: [{ blockSize: 28 }] }]);
+    flushRaf();
+    assert.equal(setCalls.length, 1, "identical offset height should not rewrite CSS variable");
+
+    // Reduced-motion wrapping expands banner height to 65px and still syncs --tb-announcement-offset.
+    reducedMotion = true;
+    rootEl.offsetHeight = 65;
+    motionChangeCallback({});
+    flushRaf();
+    assert.deepEqual(setCalls, [
+      ["--tb-announcement-offset", "28px"],
+      ["--tb-announcement-offset", "65px"],
+    ]);
+    assert.equal(states[2], false, "reduced motion should disable marquee scroll");
+
+    // ResizeObserver fractional borderBoxSize rounds up via Math.ceil.
+    resizeCallback([{ borderBoxSize: [{ blockSize: 64.2 }] }]);
+    flushRaf();
+    assert.equal(setCalls.length, 2, "64.2 rounds to 65px so write is deduplicated");
+
+    resizeCallback([{ borderBoxSize: [{ blockSize: 72.1 }] }]);
+    flushRaf();
+    assert.deepEqual(setCalls[2], ["--tb-announcement-offset", "73px"]);
+
+    // Cleanup removes inline --tb-announcement-offset.
+    const removesBeforeCleanup = removeCalls.length;
+    for (const cleanup of [...cleanups2, ...cleanups1]) cleanup?.();
+    assert.equal(removeCalls.length, removesBeforeCleanup + 1);
+    assert.equal(removeCalls[removeCalls.length - 1], "--tb-announcement-offset");
+  } finally {
+    globalThis.document = origDocument;
+    globalThis.window = origWindow;
+    globalThis.ResizeObserver = origResizeObserver;
+    globalThis.localStorage = origLocalStorage;
+  }
 });
